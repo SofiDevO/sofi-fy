@@ -21,6 +21,7 @@ local.properties
 Thumbs.db
 
 # Kotlin
+.kotlin/
 *.class
 *.log
 *.ctxt
