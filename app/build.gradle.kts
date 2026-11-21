@@ -106,6 +106,10 @@ dependencies {
     // Core KTX
     implementation(libs.core.ktx)
 
+    // Media (PlaybackService lives in :app)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+
     // Debug
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
