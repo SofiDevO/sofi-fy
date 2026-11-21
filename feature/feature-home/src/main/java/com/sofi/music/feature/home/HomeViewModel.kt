@@ -15,7 +15,7 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     repository: LibraryRepository,
-    providerManager: ProviderManager,
+    private val providerManager: ProviderManager,
 ) : ViewModel() {
 
     val recentlyAdded = repository.observeRecentlyAdded(limit = 12)
@@ -33,6 +33,17 @@ class HomeViewModel @Inject constructor(
     /** Featured card: the most recently added album. */
     val featuredAlbum = repository.observeRecentlyAdded(limit = 1)
         .map { it.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * User name for the greeting: derived from the first configured provider's
+     * account. NEVER hardcode names — the app targets the general public
+     * (see 13_PUBLIC_PRODUCT_GUIDELINES).
+     */
+    val userName = providerManager.providers
+        .map { providers ->
+            providers.firstNotNullOfOrNull { it.provider.userId?.takeIf { id -> id.isNotBlank() } }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val greeting: String

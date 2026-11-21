@@ -74,4 +74,8 @@ Dynamic theming: base color chosen by user, accent extracted per-album/artist ar
 
 ## License
 
-Private project — see documentation vault `~/obsidian-sofi/04_PROJECTS/music-streaming-app/` for full design docs (in Spanish).
+**Private app with invite-based access.** Distributed exclusively through private GitHub
+Releases (APK + SHA-256). Not published on Google Play or F-Droid. Full design docs are in
+the project documentation (Spanish). The feature set (including the v2 extension system,
+which is not store-compatible) is unrestricted thanks to this distribution model — but every
+feature must stay generic: invitees each bring their own server or NAS.

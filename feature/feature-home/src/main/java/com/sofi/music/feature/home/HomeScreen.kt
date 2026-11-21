@@ -56,6 +56,7 @@ fun HomeScreen(
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val topSongs by viewModel.topSongs.collectAsStateWithLifecycle()
     val featured by viewModel.featuredAlbum.collectAsStateWithLifecycle()
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
 
     Scaffold(modifier = modifier) { padding ->
@@ -82,7 +83,7 @@ fun HomeScreen(
                             color = colors.textSecondary,
                         )
                         Text(
-                            "Sofi",
+                            userName?.take(16) ?: "there",
                             style = MaterialTheme.typography.headlineMedium,
                             color = colors.textPrimary,
                         )
