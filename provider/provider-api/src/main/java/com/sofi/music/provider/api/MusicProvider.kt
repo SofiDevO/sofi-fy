@@ -1,0 +1,42 @@
+package com.sofi.music.provider.api
+
+import com.sofi.music.core.common.Result
+import com.sofi.music.core.model.Album
+import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.ProviderType
+import com.sofi.music.core.model.Song
+
+interface MusicProvider {
+    val type: ProviderType
+
+    suspend fun authenticate(credentials: ProviderCredentials): Result<Unit>
+    suspend fun validateConnection(): Result<Boolean>
+    suspend fun getAlbums(): Result<List<Album>>
+    suspend fun getArtists(): Result<List<Artist>>
+    suspend fun getSongs(): Result<List<Song>>
+    suspend fun getAlbum(id: String): Result<Album>
+    suspend fun search(query: String): Result<SearchResult>
+    suspend fun getPlaylists(): Result<List<Playlist>>
+    suspend fun createPlaylist(name: String): Result<Playlist>
+    suspend fun addToPlaylist(playlistId: String, songIds: List<String>): Result<Unit>
+    suspend fun toggleFavorite(id: String, type: FavoriteType): Result<Boolean>
+    suspend fun getStreamUrl(songId: String): Result<String>
+}
+
+data class ProviderCredentials(
+    val serverUrl: String,
+    val username: String?,
+    val password: String?,
+    val apiKey: String?,
+)
+
+data class SearchResult(
+    val songs: List<Song> = emptyList(),
+    val albums: List<Album> = emptyList(),
+    val artists: List<Artist> = emptyList(),
+)
+
+enum class FavoriteType {
+    SONG, ALBUM, ARTIST
+}
