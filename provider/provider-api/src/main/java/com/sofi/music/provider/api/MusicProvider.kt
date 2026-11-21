@@ -3,6 +3,7 @@ package com.sofi.music.provider.api
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
@@ -21,6 +22,10 @@ interface MusicProvider {
     suspend fun createPlaylist(name: String): Result<Playlist>
     suspend fun addToPlaylist(playlistId: String, songIds: List<String>): Result<Unit>
     suspend fun toggleFavorite(id: String, type: FavoriteType): Result<Boolean>
+    suspend fun getArtist(id: String): Result<Artist>
+    suspend fun getGenres(): Result<List<Genre>> = Result.Success(emptyList())
+    suspend fun setRating(id: String, rating: Int): Result<Unit> =
+        Result.Error(NotImplementedError("setRating"))
     suspend fun getStreamUrl(songId: String): Result<String>
 }
 

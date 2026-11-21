@@ -30,6 +30,7 @@ workmanager = "2.10.0"
 
 # Image Loading
 coil = "3.0.4"
+palette = "1.0.0"
 
 # Serialization
 kotlinx-serialization = "1.7.3"
@@ -59,6 +60,7 @@ compose-material3 = { group = "androidx.compose.material3", name = "material3", 
 compose-material-icons = { group = "androidx.compose.material", name = "material-icons-extended" }
 compose-navigation = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation-compose" }
 compose-animation = { group = "androidx.compose.animation", name = "animation" }
+compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 
 # Lifecycle
 lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
@@ -102,6 +104,7 @@ hilt-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "hilt-n
 # Coil
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-ktor = { group = "io.coil-kt.coil3", name = "coil-network-ktor3", version.ref = "coil" }
+palette = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
 
 # Serialization
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }

@@ -1,0 +1,222 @@
+package com.sofi.music.core.providers
+
+import com.sofi.music.core.common.Result
+import com.sofi.music.core.database.dao.LibraryDao
+import com.sofi.music.core.database.mapper.remotePart
+import com.sofi.music.core.database.mapper.toDomain
+import com.sofi.music.core.database.mapper.toEntity
+import com.sofi.music.core.model.Album
+import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.Genre
+import com.sofi.music.core.model.Provider
+import com.sofi.music.core.model.ProviderType
+import com.sofi.music.core.model.Song
+import com.sofi.music.core.model.SortOption
+import com.sofi.music.core.model.SortOrder
+import com.sofi.music.provider.api.FavoriteType
+import com.sofi.music.provider.api.MusicProvider
+import com.sofi.music.provider.api.SearchResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Cache-first repository for the music library.
+ *
+ * Reads come from Room (instant + offline, database-first like Symfonium).
+ * [syncProvider] refreshes Room from a provider while preserving local
+ * playback stats, favorites and ratings.
+ */
+@Singleton
+class LibraryRepository @Inject constructor(
+    private val dao: LibraryDao,
+    private val providerManager: ProviderManager,
+) {
+
+    // ---------- Reactive reads (Room, cache-first) ----------
+
+    fun observeAlbums(
+        providerId: String? = null,
+        sort: SortOption = SortOption.NAME,
+        order: SortOrder = SortOrder.ASCENDING,
+    ): Flow<List<Album>> {
+        val flow = if (order == SortOrder.ASCENDING) {
+            dao.observeAlbumsSorted(providerId, sort.name)
+        } else {
+            dao.observeAlbumsSortedDesc(providerId, sort.name)
+        }
+        return flow.map { list -> list.map { it.toDomain() } }
+    }
+
+    fun observeArtists(providerId: String? = null): Flow<List<Artist>> =
+        dao.observeArtistsFiltered(providerId).map { list -> list.map { it.toDomain() } }
+
+    fun observeSongs(providerId: String? = null, genre: String? = null): Flow<List<Song>> =
+        dao.observeSongsFiltered(providerId, genre).map { list -> list.map { it.toDomain() } }
+
+    fun observeGenres(): Flow<List<Genre>> =
+        dao.observeGenreStats().map { rows -> rows.map { Genre(it.name, it.songCount, it.albumCount) } }
+
+    /** Album + its songs, live. */
+    fun observeAlbumWithSongs(albumId: String): Flow<Pair<Album, List<Song>>?> =
+        dao.observeAlbumWithSongs(albumId).map { relation ->
+            relation?.let {
+                val songs = it.songs.map { s -> s.toDomain() }
+                it.album.toDomain().copy(songs = songs) to songs
+            }
+        }
+
+    fun observeArtist(artistId: String): Flow<Artist?> =
+        dao.observeArtist(artistId).map { it?.toDomain() }
+
+    fun observeAlbumsOfArtist(artistId: String): Flow<List<Album>> =
+        dao.observeAlbumsOfArtist(artistId).map { list -> list.map { it.toDomain() } }
+
+    fun observeFavoriteSongs(): Flow<List<Song>> =
+        dao.observeFavoriteSongs().map { list -> list.map { it.toDomain() } }
+
+    fun observeFavoriteAlbums(): Flow<List<Album>> =
+        dao.observeFavoriteAlbums().map { list -> list.map { it.toDomain() } }
+
+    fun observeRecentlyAdded(limit: Int = 10): Flow<List<Album>> =
+        dao.observeRecentlyAddedAlbums(limit).map { list -> list.map { it.toDomain() } }
+
+    fun observeTopSongs(limit: Int = 10): Flow<List<Song>> =
+        dao.observeTopSongs(limit).map { list -> list.map { it.toDomain() } }
+
+    fun observeRecentlyPlayed(limit: Int = 10): Flow<List<Song>> =
+        dao.observeRecentlyPlayed(limit).map { list -> list.map { it.toDomain() } }
+
+    suspend fun getSong(songId: String): Song? = withContext(Dispatchers.IO) {
+        dao.getSong(songId)?.toDomain()
+    }
+
+    // ---------- Database-first search ----------
+
+    suspend fun searchLocal(query: String): SearchResult = withContext(Dispatchers.Default) {
+        SearchResult(
+            songs = dao.searchSongs(query).map { it.toDomain() },
+            albums = dao.searchAlbums(query).map { it.toDomain() },
+            artists = dao.searchArtists(query).map { it.toDomain() },
+        )
+    }
+
+    /** Local search merged with server results (dedupe by id). */
+    suspend fun searchEverywhere(query: String): SearchResult {
+        val local = searchLocal(query)
+        val servers = providerManager.allInstances().mapNotNull {
+            (it.search(query) as? Result.Success)?.data
+        }
+        return SearchResult(
+            songs = distinctBy(local.songs, servers.flatMap { it.songs }) { it.id },
+            albums = distinctBy(local.albums, servers.flatMap { it.albums }) { it.id },
+            artists = distinctBy(local.artists, servers.flatMap { it.artists }) { it.id },
+        )
+    }
+
+    // ---------- Sync (server -> Room, stats-preserving) ----------
+
+    suspend fun syncProvider(provider: Provider): Result<Int> = withContext(Dispatchers.IO) {
+        val instance = providerManager.instanceFor(provider.id)
+            ?: return@withContext Result.Error(IllegalStateException("Provider not registered"))
+
+        val albumsResult = instance.getAlbums()
+        val artistsResult = instance.getArtists()
+        val songsResult = instance.getSongs()
+
+        (listOf(albumsResult, artistsResult, songsResult)
+            .filterIsInstance<Result.Error>().firstOrNull())
+            ?.let { return@withContext it }
+
+        val albums = (albumsResult as Result.Success).data
+        val artists = (artistsResult as Result.Success).data
+        val songsFromEndpoint = (songsResult as Result.Success).data
+
+        // Detailed songs (albums carry their tracks)
+        val detailedSongs = albums.mapNotNull {
+            (instance.getAlbum(it.id) as? Result.Success)?.data?.songs
+        }.flatten()
+
+        val freshSongs = distinctBy(songsFromEndpoint, detailedSongs) { it.id }
+
+        // Merge local stats before replacing rows
+        val mergedSongs = freshSongs.map { fresh ->
+            val old = dao.getSong(fresh.id)?.toDomain()
+            if (old != null) {
+                fresh.copy(
+                    playCount = old.playCount.coerceAtLeast(fresh.playCount),
+                    lastPlayed = old.lastPlayed ?: fresh.lastPlayed,
+                    rating = fresh.rating ?: old.rating,
+                    isFavorite = fresh.isFavorite || old.isFavorite,
+                )
+            } else fresh
+        }
+
+        dao.deleteAlbumsOfProvider(provider.id)
+        dao.deleteArtistsOfProvider(provider.id)
+        dao.deleteSongsOfProvider(provider.id)
+
+        dao.upsertArtists(artists.map { it.toEntity(it.id.remotePart()) })
+        dao.upsertAlbums(albums.map { it.toEntity(it.id.remotePart()) })
+        dao.upsertSongs(mergedSongs.map { it.toEntity(it.id.remotePart()) })
+
+        Result.Success(mergedSongs.size)
+    }
+
+    suspend fun syncAll(): Result<Int> {
+        var total = 0
+        providerManager.providers.value.forEach { registered ->
+            when (val r = syncProvider(registered.provider)) {
+                is Result.Success -> total += r.data
+                is Result.Error -> return r
+                else -> Unit
+            }
+        }
+        return Result.Success(total)
+    }
+
+    // ---------- Mutations (optimistic: Room first) ----------
+
+    suspend fun toggleFavorite(songId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
+        dao.setSongFavorite(songId, favorite)
+        instanceForId(songId)?.toggleFavorite(songId, FavoriteType.SONG)
+    }
+
+    suspend fun toggleAlbumFavorite(albumId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
+        dao.setAlbumFavorite(albumId, favorite)
+        instanceForId(albumId)?.toggleFavorite(albumId, FavoriteType.ALBUM)
+    }
+
+    suspend fun setRating(songId: String, rating: Int?) = withContext(Dispatchers.IO) {
+        dao.setSongRating(songId, rating)
+        if (rating != null) instanceForId(songId)?.setRating(songId, rating)
+    }
+
+    suspend fun recordPlayback(songId: String) = withContext(Dispatchers.IO) {
+        dao.recordPlayback(songId, System.currentTimeMillis())
+    }
+
+    suspend fun getStreamUrl(song: Song): Result<String> {
+        val instance = instanceForId(song.id)
+            ?: return Result.Error(IllegalStateException("Provider unavailable"))
+        return instance.getStreamUrl(song.id)
+    }
+
+    /** Resolve the registered instance whose type matches the id prefix. */
+    private fun instanceForId(id: String): MusicProvider? {
+        val type = when {
+            id.startsWith("NAVIDROME_") -> ProviderType.NAVIDROME
+            id.startsWith("JELLYFIN_") -> ProviderType.JELLYFIN
+            else -> ProviderType.LOCAL
+        }
+        return providerManager.providers.value
+            .firstOrNull { it.provider.type == type }
+            ?.instance
+    }
+
+    private fun <T> distinctBy(primary: List<T>, secondary: List<T>, key: (T) -> String): List<T> =
+        (primary + secondary).distinctBy(key)
+}

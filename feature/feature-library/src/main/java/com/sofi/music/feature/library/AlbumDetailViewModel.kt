@@ -1,0 +1,68 @@
+package com.sofi.music.feature.library
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sofi.music.core.model.Album
+import com.sofi.music.core.model.Song
+import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.ui.color.ArtworkColorExtractor
+import com.sofi.music.core.ui.color.DynamicAccentState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class AlbumDetailState(
+    val album: Album? = null,
+)
+
+@HiltViewModel
+class AlbumDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: LibraryRepository,
+    extractor: ArtworkColorExtractor,
+    accentState: DynamicAccentState,
+) : ViewModel() {
+
+    private val albumId: String = savedStateHandle["albumId"] ?: error("albumId required")
+
+    private val _state = MutableStateFlow(AlbumDetailState())
+    val state: StateFlow<AlbumDetailState> = _state.asStateFlow()
+
+    val songs: StateFlow<List<Song>> = repository
+        .observeAlbumWithSongs(albumId)
+        .map { it?.second ?: emptyList() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        viewModelScope.launch {
+            repository.observeAlbumWithSongs(albumId).collect { pair ->
+                _state.value = AlbumDetailState(album = pair?.first)
+                // Dynamic color: this album's cover drives the accent (Symfonium-style)
+                pair?.first?.coverArtUrl?.let { url ->
+                    accentState.set(extractor.extract(url))
+                }
+            }
+        }
+    }
+
+    fun toggleFavorite() {
+        val album = _state.value.album ?: return
+        viewModelScope.launch {
+            repository.toggleAlbumFavorite(album.id, !album.isFavorite)
+        }
+    }
+
+    fun toggleSongFavorite(songId: String) {
+        viewModelScope.launch {
+            val song = repository.getSong(songId) ?: return@launch
+            repository.toggleFavorite(songId, !song.isFavorite)
+        }
+    }
+}

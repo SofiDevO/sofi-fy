@@ -1,0 +1,45 @@
+package com.sofi.music.core.database.entity
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(
+    tableName = "albums",
+    indices = [Index("artistId"), Index("providerId"), Index("isFavorite"), Index("dateAdded")],
+)
+data class AlbumEntity(
+    @PrimaryKey val id: String,
+    val providerId: String,
+    val remoteId: String,
+    val name: String,
+    val artist: String,
+    val artistId: String?,
+    val songCount: Int,
+    val duration: Long,
+    val year: Int?,
+    val genre: String?,
+    val coverArtUrl: String?,
+    val isFavorite: Boolean = false,
+    val rating: Int? = null,
+    val dateAdded: Long? = null,
+    val syncState: String,
+)
+
+@Entity(
+    tableName = "artists",
+    indices = [Index("providerId"), Index("isFavorite")],
+)
+data class ArtistEntity(
+    @PrimaryKey val id: String,
+    val providerId: String,
+    val remoteId: String,
+    val name: String,
+    val albumCount: Int,
+    val songCount: Int,
+    val biography: String?,
+    val imageUrl: String?,
+    val coverArtUrl: String?,
+    val isFavorite: Boolean = false,
+    val syncState: String,
+)

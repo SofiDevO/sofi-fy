@@ -1,5 +1,7 @@
 package com.sofi.music.core.model
 
+import java.time.Instant
+
 data class Song(
     val id: String,
     val providerId: String,
@@ -20,5 +22,8 @@ data class Song(
     val path: String?,
     val isFavorite: Boolean,
     val playCount: Int,
+    val rating: Int?,                    // 0-5 estrellas (UC-11)
+    val lastPlayed: Instant?,
+    val dateAdded: Instant?,
     val syncState: SyncState,
 )

@@ -1,0 +1,135 @@
+package com.sofi.music.feature.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sofi.music.core.model.Provider
+import com.sofi.music.core.model.SortOption
+import com.sofi.music.core.model.SortOrder
+import com.sofi.music.core.model.ViewMode
+import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.providers.ProviderManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+enum class LibraryTab {
+    ALBUMS, ARTISTS, SONGS, GENRES
+}
+
+data class LibraryUiState(
+    val tab: LibraryTab = LibraryTab.ALBUMS,
+    val viewMode: ViewMode = ViewMode.GRID,
+    val gridSize: com.sofi.music.core.model.GridSize = com.sofi.music.core.model.GridSize.SMALL,
+    val sort: SortOption = SortOption.NAME,
+    val order: SortOrder = SortOrder.ASCENDING,
+    val activeProviderId: String? = null,      // null = All (source filter)
+    val providers: List<Provider> = emptyList(),
+    val isSyncing: Boolean = false,
+    val message: String? = null,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class LibraryViewModel @Inject constructor(
+    private val repository: LibraryRepository,
+    providerManager: ProviderManager,
+) : ViewModel() {
+
+    private val uiStateInternal = MutableStateFlow(LibraryUiState())
+
+    val albums = uiStateInternal.flatMapLatest { state ->
+        repository.observeAlbums(state.activeProviderId, state.sort, state.order)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val artists = uiStateInternal.flatMapLatest { state ->
+        repository.observeArtists(state.activeProviderId)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val songs = uiStateInternal.flatMapLatest { state ->
+        repository.observeSongs(state.activeProviderId)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val genres = repository.observeGenres()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val uiState: StateFlow<LibraryUiState> = combine(
+        uiStateInternal,
+        providerManager.providers,
+    ) { state, providers ->
+        state.copy(providers = providers.map { it.provider })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+
+    init {
+        // Initial sync if providers are ready (cache-first: reads never wait)
+        viewModelScope.launch {
+            providerManager.ready.first { it }
+            if (providerManager.providers.value.isNotEmpty()) {
+                sync(silent = true)
+            }
+        }
+    }
+
+    fun selectTab(tab: LibraryTab) =
+        uiStateInternal.update { it.copy(tab = tab) }
+
+    fun toggleViewMode() = uiStateInternal.update {
+        it.copy(viewMode = if (it.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID)
+    }
+
+    fun cycleGridSize() = uiStateInternal.update {
+        val next = com.sofi.music.core.model.GridSize.entries[
+            (it.gridSize.ordinal + 1) % com.sofi.music.core.model.GridSize.entries.size
+        ]
+        it.copy(gridSize = next)
+    }
+
+    fun cycleSort() = uiStateInternal.update {
+        val next = SortOption.entries[(it.sort.ordinal + 1) % SortOption.entries.size]
+        it.copy(sort = next)
+    }
+
+    fun toggleOrder() = uiStateInternal.update {
+        it.copy(order = if (it.order == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING)
+    }
+
+    /** Source filter: cycles All -> provider1 -> provider2 ... -> All */
+    fun cycleProviderFilter() = uiStateInternal.update { state ->
+        val ids = listOf<String?>(null) + state.providers.map { it.id }
+        val currentIndex = ids.indexOf(state.activeProviderId)
+        val next = ids[(currentIndex + 1) % ids.size]
+        state.copy(activeProviderId = next)
+    }
+
+    /** Source filter: set a specific provider (null = All). */
+    fun setProviderFilter(providerId: String?) =
+        uiStateInternal.update { it.copy(activeProviderId = providerId) }
+
+    fun sync(silent: Boolean = false) {
+        if (uiStateInternal.value.isSyncing) return
+        uiStateInternal.update { it.copy(isSyncing = true) }
+        viewModelScope.launch {
+            when (val result = repository.syncAll()) {
+                is com.sofi.music.core.common.Result.Success ->
+                    if (!silent) {
+                        uiStateInternal.update { it.copy(message = "Synced ${result.data} songs") }
+                    }
+                is com.sofi.music.core.common.Result.Error ->
+                    uiStateInternal.update { it.copy(message = "Sync failed: ${result.exception.message}") }
+                else -> Unit
+            }
+            uiStateInternal.update { it.copy(isSyncing = false) }
+        }
+    }
+
+    fun dismissMessage() = uiStateInternal.update { it.copy(message = null) }
+}

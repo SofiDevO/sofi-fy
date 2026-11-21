@@ -13,3 +13,9 @@ data class Artist(
     val isFavorite: Boolean,
     val syncState: SyncState,
 )
+
+data class Genre(
+    val name: String,
+    val songCount: Int,
+    val albumCount: Int,
+)

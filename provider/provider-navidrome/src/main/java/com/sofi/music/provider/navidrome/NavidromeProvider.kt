@@ -3,6 +3,7 @@ package com.sofi.music.provider.navidrome
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
@@ -163,6 +164,31 @@ class NavidromeProvider(
         }
     }
 
+    override suspend fun getGenres(): Result<List<Genre>> {
+        return try {
+            val genres = client.getGenres().map { Genre(name = it, songCount = 0, albumCount = 0) }
+            Result.Success(genres)
+        } catch (e: Exception) {
+            Result.Error(e)
+        }
+    }
+
+    override suspend fun getArtist(id: String): Result<Artist> {
+        return try {
+            val artist = client.getArtist(remoteId(id))
+                ?: return Result.Error(IllegalStateException("Artist not found"))
+            Result.Success(artist.toDomain(providerId))
+        } catch (e: Exception) {
+            Result.Error(e)
+        }
+    }
+
+    private fun parseSubsonicDate(value: String): java.time.Instant? = try {
+        java.time.OffsetDateTime.parse(value).toInstant()
+    } catch (e: Exception) {
+        null
+    }
+
     // --- Mappers ---
 
     private fun SubsonicSong.toDomain(providerId: String) = Song(
@@ -185,6 +211,9 @@ class NavidromeProvider(
         path = path,
         isFavorite = starred != null,
         playCount = playCount,
+        rating = null,
+        lastPlayed = null,
+        dateAdded = created?.let { parseSubsonicDate(it) },
         syncState = SyncState.SYNCED,
     )
 
@@ -201,6 +230,8 @@ class NavidromeProvider(
         coverArtUrl = coverArt?.let { client.coverArtUrl(it) },
         songs = song.map { it.toDomain(providerId) },
         isFavorite = starred != null,
+        rating = null,
+        dateAdded = created?.let { parseSubsonicDate(it) },
         syncState = SyncState.SYNCED,
     )
 

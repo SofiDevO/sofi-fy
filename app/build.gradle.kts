@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":core:core-network"))
     implementation(project(":core:core-database"))
     implementation(project(":core:core-datastore"))
+    implementation(project(":core:core-providers"))
     implementation(project(":core:core-media"))
     implementation(project(":core:core-ui"))
     implementation(project(":core:core-designsystem"))
@@ -89,6 +90,7 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.compose.navigation)
     implementation(libs.compose.animation)
+    implementation(libs.compose.foundation)
 
     // Lifecycle
     implementation(libs.lifecycle.runtime.ktx)
