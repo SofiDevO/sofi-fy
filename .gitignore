@@ -1,10 +1,31 @@
+# Built artifacts
 *.iml
-.gradle
-/local.properties
-/.idea
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+*.apk
+*.ap_
+*.aab
+
+# Gradle
+.gradle/
+**/build/
+!src/**/build/
+
+# Android Studio
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
 local.properties
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Kotlin
+*.class
+*.log
+*.ctxt
+.mtj.tmp/
+
+# Signed keys
+*.jks
+*.keystore
