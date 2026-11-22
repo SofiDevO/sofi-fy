@@ -3,6 +3,7 @@ package com.sofi.music.provider.api
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
@@ -28,6 +29,14 @@ interface MusicProvider {
         Result.Error(NotImplementedError("setRating"))
     suspend fun scrobble(songId: String): Result<Unit> = Result.Success(Unit)
     suspend fun getStreamUrl(songId: String): Result<String>
+
+    /**
+     * URL that forces transcoding to [format] server-side (Subsonic
+     * `format=`/`maxBitRate=`, Jellyfin `stream.<codec>`). Used by downloads;
+     * default falls back to the original stream URL.
+     */
+    suspend fun getDownloadUrl(songId: String, format: AudioFormat): Result<String> =
+        getStreamUrl(songId)
 }
 
 data class ProviderCredentials(
