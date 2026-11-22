@@ -64,6 +64,7 @@ import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.feature.lyrics.LyricsScreen
+import com.sofi.music.feature.share.ShareButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,6 +129,9 @@ fun NowPlayingScreen(
                         tint = colors.textPrimary,
                     )
                 }
+                ShareButton(
+                    track = current,
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
