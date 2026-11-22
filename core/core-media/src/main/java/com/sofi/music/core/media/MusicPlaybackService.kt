@@ -3,6 +3,7 @@ package com.sofi.music.core.media
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
  * transport controls automatically (actions, state, artwork from metadata).
  */
 @AndroidEntryPoint
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 class MusicPlaybackService : MediaSessionService() {
 
     @Inject

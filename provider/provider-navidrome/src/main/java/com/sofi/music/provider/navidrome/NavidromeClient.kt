@@ -11,6 +11,7 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -63,6 +64,16 @@ class NavidromeClient(
     private suspend fun request(
         endpoint: String,
         params: Map<String, String> = emptyMap(),
+    ): SubsonicResponse = requestMulti(endpoint, params.map { it.key to it.value })
+
+    /**
+     * Subsonic multi-value parameters (songId, songIdToAdd, songIndexToRemove)
+     * MUST be sent as repeated query keys. Navidrome reads them with
+     * `r.URL.Query()[name]`, so indexed names like `songId[0]` are ignored.
+     */
+    private suspend fun requestMulti(
+        endpoint: String,
+        params: List<Pair<String, String>>,
     ): SubsonicResponse {
         val response = httpClient.get("$baseUrl/rest/$endpoint") {
             buildAuthParams().forEach { (key, value) -> parameter(key, value) }
@@ -71,7 +82,14 @@ class NavidromeClient(
         if (response.status != HttpStatusCode.OK) {
             throw NavidromeException("HTTP ${response.status}")
         }
-        return response.body<SubsonicResponse>()
+        val body = response.body<SubsonicResponse>()
+        val payload = body.subsonicResponse
+        if (payload.status != "ok") {
+            val detail = payload.error?.message ?: "unknown Subsonic error"
+            val code = payload.error?.code?.let { " ($it)" }.orEmpty()
+            throw NavidromeException("$endpoint failed$code: $detail")
+        }
+        return body
     }
 
     suspend fun ping(): Boolean {
@@ -134,9 +152,11 @@ class NavidromeClient(
     }
 
     suspend fun createPlaylist(name: String, songIds: List<String> = emptyList()): SubsonicPlaylist? {
-        val params = mutableMapOf("name" to name)
-        songIds.forEachIndexed { index, id -> params["songId[$index]"] = id }
-        val response = request("createPlaylist", params)
+        val params = buildList {
+            add("name" to name)
+            songIds.forEach { add("songId" to it) }
+        }
+        val response = requestMulti("createPlaylist", params)
         return response.subsonicResponse.playlist
     }
 
@@ -147,12 +167,14 @@ class NavidromeClient(
         songIdsToAdd: List<String> = emptyList(),
         songIndexesToRemove: List<Int> = emptyList(),
     ): Boolean {
-        val params = mutableMapOf("playlistId" to playlistId)
-        name?.let { params["name"] = it }
-        comment?.let { params["comment"] = it }
-        songIdsToAdd.forEachIndexed { index, id -> params["songIdToAdd[$index]"] = id }
-        songIndexesToRemove.forEachIndexed { index, i -> params["songIndexToRemove[$index]"] = i.toString() }
-        val response = request("updatePlaylist", params)
+        val params = buildList {
+            add("playlistId" to playlistId)
+            name?.let { add("name" to it) }
+            comment?.let { add("comment" to it) }
+            songIdsToAdd.forEach { add("songIdToAdd" to it) }
+            songIndexesToRemove.forEach { add("songIndexToRemove" to it.toString()) }
+        }
+        val response = requestMulti("updatePlaylist", params)
         return response.subsonicResponse.status == "ok"
     }
 
@@ -227,7 +249,9 @@ class NavidromeClient(
     private fun buildUrl(endpoint: String, params: Map<String, String>): String {
         val authParams = buildAuthParams()
         val allParams = authParams + params
-        val query = allParams.entries.joinToString("&") { "${it.key}=${it.value}" }
+        val query = allParams.entries.joinToString("&") { (key, value) ->
+            "$key=${URLEncoder.encode(value, Charsets.UTF_8.name())}"
+        }
         return "$baseUrl/rest/$endpoint?$query"
     }
 

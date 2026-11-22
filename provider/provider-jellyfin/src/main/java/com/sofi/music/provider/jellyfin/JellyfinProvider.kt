@@ -16,6 +16,7 @@ import com.sofi.music.provider.api.ProviderCredentials
 import com.sofi.music.provider.api.SearchResult
 import com.sofi.music.provider.api.StarredBundle
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
+import kotlin.math.roundToInt
 
 /**
  * MusicProvider backed by the Jellyfin REST API.
@@ -80,23 +81,44 @@ class JellyfinProvider(
     }
 
     override suspend fun getPlaylists(): Result<List<Playlist>> = resultOf {
-        // Jellyfin playlists arrive with full CRUD in Fase 5; empty list for now
-        emptyList<Playlist>()
+        client.getPlaylists().map { it.toPlaylist(providerId, client) }
     }
 
-    override suspend fun createPlaylist(name: String): Result<Playlist> =
-        Result.Error(NotImplementedError("Jellyfin playlist creation arrives in Fase 5"))
+    override suspend fun createPlaylist(name: String): Result<Playlist> = resultOf {
+        val id = client.createPlaylist(name, emptyList())
+        Playlist(
+            id = "JELLYFIN_$id",
+            providerId = providerId,
+            name = name,
+            description = null,
+            songCount = 0,
+            duration = 0L,
+            coverArtUrl = null,
+            songs = emptyList(),
+            isLocalOnly = false,
+            syncState = SyncState.SYNCED,
+        )
+    }
 
-    override suspend fun addToPlaylist(playlistId: String, songIds: List<String>): Result<Unit> =
-        Result.Error(NotImplementedError("Jellyfin playlist editing arrives in Fase 5"))
+    override suspend fun addToPlaylist(playlistId: String, songIds: List<String>): Result<Unit> = resultOf {
+        client.addToPlaylist(remoteId(playlistId), songIds.map { remoteId(it) })
+    }
+
+    override suspend fun getPlaylistSongs(playlistId: String): Result<List<Song>> = resultOf {
+        client.getPlaylistItems(remoteId(playlistId)).map { it.toSong(providerId, client) }
+    }
 
     override suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit> = resultOf {
         client.markFavorite(remoteId(id), favorite = favorite)
     }
 
-    override suspend fun setRating(id: String, rating: Int): Result<Unit> = resultOf {
-        client.setRating(remoteId(id), rating)
-    }
+    /**
+     * Jellyfin's public API only exposes a boolean "like" (favorites), not a
+     * numeric user rating. Stars stay local for Jellyfin (documented in UC-11);
+     * silently posting to a non-existent endpoint would be worse.
+     */
+    override suspend fun setRating(id: String, rating: Int): Result<Unit> =
+        Result.Error(UnsupportedOperationException("Jellyfin has no numeric user rating API"))
 
     override suspend fun getStarred(): Result<StarredBundle> = resultOf {
         val items = client.getFavorites().items
@@ -114,14 +136,25 @@ class JellyfinProvider(
         songIdsToAdd: List<String>,
         indexesToRemove: List<Int>,
     ): Result<Unit> = resultOf {
-        val remoteId = remoteId(playlistId)
-        if (name != null && comment == null && songIdsToAdd.isEmpty() && indexesToRemove.isEmpty()) {
-            client.renamePlaylist(remoteId, name)
-        } else {
-            if (songIdsToAdd.isNotEmpty()) client.addToPlaylist(remoteId, songIdsToAdd.map { remoteId(it) })
-            if (indexesToRemove.isNotEmpty()) client.removeFromPlaylist(remoteId, indexesToRemove)
-            if (name != null) client.renamePlaylist(remoteId, name)
+        val remote = remoteId(playlistId)
+
+        // Positions refer to the server list before any additions.
+        if (indexesToRemove.isNotEmpty()) {
+            val items = client.getPlaylistItems(remote)
+            val entryIds = indexesToRemove.map { index ->
+                items.getOrNull(index)?.PlaylistItemId
+                    ?: error("Playlist entry $index not found on server")
+            }
+            client.removeFromPlaylist(remote, entryIds)
         }
+        if (songIdsToAdd.isNotEmpty()) {
+            client.addToPlaylist(remote, songIdsToAdd.map { remoteId(it) })
+        }
+        if (name != null) {
+            client.renamePlaylist(remote, name)
+        }
+        // Jellyfin's playlist DTO has no description field. `comment` stays a
+        // local-only note; the dedicated endpoint also needs no admin rights.
     }
 
     override suspend fun deletePlaylist(playlistId: String): Result<Unit> = resultOf {
@@ -160,7 +193,7 @@ class JellyfinProvider(
         path = Path,
         isFavorite = UserData?.IsFavorite == true,
         playCount = UserData?.PlayCount ?: 0,
-        rating = UserData?.Rating?.div(20)?.takeIf { it in 1..5 },
+        rating = UserData?.Rating?.div(2.0)?.roundToInt()?.takeIf { it in 1..5 },
         lastPlayed = UserData?.LastPlayedDate.toInstantOrNull(),
         dateAdded = DateCreated.toInstantOrNull(),
         syncState = SyncState.SYNCED,
@@ -178,7 +211,7 @@ class JellyfinProvider(
         genre = Genres?.firstOrNull(),
         coverArtUrl = client.imageUrl(Id, imageTags?.get("Primary")),
         isFavorite = UserData?.IsFavorite == true,
-        rating = UserData?.Rating?.div(20)?.takeIf { it in 1..5 },
+        rating = UserData?.Rating?.div(2.0)?.roundToInt()?.takeIf { it in 1..5 },
         dateAdded = DateCreated.toInstantOrNull(),
         syncState = SyncState.SYNCED,
     )
@@ -193,6 +226,19 @@ class JellyfinProvider(
         imageUrl = client.imageUrl(Id, imageTags?.get("Primary")),
         coverArtUrl = client.imageUrl(Id, imageTags?.get("Primary")),
         isFavorite = UserData?.IsFavorite == true,
+        syncState = SyncState.SYNCED,
+    )
+
+    private fun JellyfinItem.toPlaylist(providerId: String, client: JellyfinClient) = Playlist(
+        id = "JELLYFIN_$Id",
+        providerId = providerId,
+        name = Name,
+        description = Overview,
+        songCount = ChildCount ?: 0,
+        duration = (RunTimeTicks ?: 0) / TICKS_PER_MILLI,
+        coverArtUrl = client.imageUrl(Id, imageTags?.get("Primary")),
+        songs = emptyList(),
+        isLocalOnly = false,
         syncState = SyncState.SYNCED,
     )
 

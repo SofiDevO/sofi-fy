@@ -52,6 +52,7 @@ data class SubsonicAlbum(
     @SerialName("coverArt") val coverArt: String? = null,
     val created: String? = null,
     val starred: String? = null,
+    @SerialName("userRating") val userRating: Int? = null,
     val song: List<SubsonicSong> = emptyList(),
 )
 
@@ -79,6 +80,8 @@ data class SubsonicSong(
     val created: String? = null,
     val starred: String? = null,
     @SerialName("contentType") val contentType: String? = null,
+    /** OpenSubsonic user rating (0–5), present on Navidrome. */
+    @SerialName("userRating") val userRating: Int? = null,
 )
 
 // --- Artists ---

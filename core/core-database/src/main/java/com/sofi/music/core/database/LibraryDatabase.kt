@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sofi.music.core.database.dao.DownloadDao
 import com.sofi.music.core.database.dao.LibraryDao
+import com.sofi.music.core.database.dao.PlaylistDao
 import com.sofi.music.core.database.entity.AlbumEntity
 import com.sofi.music.core.database.entity.ArtistEntity
 import com.sofi.music.core.database.entity.DownloadEntity
@@ -26,7 +27,7 @@ import com.sofi.music.core.database.entity.SyncQueueEntry
         SyncQueueEntry::class,
     ],
     version = 3,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
@@ -37,6 +38,7 @@ abstract class LibraryDatabase : RoomDatabase() {
         /** Additive migration — never destroys cached data. */
         val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
+                // Phase 2 added downloads
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `downloads` (

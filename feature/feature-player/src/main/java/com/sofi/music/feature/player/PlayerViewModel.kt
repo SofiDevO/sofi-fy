@@ -63,4 +63,10 @@ class PlayerViewModel @Inject constructor(
             libraryRepository.toggleFavorite(trackId, favorite)
         }
     }
+
+    suspend fun rating(trackId: String): Int? = libraryRepository.getSong(trackId)?.rating
+
+    fun setRating(trackId: String, rating: Int?) {
+        viewModelScope.launch { libraryRepository.setRating(trackId, rating) }
+    }
 }

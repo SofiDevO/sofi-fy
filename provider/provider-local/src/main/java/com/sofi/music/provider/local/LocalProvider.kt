@@ -102,11 +102,12 @@ class LocalProvider @Inject constructor(
 
     override suspend fun getPlaylists(): Result<List<Playlist>> = Result.Success(emptyList())
     override suspend fun createPlaylist(name: String): Result<Playlist> =
-        Result.Error(NotImplementedError("Local playlists arrive in Fase 5"))
+        Result.Error(UnsupportedOperationException("Local playlists are stored in Room"))
     override suspend fun addToPlaylist(playlistId: String, songIds: List<String>): Result<Unit> =
-        Result.Error(NotImplementedError("Local playlists arrive in Fase 5"))
-    override suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit> =
-        Result.Error(NotImplementedError("Favorites for local files arrive in Fase 5"))
+        Result.Error(UnsupportedOperationException("Local playlists are stored in Room"))
+    /** Room is the source of truth for local files; the repository writes first. */
+    override suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit> = Result.Success(Unit)
+    override suspend fun setRating(id: String, rating: Int): Result<Unit> = Result.Success(Unit)
 
     /** Local playback: content:// URI readable without extra permissions. */
     override suspend fun getStreamUrl(songId: String): Result<String> = resultOf {

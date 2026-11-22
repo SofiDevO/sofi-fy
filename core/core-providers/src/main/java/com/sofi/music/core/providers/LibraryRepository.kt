@@ -2,6 +2,7 @@ package com.sofi.music.core.providers
 
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.database.dao.LibraryDao
+import com.sofi.music.core.database.dao.PlaylistDao
 import com.sofi.music.core.database.mapper.remotePart
 import com.sofi.music.core.database.mapper.toDomain
 import com.sofi.music.core.database.mapper.toEntity
@@ -32,6 +33,7 @@ import javax.inject.Singleton
 @Singleton
 class LibraryRepository @Inject constructor(
     private val dao: LibraryDao,
+    private val playlistDao: PlaylistDao,
     private val providerManager: ProviderManager,
 ) {
 
@@ -79,6 +81,9 @@ class LibraryRepository @Inject constructor(
 
     fun observeFavoriteAlbums(): Flow<List<Album>> =
         dao.observeFavoriteAlbums().map { list -> list.map { it.toDomain() } }
+
+    fun observeFavoriteArtists(): Flow<List<Artist>> =
+        dao.observeFavoriteArtists().map { list -> list.map { it.toDomain() } }
 
     fun observeRecentlyAdded(limit: Int = 10): Flow<List<Album>> =
         dao.observeRecentlyAddedAlbums(limit).map { list -> list.map { it.toDomain() } }
@@ -141,7 +146,9 @@ class LibraryRepository @Inject constructor(
 
         val freshSongs = distinctBy(songsFromEndpoint, detailedSongs) { it.id }
 
-        // Merge local stats before replacing rows
+        // Merge local stats/favorites/ratings before replacing rows. Subsonic's
+        // artist index has no starred flag, so artist favorites must come from
+        // Room or they would be wiped on every sync (UC-06).
         val mergedSongs = freshSongs.map { fresh ->
             val old = dao.getSong(fresh.id)?.toDomain()
             if (old != null) {
@@ -153,14 +160,31 @@ class LibraryRepository @Inject constructor(
                 )
             } else fresh
         }
+        val mergedAlbums = albums.map { fresh ->
+            val old = dao.getAlbum(fresh.id)?.toDomain()
+            if (old != null) {
+                fresh.copy(
+                    rating = fresh.rating ?: old.rating,
+                    isFavorite = fresh.isFavorite || old.isFavorite,
+                )
+            } else fresh
+        }
+        val mergedArtists = artists.map { fresh ->
+            val old = dao.getArtist(fresh.id)?.toDomain()
+            if (old != null) fresh.copy(isFavorite = old.isFavorite) else fresh
+        }
 
         dao.deleteAlbumsOfProvider(provider.id)
         dao.deleteArtistsOfProvider(provider.id)
         dao.deleteSongsOfProvider(provider.id)
 
-        dao.upsertArtists(artists.map { it.toEntity(it.id.remotePart()) })
-        dao.upsertAlbums(albums.map { it.toEntity(it.id.remotePart()) })
+        dao.upsertArtists(mergedArtists.map { it.toEntity(it.id.remotePart()) })
+        dao.upsertAlbums(mergedAlbums.map { it.toEntity(it.id.remotePart()) })
         dao.upsertSongs(mergedSongs.map { it.toEntity(it.id.remotePart()) })
+
+        // A song removed from the server leaves dangling playlist crossings.
+        playlistDao.pruneOrphanCrossings()
+        playlistDao.refreshPlaylistStats()
 
         Result.Success(mergedSongs.size)
     }
@@ -189,9 +213,20 @@ class LibraryRepository @Inject constructor(
         instanceForId(albumId)?.setFavorite(albumId, favorite)
     }
 
+    suspend fun toggleArtistFavorite(artistId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
+        dao.setArtistFavorite(artistId, favorite)
+        instanceForId(artistId)?.setFavorite(artistId, favorite)
+    }
+
     suspend fun setRating(songId: String, rating: Int?) = withContext(Dispatchers.IO) {
         dao.setSongRating(songId, rating)
-        if (rating != null) instanceForId(songId)?.setRating(songId, rating)
+        // Subsonic clears with rating=0; local ignores the call (Room is truth).
+        instanceForId(songId)?.setRating(songId, rating ?: 0)
+    }
+
+    suspend fun setAlbumRating(albumId: String, rating: Int?) = withContext(Dispatchers.IO) {
+        dao.setAlbumRating(albumId, rating)
+        instanceForId(albumId)?.setRating(albumId, rating ?: 0)
     }
 
     suspend fun recordPlayback(songId: String) = withContext(Dispatchers.IO) {

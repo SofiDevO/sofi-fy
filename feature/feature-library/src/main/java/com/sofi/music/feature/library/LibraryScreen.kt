@@ -24,14 +24,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +69,7 @@ fun LibraryScreen(
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit,
     onDownloadsClick: () -> Unit = {},
+    onPlaylistsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -105,19 +107,25 @@ fun LibraryScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     GlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        contentDescription = "Playlists",
+                        onClick = onPlaylistsClick,
+                        size = 38,
+                    )
+                    GlassIconButton(
                         icon = Icons.Default.Download,
                         contentDescription = "Downloads",
                         onClick = onDownloadsClick,
                         size = 38,
                     )
                     GlassIconButton(
-                        icon = if (uiState.viewMode == ViewMode.GRID) Icons.Default.ViewList else Icons.Default.GridView,
+                        icon = if (uiState.viewMode == ViewMode.GRID) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
                         contentDescription = "Toggle view",
                         onClick = viewModel::toggleViewMode,
                         size = 38,
                     )
                     GlassIconButton(
-                        icon = Icons.Default.Sort,
+                        icon = Icons.AutoMirrored.Filled.Sort,
                         contentDescription = "Cycle sort (${uiState.sort.name})",
                         onClick = viewModel::cycleSort,
                         size = 38,

@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.sofi.music.core.database.LibraryDatabase
 import com.sofi.music.core.database.dao.DownloadDao
 import com.sofi.music.core.database.dao.LibraryDao
+import com.sofi.music.core.database.dao.PlaylistDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Singleton
 import dagger.Module

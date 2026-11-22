@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -46,6 +47,7 @@ import okhttp3.OkHttpClient
  * [player] directly.
  */
 @Singleton
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 class PlayerHolder @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val resolver: dagger.Lazy<StreamUrlResolver>,

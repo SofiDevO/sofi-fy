@@ -4,6 +4,7 @@ import com.sofi.music.provider.jellyfin.dto.JellyfinAuthRequest
 import com.sofi.music.provider.jellyfin.dto.JellyfinAuthResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
 import com.sofi.music.provider.jellyfin.dto.JellyfinItemsResponse
+import com.sofi.music.provider.jellyfin.dto.JellyfinPlaylistCreationResult
 import com.sofi.music.provider.jellyfin.dto.QuickConnectResult
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -154,7 +155,7 @@ class JellyfinClient(
                 "IncludeItemTypes" to "Audio",
                 "Recursive" to "true",
                 "Limit" to limit.toString(),
-                "Fields" to "PrimaryImageAspectRatio",
+                "Fields" to "PrimaryImageAspectRatio,AlbumPrimaryImageTag",
             ),
         )
         return response.items
@@ -167,6 +168,7 @@ class JellyfinClient(
             "IncludeItemTypes" to "Audio,MusicAlbum,MusicArtist",
             "Recursive" to "true",
             "Limit" to "50",
+            "Fields" to "PrimaryImageAspectRatio,AlbumPrimaryImageTag",
         ),
     )
 
@@ -187,10 +189,6 @@ class JellyfinClient(
                 header("X-Emby-Authorization", authHeader())
             }
         }
-    }
-
-    suspend fun setRating(itemId: String, rating: Int) {
-        postRaw("/Users/$userId/Items/$itemId/UserData", params = mapOf("rating" to rating.toString()))
     }
 
     private suspend fun postRaw(path: String, params: Map<String, String> = emptyMap()) {
@@ -231,13 +229,26 @@ class JellyfinClient(
 
     // ---- Playlists ----
 
+    suspend fun getPlaylists(): List<JellyfinItem> {
+        val response: JellyfinItemsResponse = get(
+            "/Users/$userId/Items",
+            mapOf(
+                "IncludeItemTypes" to "Playlist",
+                "Recursive" to "true",
+                "Limit" to "1000",
+                "Fields" to "PrimaryImageAspectRatio",
+            ),
+        )
+        return response.items
+    }
+
     suspend fun createPlaylist(name: String, songIds: List<String>): String {
         val body = """{"Name":${jsonStr(name)},"Ids":[${songIds.joinToString(","){jsonStr(it)}}]}"""
         val response = httpClient.post("$baseUrl/Playlists") {
             header("X-Emby-Authorization", authHeader())
             contentType(ContentType.Application.Json)
             setBody(body)
-        }.body<JellyfinItem>()
+        }.body<JellyfinPlaylistCreationResult>()
         return response.Id
     }
 
@@ -253,18 +264,40 @@ class JellyfinClient(
         }
     }
 
-    suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>) {
-        httpClient.delete("$baseUrl/Playlists/$playlistId/Items?UserId=$userId&Index=${indexes.joinToString(",")}") {
+    /**
+     * Jellyfin removes by playlist entry id (`PlaylistItemId`), not by index.
+     * Callers must resolve positions with [getPlaylistItems] first.
+     */
+    suspend fun removeFromPlaylist(playlistId: String, entryIds: List<String>) {
+        if (entryIds.isEmpty()) return
+        httpClient.delete("$baseUrl/Playlists/$playlistId/Items?entryIds=${entryIds.joinToString(",")}") {
             header("X-Emby-Authorization", authHeader())
         }
     }
 
-    suspend fun renamePlaylist(playlistId: String, newName: String) {
-        val body = """{"Name":${jsonStr(newName)}}"""
-        httpClient.post("$baseUrl/Items/$playlistId") {
+    suspend fun getPlaylistItems(playlistId: String): List<JellyfinItem> {
+        val response: JellyfinItemsResponse = get(
+            "/Playlists/$playlistId/Items",
+            mapOf(
+                "userId" to userId,
+                "enableUserData" to "true",
+                "Fields" to "PrimaryImageAspectRatio",
+            ),
+        )
+        return response.items
+    }
+
+    /**
+     * Renames a playlist through the dedicated playlist endpoint. The generic
+     * `POST /Items/{id}` metadata endpoint needs elevation and overwrites many
+     * fields with nulls, so it must not be used here. Jellyfin's playlist DTO
+     * has no description field — descriptions stay local-only (UC-05).
+     */
+    suspend fun renamePlaylist(playlistId: String, name: String) {
+        httpClient.post("$baseUrl/Playlists/$playlistId") {
             header("X-Emby-Authorization", authHeader())
             contentType(ContentType.Application.Json)
-            setBody(body)
+            setBody("""{"Name":${jsonStr(name)}}""")
         }
     }
 
@@ -276,6 +309,7 @@ class JellyfinClient(
                 "Recursive" to "true",
                 "IncludeItemTypes" to "Audio,MusicAlbum,MusicArtist",
                 "Limit" to "10000",
+                "enableUserData" to "true",
                 "Fields" to "PrimaryImageAspectRatio",
             ),
         )

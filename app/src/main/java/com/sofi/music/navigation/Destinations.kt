@@ -3,6 +3,7 @@ package com.sofi.music.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -17,11 +18,14 @@ object Routes {
     const val SEARCH = "search"
     const val NOW_PLAYING = "now_playing"
     const val DOWNLOADS = "downloads"
-    const val FAVORITES_SOON = "favorites_soon"
+    const val FAVORITES = "favorites"
+    const val PLAYLISTS = "playlists"
+    const val PLAYLIST_DETAIL = "playlist/{playlistId}"
     const val SETTINGS_SOON = "settings_soon"
 
     fun album(albumId: String) = "album/$albumId"
     fun artist(artistId: String) = "artist/$artistId"
+    fun playlist(playlistId: String) = "playlist/$playlistId"
 }
 
 enum class TopLevelDestination(
@@ -32,6 +36,7 @@ enum class TopLevelDestination(
     HOME(Routes.HOME, "Home", Icons.Default.Home),
     LIBRARY(Routes.LIBRARY, "Library", Icons.Default.LibraryMusic),
     SEARCH(Routes.SEARCH, "Search", Icons.Default.Search),
-    FAVORITES(Routes.FAVORITES_SOON, "Favorites", Icons.Default.Favorite),
+    FAVORITES(Routes.FAVORITES, "Favorites", Icons.Default.Favorite),
+    PLAYLISTS(Routes.PLAYLISTS, "Playlists", Icons.AutoMirrored.Filled.QueueMusic),
     SETTINGS(Routes.SETTINGS_SOON, "Settings", Icons.Default.Settings),
 }

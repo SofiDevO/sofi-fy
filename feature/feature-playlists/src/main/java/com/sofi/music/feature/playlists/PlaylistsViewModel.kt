@@ -1,0 +1,75 @@
+package com.sofi.music.feature.playlists
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sofi.music.core.media.PlaybackController
+import com.sofi.music.core.model.PlaybackSource
+import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.SmartPlaylist
+import com.sofi.music.core.model.toPlayable
+import com.sofi.music.core.providers.PlaylistRepository
+import com.sofi.music.core.providers.SmartPlaylistEngine
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class PlaylistsViewModel @Inject constructor(
+    private val repository: PlaylistRepository,
+    private val smartEngine: SmartPlaylistEngine,
+    private val controller: PlaybackController,
+) : ViewModel() {
+
+    val playlists: StateFlow<List<Playlist>> = repository.observePlaylists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val smartPlaylists: StateFlow<List<SmartPlaylist>> = smartEngine.observeSmartPlaylists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val pendingSync: StateFlow<Int> = repository.pendingSyncCount
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun playlist(id: String): Flow<Playlist?> = repository.observePlaylist(id)
+
+    fun create(name: String) = viewModelScope.launch { repository.createPlaylist(name) }
+
+    fun rename(id: String, name: String) = viewModelScope.launch {
+        repository.updateMetadata(id, name = name)
+    }
+
+    fun remove(id: String) = viewModelScope.launch { repository.deletePlaylist(id) }
+
+    fun addSongs(id: String, songIds: List<String>) = viewModelScope.launch {
+        repository.addSongs(id, songIds)
+    }
+
+    fun removeSong(id: String, songId: String) = viewModelScope.launch {
+        repository.removeSongs(id, setOf(songId))
+    }
+
+    /** Move a song one slot; the repository rewrites the whole ordered list. */
+    fun moveSong(playlist: Playlist, from: Int, to: Int) {
+        if (to !in playlist.songs.indices || from == to) return
+        val ids = playlist.songs.map { it.id }.toMutableList()
+        val moved = ids.removeAt(from)
+        ids.add(to, moved)
+        viewModelScope.launch { repository.reorder(playlist.id, ids) }
+    }
+
+    fun play(playlist: Playlist, startIndex: Int = 0) {
+        if (playlist.songs.isEmpty()) return
+        controller.loadMedia(
+            playlist.songs.map { it.toPlayable() },
+            startIndex.coerceIn(playlist.songs.indices),
+            PlaybackSource.PLAYLIST,
+        )
+    }
+
+    fun refresh() = viewModelScope.launch { repository.refreshPlaylists() }
+
+    fun retryFailed() = viewModelScope.launch { repository.retryFailed() }
+}

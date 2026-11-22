@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.GlassIconButton
+import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
@@ -167,6 +168,7 @@ fun NowPlayingScreen(
                     )
                 }
                 FavoriteButton(viewModel)
+                RatingControl(viewModel)
             }
 
             // ---- seek bar (leaf-scoped state) ----
@@ -262,6 +264,23 @@ private fun FavoriteButton(viewModel: PlayerViewModel) {
             modifier = Modifier.size(28.dp),
         )
     }
+}
+
+/** Rating is optimistic: local Room write first, Subsonic sync behind (UC-11). */
+@Composable
+private fun RatingControl(viewModel: PlayerViewModel) {
+    val current by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    var rating by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(current?.trackId) {
+        current?.let { rating = viewModel.rating(it.trackId) }
+    }
+    RatingStars(
+        rating = rating,
+        onRate = { next ->
+            rating = next
+            current?.let { viewModel.setRating(it.trackId, next) }
+        },
+    )
 }
 
 /** Leaf-scoped slider: 10 Hz position recomposes only this row. */

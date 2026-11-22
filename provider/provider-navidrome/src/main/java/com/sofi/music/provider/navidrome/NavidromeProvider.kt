@@ -96,15 +96,22 @@ class NavidromeProvider(
         if (!ok) error("Failed to add to playlist")
     }
 
+    /** Subsonic getPlaylists has no entries; the detail endpoint does. */
+    override suspend fun getPlaylistSongs(playlistId: String): Result<List<Song>> = resultOf {
+        client.getPlaylist(remoteId(playlistId))?.entry.orEmpty().map { it.toDomain(providerId) }
+    }
+
     override suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit> = resultOf {
         val ok = if (favorite) client.star(remoteId(id)) else client.unstar(remoteId(id))
         if (!ok) error("Server rejected favorite change")
     }
 
     override suspend fun setRating(id: String, rating: Int): Result<Unit> = resultOf {
-        // OpenSubsonic setRating is not implemented by all servers; failures
-        // are surfaced and the local optimistic value stands (UC-11).
-        client.setRating(remoteId(id), rating)
+        // OpenSubsonic setRating; 0 clears the rating. Not every server
+        // implements it — the failure is surfaced, local value stands (UC-11).
+        if (!client.setRating(remoteId(id), rating)) {
+            error("Server rejected rating change")
+        }
     }
 
     override suspend fun scrobble(songId: String): Result<Unit> = resultOf {
@@ -141,19 +148,20 @@ class NavidromeProvider(
         songIdsToAdd: List<String>,
         indexesToRemove: List<Int>,
     ): Result<Unit> = resultOf {
-        client.updatePlaylist(
+        val ok = client.updatePlaylist(
             playlistId = remoteId(playlistId),
             name = name,
             comment = comment,
             songIdsToAdd = songIdsToAdd.map { remoteId(it) },
             songIndexesToRemove = indexesToRemove,
         )
-        Unit
+        if (!ok) error("Server rejected playlist update")
     }
 
     override suspend fun deletePlaylist(playlistId: String): Result<Unit> = resultOf {
-        client.deletePlaylist(remoteId(playlistId))
-        Unit
+        if (!client.deletePlaylist(remoteId(playlistId))) {
+            error("Server rejected playlist deletion")
+        }
     }
 
     // ---- Mappers ----
@@ -178,7 +186,7 @@ class NavidromeProvider(
         path = path,
         isFavorite = starred != null,
         playCount = playCount,
-        rating = null,
+        rating = userRating?.takeIf { it in 1..5 },
         lastPlayed = null,
         dateAdded = created.toInstantOrNull(),
         syncState = SyncState.SYNCED,
@@ -197,7 +205,7 @@ class NavidromeProvider(
         coverArtUrl = coverArt?.let { client.coverArtUrl(it) },
         songs = song.map { it.toDomain(providerId) },
         isFavorite = starred != null,
-        rating = null,
+        rating = userRating?.takeIf { it in 1..5 },
         dateAdded = created.toInstantOrNull(),
         syncState = SyncState.SYNCED,
     )

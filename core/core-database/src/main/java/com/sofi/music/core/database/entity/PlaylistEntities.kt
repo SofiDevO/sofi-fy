@@ -37,20 +37,6 @@ data class PlaylistSongEntity(
     val addedAt: Long,
 )
 
-data class PlaylistWithSongs(
-    @Embedded val playlist: PlaylistEntity,
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "id",
-        associateBy = androidx.room.Junction(
-            value = PlaylistSongEntity::class,
-            parentColumn = "playlistId",
-            entityColumn = "songId",
-        ),
-    )
-    val songs: List<SongEntity>,
-)
-
 data class AlbumWithSongs(
     @Embedded val album: AlbumEntity,
     @Relation(parentColumn = "id", entityColumn = "albumId")

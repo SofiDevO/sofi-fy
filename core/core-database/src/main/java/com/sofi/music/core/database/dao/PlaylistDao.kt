@@ -4,9 +4,11 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.sofi.music.core.database.entity.PlaylistEntity
-import com.sofi.music.core.database.entity.PlaylistWithSongs
+import com.sofi.music.core.database.entity.PlaylistSongEntity
 import com.sofi.music.core.database.entity.SmartPlaylistEntity
+import com.sofi.music.core.database.entity.SongEntity
 import com.sofi.music.core.database.entity.SyncQueueEntry
 import kotlinx.coroutines.flow.Flow
 
@@ -17,19 +19,40 @@ interface PlaylistDao {
     suspend fun upsertPlaylist(playlist: PlaylistEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertSongCrossings(crossings: List<com.sofi.music.core.database.entity.PlaylistSongEntity>)
+    suspend fun upsertSongCrossings(crossings: List<PlaylistSongEntity>)
 
     @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId")
     suspend fun deleteCrossings(playlistId: String)
 
+    /**
+     * Optimistic edits always rewrite the full ordered list in one transaction:
+     * a partial update can leave duplicate positions or a transient empty list
+     * in the UI. PlaylistSongEntity's key includes position, so REPLACE alone
+     * cannot express a reorder.
+     */
+    @Transaction
+    suspend fun replaceCrossings(playlistId: String, crossings: List<PlaylistSongEntity>) {
+        deleteCrossings(playlistId)
+        if (crossings.isNotEmpty()) upsertSongCrossings(crossings)
+    }
+
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun deletePlaylist(playlistId: String)
+
+    @Transaction
+    suspend fun deletePlaylistCascade(playlistId: String) {
+        deleteCrossings(playlistId)
+        deletePlaylist(playlistId)
+    }
 
     @Query("SELECT * FROM playlists ORDER BY name COLLATE NOCASE ASC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
 
     @Query("SELECT * FROM playlists WHERE id = :playlistId")
     fun observePlaylist(playlistId: String): Flow<PlaylistEntity?>
+
+    @Query("SELECT * FROM playlists WHERE id = :playlistId")
+    suspend fun getPlaylist(playlistId: String): PlaylistEntity?
 
     @Query("SELECT * FROM playlists WHERE isLocalOnly = 0 ORDER BY name COLLATE NOCASE ASC")
     fun observeServerPlaylists(): Flow<List<PlaylistEntity>>
@@ -40,12 +63,66 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE isLocalOnly = 0 AND providerId = :providerId ORDER BY name COLLATE NOCASE ASC")
     fun observeProviderPlaylists(providerId: String): Flow<List<PlaylistEntity>>
 
-    @androidx.room.Transaction
-    @Query("SELECT * FROM playlists WHERE id = :playlistId")
-    fun observePlaylistWithSongs(playlistId: String): Flow<PlaylistWithSongs?>
+    /**
+     * Playback order comes from playlist_songs.position. A plain @Relation
+     * cannot order children, so the JOIN is explicit.
+     */
+    @Query(
+        """
+        SELECT s.* FROM songs s
+        INNER JOIN playlist_songs ps ON s.id = ps.songId
+        WHERE ps.playlistId = :playlistId
+        ORDER BY ps.position ASC
+        """,
+    )
+    fun observePlaylistSongs(playlistId: String): Flow<List<SongEntity>>
+
+    @Query(
+        """
+        SELECT s.* FROM songs s
+        INNER JOIN playlist_songs ps ON s.id = ps.songId
+        WHERE ps.playlistId = :playlistId
+        ORDER BY ps.position ASC
+        """,
+    )
+    suspend fun getPlaylistSongs(playlistId: String): List<SongEntity>
 
     @Query("UPDATE playlists SET syncState = :state WHERE id = :playlistId")
     suspend fun setSyncState(playlistId: String, state: String)
+
+    @Query("UPDATE playlists SET remoteId = :remoteId, syncState = :state, updatedAt = :now WHERE id = :playlistId")
+    suspend fun setRemoteId(playlistId: String, remoteId: String, state: String, now: Long)
+
+    @Query(
+        """
+        UPDATE playlists
+        SET songCount = :songCount, duration = :duration, updatedAt = :now
+        WHERE id = :playlistId
+        """,
+    )
+    suspend fun updateStats(playlistId: String, songCount: Int, duration: Long, now: Long)
+
+    @Query("UPDATE playlists SET name = :name, description = :description, updatedAt = :now WHERE id = :playlistId")
+    suspend fun updateMetadata(playlistId: String, name: String, description: String?, now: Long)
+
+    /** Songs can disappear after a library resync; keep crossings consistent. */
+    @Query("DELETE FROM playlist_songs WHERE songId NOT IN (SELECT id FROM songs)")
+    suspend fun pruneOrphanCrossings()
+
+    /** Recompute denormalised counters from the ordered crossings. */
+    @Query(
+        """
+        UPDATE playlists SET
+            songCount = (SELECT COUNT(*) FROM playlist_songs ps WHERE ps.playlistId = playlists.id),
+            duration = COALESCE((
+                SELECT SUM(s.duration) FROM playlist_songs ps
+                INNER JOIN songs s ON s.id = ps.songId
+                WHERE ps.playlistId = playlists.id
+            ), 0)
+        WHERE EXISTS (SELECT 1 FROM playlist_songs ps WHERE ps.playlistId = playlists.id)
+        """,
+    )
+    suspend fun refreshPlaylistStats()
 
     // ---- Smart playlists ----
 
@@ -78,11 +155,15 @@ interface PlaylistDao {
     @Query(
         """
         UPDATE sync_queue
-        SET status = 'PENDING', error = :error, updatedAt = :now
+        SET status = 'FAILED', error = :error, updatedAt = :now
         WHERE id = :id
         """,
     )
     suspend fun markFailed(id: Long, error: String?, now: Long = System.currentTimeMillis())
+
+    /** Manual retry: clears the error and backoff ceiling and re-arms the entry. */
+    @Query("UPDATE sync_queue SET status = 'PENDING', error = NULL, attempts = 0, updatedAt = :now WHERE id = :id")
+    suspend fun retryEntry(id: Long, now: Long = System.currentTimeMillis())
 
     @Query("DELETE FROM sync_queue WHERE id = :id")
     suspend fun deleteEntry(id: Long)
@@ -93,13 +174,29 @@ interface PlaylistDao {
     @Query(
         """
         SELECT * FROM sync_queue
-        WHERE status = 'PENDING' OR status = 'FAILED'
+        WHERE (status = 'PENDING' OR status = 'FAILED') AND attempts < :maxAttempts
         ORDER BY priority ASC, createdAt ASC
         LIMIT 1
         """,
     )
-    suspend fun nextPending(): SyncQueueEntry?
+    suspend fun nextPending(maxAttempts: Int): SyncQueueEntry?
+
+    @Query("SELECT * FROM sync_queue WHERE status = 'PENDING' OR status = 'FAILED' ORDER BY priority ASC, createdAt ASC")
+    suspend fun getAllPending(): List<SyncQueueEntry>
 
     @Query("SELECT COUNT(*) FROM sync_queue WHERE status = 'PENDING' OR status = 'FAILED'")
     fun observePendingCount(): Flow<Int>
+
+    /**
+     * A worker killed mid-operation leaves rows in SYNCING forever. Reset
+     * stale ones to PENDING before draining the queue.
+     */
+    @Query(
+        """
+        UPDATE sync_queue
+        SET status = 'PENDING', updatedAt = :now
+        WHERE status = 'SYNCING' AND updatedAt < :cutoff
+        """,
+    )
+    suspend fun resetStaleSyncing(cutoff: Long, now: Long = System.currentTimeMillis())
 }

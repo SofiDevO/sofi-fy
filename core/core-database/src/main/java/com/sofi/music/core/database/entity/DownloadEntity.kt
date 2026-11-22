@@ -1,5 +1,6 @@
 package com.sofi.music.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -17,6 +18,7 @@ data class DownloadEntity(
     val albumName: String?,
     val coverArtUrl: String?,
     val format: String,               // AudioFormat.name
+    @ColumnInfo(defaultValue = "PERMANENT")
     val kind: String = "PERMANENT",   // DownloadKind.name
     val localPath: String,            // file:// path inside app storage
     val fileSize: Long,               // bytes on disk (final)

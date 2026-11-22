@@ -10,6 +10,7 @@ import com.sofi.music.core.model.toPlayable
 import com.sofi.music.provider.api.SearchResult
 import com.sofi.music.core.providers.LibraryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,7 +29,7 @@ import javax.inject.Inject
  * Dedicated global search (Fase 2 carry-over). Results are a queue —
  * tapping a row plays through the whole result list (single entry point).
  */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val repository: LibraryRepository,

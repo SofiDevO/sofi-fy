@@ -56,6 +56,9 @@ interface LibraryDao {
     @Query("SELECT * FROM albums WHERE id = :albumId")
     suspend fun getAlbumWithSongs(albumId: String): AlbumWithSongs?
 
+    @Query("SELECT * FROM albums WHERE id = :albumId")
+    suspend fun getAlbum(albumId: String): AlbumEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAlbums(albums: List<AlbumEntity>)
 
@@ -72,6 +75,9 @@ interface LibraryDao {
 
     @Query("SELECT * FROM artists WHERE id = :artistId")
     fun observeArtist(artistId: String): Flow<ArtistEntity?>
+
+    @Query("SELECT * FROM artists WHERE id = :artistId")
+    suspend fun getArtist(artistId: String): ArtistEntity?
 
     @Query("SELECT * FROM albums WHERE artistId = :artistId ORDER BY name COLLATE NOCASE ASC")
     fun observeAlbumsOfArtist(artistId: String): Flow<List<AlbumEntity>>
@@ -92,6 +98,9 @@ interface LibraryDao {
 
     @Query("SELECT * FROM songs WHERE id = :songId")
     suspend fun getSong(songId: String): SongEntity?
+
+    @Query("SELECT * FROM songs ORDER BY title COLLATE NOCASE ASC")
+    suspend fun getAllSongs(): List<SongEntity>
 
     @Query(
         """
@@ -167,6 +176,9 @@ interface LibraryDao {
 
     @Query("SELECT * FROM albums WHERE isFavorite = 1 ORDER BY name")
     fun observeFavoriteAlbums(): Flow<List<AlbumEntity>>
+
+    @Query("SELECT * FROM artists WHERE isFavorite = 1 ORDER BY name COLLATE NOCASE ASC")
+    fun observeFavoriteArtists(): Flow<List<ArtistEntity>>
 
     // ---- Playback stats ----
 

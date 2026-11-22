@@ -78,4 +78,8 @@ class AlbumDetailViewModel @Inject constructor(
             repository.toggleFavorite(songId, !song.isFavorite)
         }
     }
+
+    fun setAlbumRating(rating: Int?) {
+        viewModelScope.launch { repository.setAlbumRating(albumId, rating) }
+    }
 }

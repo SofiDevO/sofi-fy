@@ -30,6 +30,12 @@ data class JellyfinItemsResponse(
     @SerialName("TotalRecordCount") val totalRecordCount: Int = 0,
 )
 
+/** Response of POST /Playlists — only the new id, not a full item. */
+@Serializable
+data class JellyfinPlaylistCreationResult(
+    val Id: String,
+)
+
 @Serializable
 data class JellyfinItem(
     val Id: String,
@@ -53,6 +59,9 @@ data class JellyfinItem(
     val UserData: JellyfinUserData? = null,
     val ChildCount: Int? = null,
     val Artist: String? = null,
+    val Overview: String? = null,
+    /** Playlist entry id, only present in /Playlists/{id}/Items responses. */
+    val PlaylistItemId: String? = null,
 )
 
 @Serializable
@@ -66,7 +75,8 @@ data class JellyfinUserData(
     val IsFavorite: Boolean? = null,
     val PlayCount: Int? = null,
     val LastPlayedDate: String? = null,
-    val Rating: Int? = null,
+    /** Jellyfin's 0–10 scale; divide by 2 for the app's 0–5 stars. */
+    val Rating: Double? = null,
     val PlaybackPositionTicks: Long? = null,
 )
 

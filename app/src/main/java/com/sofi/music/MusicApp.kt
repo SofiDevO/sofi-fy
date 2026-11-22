@@ -54,6 +54,7 @@ import com.sofi.music.feature.auth.AuthRoute
 import com.sofi.music.feature.downloads.DownloadSheet
 import com.sofi.music.feature.downloads.DownloadSheetViewModel
 import com.sofi.music.feature.downloads.DownloadsScreen
+import com.sofi.music.feature.favorites.FavoritesScreen
 import com.sofi.music.feature.home.HomeScreen
 import com.sofi.music.feature.library.AlbumDetailScreen
 import com.sofi.music.feature.library.ArtistDetailScreen
@@ -61,6 +62,8 @@ import com.sofi.music.feature.library.LibraryScreen
 import com.sofi.music.feature.library.SearchScreen
 import com.sofi.music.feature.player.MiniPlayer
 import com.sofi.music.feature.player.NowPlayingScreen
+import com.sofi.music.feature.playlists.PlaylistDetailScreen
+import com.sofi.music.feature.playlists.PlaylistsScreen
 import com.sofi.music.navigation.TopLevelDestination
 import com.sofi.music.navigation.Routes
 
@@ -126,6 +129,7 @@ fun MusicApp(holder: PlayerHolder) {
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                         onDownloadsClick = { navController.navigate(Routes.DOWNLOADS) },
+                        onPlaylistsClick = { navController.navigate(Routes.PLAYLISTS) },
                     )
                 }
 
@@ -167,9 +171,32 @@ fun MusicApp(holder: PlayerHolder) {
                     DownloadsScreen(onBack = { navController.popBackStack() })
                 }
 
-                composable(Routes.FAVORITES_SOON) {
-                    SoonScreen("Favorites", "Favorites view arrives in Fase 5")
+                composable(Routes.FAVORITES) {
+                    FavoritesScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenAlbum = { albumId -> navController.navigate(Routes.album(albumId)) },
+                        onOpenArtist = { artistId -> navController.navigate(Routes.artist(artistId)) },
+                    )
                 }
+
+                composable(Routes.PLAYLISTS) {
+                    PlaylistsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenPlaylist = { id -> navController.navigate(Routes.playlist(id)) },
+                    )
+                }
+
+                composable(
+                    route = Routes.PLAYLIST_DETAIL,
+                    arguments = listOf(navArgument("playlistId") { nullable = false }),
+                ) {
+                    val playlistId = backStackEntry?.arguments?.getString("playlistId").orEmpty()
+                    PlaylistDetailScreen(
+                        playlistId = playlistId,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
                 composable(Routes.SETTINGS_SOON) {
                     SoonScreen("Settings", "Personalization arrives in Fase 7")
                 }

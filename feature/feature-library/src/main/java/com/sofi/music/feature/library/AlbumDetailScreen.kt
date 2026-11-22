@@ -44,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
 
@@ -146,6 +147,11 @@ fun AlbumDetailScreen(
                         filled = true,
                     )
                 }
+                RatingStars(
+                    rating = album.rating,
+                    onRate = { viewModel.setAlbumRating(it) },
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))

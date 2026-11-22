@@ -2,9 +2,11 @@ package com.sofi.music.core.database.mapper
 
 import com.sofi.music.core.database.entity.AlbumEntity
 import com.sofi.music.core.database.entity.ArtistEntity
+import com.sofi.music.core.database.entity.PlaylistEntity
 import com.sofi.music.core.database.entity.SongEntity
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
 import java.time.Instant
@@ -124,6 +126,34 @@ fun Artist.toEntity(remoteId: String) = ArtistEntity(
     coverArtUrl = coverArtUrl,
     isFavorite = isFavorite,
     syncState = syncState.name,
+)
+
+fun PlaylistEntity.toDomain(songs: List<Song> = emptyList()) = Playlist(
+    id = id,
+    providerId = providerId,
+    name = name,
+    description = description,
+    songCount = songCount,
+    duration = duration,
+    coverArtUrl = coverArtUrl,
+    songs = songs,
+    isLocalOnly = isLocalOnly,
+    syncState = runCatching { SyncState.valueOf(syncState) }.getOrDefault(SyncState.SYNCED),
+)
+
+fun Playlist.toEntity(remoteId: String?) = PlaylistEntity(
+    id = id,
+    providerId = providerId,
+    remoteId = remoteId,
+    name = name,
+    description = description,
+    songCount = songCount,
+    duration = duration,
+    coverArtUrl = coverArtUrl,
+    isLocalOnly = isLocalOnly,
+    syncState = syncState.name,
+    createdAt = System.currentTimeMillis(),
+    updatedAt = System.currentTimeMillis(),
 )
 
 /** Extract the provider remote id from a composite id like "NAVIDROME_abc123" */
