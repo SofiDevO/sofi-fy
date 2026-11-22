@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Song
+import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.ui.color.ArtworkColorExtractor
 import com.sofi.music.core.ui.color.DynamicAccentState
@@ -26,6 +27,7 @@ data class AlbumDetailState(
 class AlbumDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: LibraryRepository,
+    private val controller: com.sofi.music.core.media.PlaybackController,
     extractor: ArtworkColorExtractor,
     accentState: DynamicAccentState,
 ) : ViewModel() {
@@ -50,6 +52,17 @@ class AlbumDetailViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Album tracklist as queue — the canonical ALBUM origin. */
+    fun playAt(index: Int) {
+        val songs = songs.value
+        if (songs.isEmpty()) return
+        controller.loadMedia(
+            tracks = songs.map { it.toPlayable() },
+            startIndex = index,
+            source = com.sofi.music.core.model.PlaybackSource.ALBUM,
+        )
     }
 
     fun toggleFavorite() {

@@ -1,0 +1,370 @@
+package com.sofi.music.feature.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.designsystem.components.GlassIconButton
+import com.sofi.music.core.designsystem.components.GlassPresets
+import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.model.PlayableTrack
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NowPlayingScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = hiltViewModel(),
+) {
+    val track by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
+    val shuffle by viewModel.shuffleEnabled.collectAsStateWithLifecycle()
+    val repeat by viewModel.repeatMode.collectAsStateWithLifecycle()
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+
+    var showQueue by remember { mutableStateOf(false) }
+    val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val current = track ?: run { onBack(); return }
+
+    Scaffold(modifier = modifier.fillMaxSize()) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // ---- top bar ----
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.Default.ExpandMore,
+                        contentDescription = "Collapse",
+                        tint = colors.textPrimary,
+                    )
+                }
+                Text(
+                    "Now Playing",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textSecondary,
+                )
+                IconButton(onClick = { showQueue = true }) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.QueueMusic,
+                        contentDescription = "Queue",
+                        tint = colors.textPrimary,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ---- artwork with accent glow (aurora pattern from mockups) ----
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(340.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.radialGradient(
+                                radius = 340f,
+                                colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
+                            ),
+                        ),
+                )
+                CoverImage(
+                    url = current.coverArtUrl,
+                    contentDescription = current.album,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .padding(24.dp),
+                    cornerRadius = 24,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // ---- title / artist / favorite ----
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        current.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${current.artist} · ${current.album}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                FavoriteButton(viewModel)
+            }
+
+            // ---- seek bar (leaf-scoped state) ----
+            SeekRow(viewModel)
+
+            // ---- transport ----
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                IconButton(onClick = viewModel::toggleShuffle) {
+                    Icon(
+                        Icons.Default.Shuffle,
+                        contentDescription = "Shuffle",
+                        tint = if (shuffle) accent else colors.textSecondary,
+                    )
+                }
+                GlassIconButton(
+                    icon = Icons.Default.SkipPrevious,
+                    contentDescription = "Previous",
+                    onClick = viewModel::previous,
+                    size = 56,
+                )
+                GlassIconButton(
+                    icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    onClick = viewModel::togglePlayPause,
+                    size = 76,
+                    filled = true,
+                )
+                GlassIconButton(
+                    icon = Icons.Default.SkipNext,
+                    contentDescription = "Next",
+                    onClick = viewModel::next,
+                    size = 56,
+                )
+                IconButton(onClick = viewModel::cycleRepeat) {
+                    Icon(
+                        imageVector = if (repeat == com.sofi.music.core.media.RepeatModeUi.ONE)
+                            Icons.Default.RepeatOne else Icons.Default.Repeat,
+                        contentDescription = "Repeat: ${repeat.name.lowercase()}",
+                        tint = if (repeat == com.sofi.music.core.media.RepeatModeUi.OFF)
+                            colors.textSecondary else accent,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showQueue) {
+        val queue by viewModel.queue.collectAsStateWithLifecycle()
+        val queueIndex by viewModel.currentIndex.collectAsStateWithLifecycle()
+        ModalBottomSheet(
+            onDismissRequest = { showQueue = false },
+            sheetState = queueSheetState,
+            containerColor = colors.surfaceBase,
+        ) {
+            QueueSheet(
+                queue = queue,
+                currentIndex = queueIndex,
+                onPlayIndex = { index ->
+                    viewModel.playQueueIndex(index)
+                    showQueue = false
+                },
+                onRemove = viewModel::removeFromQueue,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoriteButton(viewModel: PlayerViewModel) {
+    // Local-first optimistic toggle: Room write, provider sync behind.
+    val current by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val accent = LocalAccent.current
+    var favorite by remember { mutableStateOf(false) }
+    LaunchedEffect(current?.trackId) {
+        current?.let { favorite = viewModel.isFavorite(it.trackId) }
+    }
+    IconButton(onClick = {
+        current?.let {
+            favorite = !favorite
+            viewModel.toggleFavorite(it.trackId, favorite)
+        }
+    }) {
+        Icon(
+            imageVector = if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            contentDescription = "Favorite",
+            tint = if (favorite) accent else LocalBaseThemeColors.current.textSecondary,
+            modifier = Modifier.size(28.dp),
+        )
+    }
+}
+
+/** Leaf-scoped slider: 10 Hz position recomposes only this row. */
+@Composable
+private fun SeekRow(viewModel: PlayerViewModel) {
+    val position by viewModel.position.collectAsStateWithLifecycle()
+    val duration by viewModel.duration.collectAsStateWithLifecycle()
+    val accent = LocalAccent.current
+    val colors = LocalBaseThemeColors.current
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Slider(
+            value = if (duration > 0) (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f,
+            onValueChange = { fraction ->
+                if (duration > 0) viewModel.seekTo((fraction * duration).toLong())
+            },
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = Color.White.copy(alpha = 0.12f),
+            ),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(formatTime(position), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            Text(formatTime(duration), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun QueueSheet(
+    queue: List<PlayableTrack>,
+    currentIndex: Int,
+    onPlayIndex: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    Column(modifier = Modifier.fillMaxWidth().height(480.dp)) {
+        Text(
+            "Queue",
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.textPrimary,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            // absolute index comes straight from itemsIndexed (queue-index lesson)
+            itemsIndexed(queue, key = { i, t -> "$i-${t.trackId}" }) { index, item ->
+                val playing = index == currentIndex
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPlayIndex(index) }
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoverImage(
+                        url = item.coverArtUrl,
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp),
+                        cornerRadius = 8,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            item.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (playing) accent else colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            item.artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                    RemoveButton { onRemove(index) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoveButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = "Remove from queue",
+            tint = LocalBaseThemeColors.current.textSecondary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+fun formatTime(ms: Long): String {
+    val totalSec = ms / 1000
+    val m = totalSec / 60
+    val s = totalSec % 60
+    return "%d:%02d".format(m, s)
+}

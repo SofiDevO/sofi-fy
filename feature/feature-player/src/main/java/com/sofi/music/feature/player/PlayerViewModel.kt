@@ -1,0 +1,66 @@
+package com.sofi.music.feature.player
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sofi.music.core.media.PlaybackController
+import com.sofi.music.core.media.RepeatModeUi
+import com.sofi.music.core.model.PlayableTrack
+import com.sofi.music.core.ui.color.ArtworkColorExtractor
+import com.sofi.music.core.ui.color.DynamicAccentState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Full-screen player state. Commands are thin delegations to the single
+ * playback entry point port; nothing here touches ExoPlayer directly.
+ */
+@HiltViewModel
+class PlayerViewModel @Inject constructor(
+    private val controller: PlaybackController,
+    private val libraryRepository: com.sofi.music.core.providers.LibraryRepository,
+    extractor: ArtworkColorExtractor,
+    accentState: DynamicAccentState,
+) : ViewModel() {
+
+    val nowPlaying: StateFlow<PlayableTrack?> = controller.nowPlaying
+    val isPlaying: StateFlow<Boolean> = controller.isPlaying
+    val position: StateFlow<Long> = controller.position
+    val duration: StateFlow<Long> = controller.duration
+    val queue: StateFlow<List<PlayableTrack>> = controller.queue
+    val currentIndex: StateFlow<Int> = controller.currentIndex
+    val shuffleEnabled: StateFlow<Boolean> = controller.shuffleEnabled
+    val repeatMode: StateFlow<RepeatModeUi> = controller.repeatMode
+
+    init {
+        // Symfonium-style: the ACTIVE track's artwork drives the global accent.
+        viewModelScope.launch {
+            controller.nowPlaying.collect { track ->
+                accentState.set(extractor.extract(track?.coverArtUrl))
+            }
+        }
+    }
+
+    fun togglePlayPause() = controller.togglePlayPause()
+    fun next() = controller.seekToNext()
+    fun previous() = controller.seekToPrevious()
+    fun seekTo(positionMs: Long) = controller.seekTo(positionMs)
+    fun toggleShuffle() = controller.setShuffleEnabled(!shuffleEnabled.value)
+    fun cycleRepeat() = controller.cycleRepeatMode()
+    fun playQueueIndex(index: Int) =
+        controller.loadMedia(queue.value, index, com.sofi.music.core.model.PlaybackSource.QUEUE_TAP)
+    fun removeFromQueue(index: Int) = controller.removeAt(index)
+
+    /** Optimistic favorite against the Room cache + provider sync (UC-06). */
+    suspend fun isFavorite(trackId: String): Boolean =
+        libraryRepository.getSong(trackId)?.isFavorite == true
+
+    fun toggleFavorite(trackId: String, favorite: Boolean) {
+        viewModelScope.launch {
+            libraryRepository.toggleFavorite(trackId, favorite)
+        }
+    }
+}

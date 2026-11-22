@@ -14,7 +14,8 @@ object Routes {
     const val LIBRARY = "library"
     const val ALBUM_DETAIL = "album/{albumId}"
     const val ARTIST_DETAIL = "artist/{artistId}"
-    const val SEARCH_SOON = "search_soon"
+    const val SEARCH = "search"
+    const val NOW_PLAYING = "now_playing"
     const val FAVORITES_SOON = "favorites_soon"
     const val SETTINGS_SOON = "settings_soon"
 
@@ -29,7 +30,7 @@ enum class TopLevelDestination(
 ) {
     HOME(Routes.HOME, "Home", Icons.Default.Home),
     LIBRARY(Routes.LIBRARY, "Library", Icons.Default.LibraryMusic),
-    SEARCH(Routes.SEARCH_SOON, "Search", Icons.Default.Search),
+    SEARCH(Routes.SEARCH, "Search", Icons.Default.Search),
     FAVORITES(Routes.FAVORITES_SOON, "Favorites", Icons.Default.Favorite),
     SETTINGS(Routes.SETTINGS_SOON, "Settings", Icons.Default.Settings),
 }

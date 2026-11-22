@@ -6,6 +6,10 @@ import com.sofi.music.core.model.Provider
 import com.sofi.music.core.model.SortOption
 import com.sofi.music.core.model.SortOrder
 import com.sofi.music.core.model.ViewMode
+import com.sofi.music.core.media.PlaybackController
+import com.sofi.music.core.model.PlaybackSource
+import com.sofi.music.core.model.Song
+import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.ProviderManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,6 +46,7 @@ data class LibraryUiState(
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val repository: LibraryRepository,
+    private val controller: PlaybackController,
     providerManager: ProviderManager,
 ) : ViewModel() {
 
@@ -121,6 +126,16 @@ class LibraryViewModel @Inject constructor(
             }
             uiStateInternal.update { it.copy(isSyncing = false) }
         }
+    }
+
+    /** Single entry point: play a visible song list as the queue. */
+    fun playSongs(songs: List<Song>, index: Int) {
+        if (songs.isEmpty()) return
+        controller.loadMedia(
+            tracks = songs.map { it.toPlayable() },
+            startIndex = index,
+            source = PlaybackSource.SONG_CLICK,
+        )
     }
 
     fun dismissMessage() = uiStateInternal.update { it.copy(message = null) }

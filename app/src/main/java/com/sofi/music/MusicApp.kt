@@ -1,11 +1,16 @@
 package com.sofi.music
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,17 +19,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.clickable
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -36,22 +46,49 @@ import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.AuroraBackground
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.feature.auth.AuthRoute
 import com.sofi.music.feature.home.HomeScreen
 import com.sofi.music.feature.library.AlbumDetailScreen
 import com.sofi.music.feature.library.ArtistDetailScreen
 import com.sofi.music.feature.library.LibraryScreen
+import com.sofi.music.feature.library.SearchScreen
+import com.sofi.music.feature.player.MiniPlayer
+import com.sofi.music.feature.player.NowPlayingScreen
 import com.sofi.music.navigation.TopLevelDestination
 import com.sofi.music.navigation.Routes
 
 @Composable
-fun MusicApp() {
+fun MusicApp(holder: PlayerHolder) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
     val topLevelRoutes = TopLevelDestination.entries.map { it.route }.toSet()
-    val showBottomBar = currentDestination?.hierarchy?.any { it.route in topLevelRoutes } == true
+    val showBottomBar = currentDestination?.hierarchy?.any {
+        it.route in topLevelRoutes
+    } == true
+
+    val nowPlaying by holder.nowPlaying.collectAsStateWithLifecycle()
+    val isPlaying by holder.isPlaying.collectAsStateWithLifecycle()
+    val onAuthScreen = currentDestination?.hierarchy?.any { it.route == Routes.AUTH } == true
+    val onNowPlaying = currentDestination?.route == Routes.NOW_PLAYING
+
+    // POST_NOTIFICATIONS: contextual request on first real playback (API 33+)
+    val context = LocalContext.current
+    var askedOnce by remember { mutableStateOf(false) }
+    val notificationsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+    LaunchedEffect(isPlaying, askedOnce) {
+        if (isPlaying && !askedOnce && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            askedOnce = true
+            notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     AuroraBackground {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -71,12 +108,7 @@ fun MusicApp() {
                 composable(Routes.HOME) {
                     HomeScreen(
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
-                        onSeeAllAlbums = {
-                            navController.navigate(Routes.LIBRARY) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                            }
-                        },
+                        onSeeAllAlbums = { navigateTab(navController, Routes.LIBRARY) },
                     )
                 }
 
@@ -85,6 +117,17 @@ fun MusicApp() {
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                     )
+                }
+
+                composable(Routes.SEARCH) {
+                    SearchScreen(
+                        onBack = { navController.popBackStack() },
+                        onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
+                    )
+                }
+
+                composable(Routes.NOW_PLAYING) {
+                    NowPlayingScreen(onBack = { navController.popBackStack() })
                 }
 
                 composable(
@@ -107,9 +150,6 @@ fun MusicApp() {
                     )
                 }
 
-                composable(Routes.SEARCH_SOON) {
-                    SoonScreen("Search", "Global search arrives with the player in Fase 3")
-                }
                 composable(Routes.FAVORITES_SOON) {
                     SoonScreen("Favorites", "Favorites view arrives in Fase 5")
                 }
@@ -118,29 +158,43 @@ fun MusicApp() {
                 }
             }
 
-            // ---- Floating glass bottom nav pill (approved mockups pattern) ----
+            // ---- Mini player + floating glass bottom nav ----
             AnimatedVisibility(
-                visible = showBottomBar,
+                visible = !onAuthScreen,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = 10.dp),
+                    .windowInsetsPadding(WindowInsets.navigationBars),
             ) {
-                GlassBottomBar(
-                    currentRoute = currentDestination?.hierarchy
-                        ?.first { dest -> topLevelRoutes.contains(dest.route) }
-                        ?.route,
-                    onNavigate = { route ->
-                        navController.navigate(route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                        }
-                    },
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (nowPlaying != null && !onNowPlaying) {
+                        MiniPlayer(
+                            onExpand = { navController.navigate(Routes.NOW_PLAYING) },
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    if (showBottomBar) {
+                        GlassBottomBar(
+                            currentRoute = currentDestination?.hierarchy
+                                ?.first { dest -> topLevelRoutes.contains(dest.route) }
+                                ?.route,
+                            onNavigate = { route -> navigateTab(navController, route) },
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+private fun navigateTab(
+    navController: androidx.navigation.NavHostController,
+    route: String,
+) {
+    navController.navigate(route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
     }
 }
 
@@ -152,10 +206,10 @@ private fun GlassBottomBar(
     val accent = LocalAccent.current
     GlassSurface(
         style = GlassPresets.Pill,
-        modifier = Modifier.padding(horizontal = 24.dp),
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

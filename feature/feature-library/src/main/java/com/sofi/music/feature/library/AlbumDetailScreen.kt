@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -47,7 +49,6 @@ import com.sofi.music.core.ui.components.CoverImage
 fun AlbumDetailScreen(
     albumId: String,
     onBack: () -> Unit,
-    onSongPlay: (String) -> Unit = {},
     viewModel: AlbumDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -130,7 +131,7 @@ fun AlbumDetailScreen(
                     GlassIconButton(
                         icon = Icons.Default.PlayArrow,
                         contentDescription = "Play all",
-                        onClick = { songs.firstOrNull()?.let { onSongPlay(it.id) } },
+                        onClick = { viewModel.playAt(0) },
                         size = 52,
                         filled = true,
                     )
@@ -142,10 +143,11 @@ fun AlbumDetailScreen(
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
             ) {
-                items(songs, key = { it.id }) { song ->
+                itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable { viewModel.playAt(index) }
                             .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

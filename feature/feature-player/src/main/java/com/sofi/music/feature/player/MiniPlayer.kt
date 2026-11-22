@@ -1,0 +1,162 @@
+package com.sofi.music.feature.player
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.designsystem.components.GlassPresets
+import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.ui.components.CoverImage
+
+/**
+ * Persistent glass pill above the bottom nav (approved mockups pattern).
+ * Tap body → expand Now Playing. Position rides a leaf-scoped state read
+ * (compose-performance: 10 Hz updates don't recompose the whole tree).
+ */
+@Composable
+fun MiniPlayer(
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = hiltViewModel(),
+) {
+    val track by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+
+    val current = track ?: return
+
+    GlassSurface(
+        style = GlassPresets.Pill,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .clickable(onClick = onExpand),
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CoverImage(
+                    url = current.coverArtUrl,
+                    contentDescription = null,
+                    modifier = Modifier.size(42.dp),
+                    cornerRadius = 10,
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        current.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        current.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                MiniTransportRow(
+                    isPlaying = isPlaying,
+                    accent = accent,
+                    onToggle = viewModel::togglePlayPause,
+                    onNext = viewModel::next,
+                )
+            }
+            MiniProgressBar(viewModel = viewModel, accent = accent)
+        }
+    }
+}
+
+/** Leaf-scope for 10 Hz position updates: only this bar recomposes. */
+@Composable
+private fun MiniProgressBar(viewModel: PlayerViewModel, accent: androidx.compose.ui.graphics.Color) {
+    val position by viewModel.position.collectAsStateWithLifecycle()
+    val duration by viewModel.duration.collectAsStateWithLifecycle()
+    if (duration > 0) {
+        LinearProgressIndicator(
+            progress = { (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp),
+            color = accent,
+            trackColor = androidx.compose.ui.graphics.Color.Transparent,
+        )
+    }
+}
+
+@Composable
+private fun MiniTransportRow(
+    isPlaying: Boolean,
+    accent: androidx.compose.ui.graphics.Color,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (isPlaying) "Pause" else "Play",
+                tint = accent,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onNext),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.SkipNext,
+                contentDescription = "Next",
+                tint = LocalBaseThemeColors.current.textSecondary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}

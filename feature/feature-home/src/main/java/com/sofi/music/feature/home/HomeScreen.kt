@@ -49,12 +49,12 @@ import com.sofi.music.core.ui.components.CoverImage
 fun HomeScreen(
     onAlbumClick: (String) -> Unit,
     onSeeAllAlbums: () -> Unit,
-    onPlaySong: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val topSongs by viewModel.topSongs.collectAsStateWithLifecycle()
+    val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
     val featured by viewModel.featuredAlbum.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
@@ -124,7 +124,7 @@ fun HomeScreen(
                     FeaturedAlbumCard(
                         album = album,
                         onClick = { onAlbumClick(album.id) },
-                        onPlay = { album.songs.firstOrNull()?.let { onPlaySong(it.id) } },
+                        onPlay = viewModel::playFeatured,
                     )
                 }
             }
@@ -182,7 +182,13 @@ fun HomeScreen(
                     SectionHeader(title = "Top songs")
                 }
                 items(topSongs.take(6), key = { it.id }) { song ->
-                    SongRow(song = song, onPlay = { onPlaySong(song.id) })
+                    SongRow(song = song, onPlay = { viewModel.playTopAt(topSongs.indexOf(song)) })
+                }
+                if (recentlyPlayed.isNotEmpty()) {
+                    item { SectionHeader(title = "Recently played") }
+                    items(recentlyPlayed.take(6), key = { "rp-" + it.id }) { song ->
+                        SongRow(song = song, onPlay = { viewModel.playRecentlyPlayedAt(recentlyPlayed.indexOf(song)) })
+                    }
                 }
             }
 

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -172,7 +173,7 @@ fun LibraryScreen(
                         ViewMode.LIST -> AlbumList(albums, onAlbumClick)
                     }
                     LibraryTab.ARTISTS -> ArtistList(artists, onArtistClick)
-                    LibraryTab.SONGS -> SongList(songs)
+                    LibraryTab.SONGS -> SongList(songs) { index -> viewModel.playSongs(songs, index) }
                     LibraryTab.GENRES -> GenreList(genres)
                 }
             }
@@ -320,12 +321,13 @@ private fun ArtistList(artists: List<Artist>, onClick: (String) -> Unit) {
 }
 
 @Composable
-private fun SongList(songs: List<Song>) {
+private fun SongList(songs: List<Song>, onPlay: (Int) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(songs, key = { it.id }) { song ->
+        itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable { onPlay(index) }
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
