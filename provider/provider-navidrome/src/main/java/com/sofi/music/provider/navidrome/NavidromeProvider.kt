@@ -5,6 +5,7 @@ import com.sofi.music.core.common.resultOf
 import com.sofi.music.core.common.toInstantOrNull
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
@@ -111,6 +112,17 @@ class NavidromeProvider(
 
     override suspend fun getStreamUrl(songId: String): Result<String> =
         resultOf { client.streamUrl(remoteId(songId)) }
+
+    /**
+     * Opus → /rest/stream?format=opus, MP3 → format=mp3&maxBitRate=192
+     * (Navidrome transcodes via ffmpeg).
+     */
+    override suspend fun getDownloadUrl(songId: String, format: AudioFormat): Result<String> = resultOf {
+        when (format) {
+            AudioFormat.OPUS -> client.downloadUrl(remoteId(songId), "opus", null)
+            AudioFormat.MP3 -> client.downloadUrl(remoteId(songId), "mp3", 192)
+        }
+    }
 
     // ---- Mappers ----
 

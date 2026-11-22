@@ -41,4 +41,30 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.data.map { prefs -> prefs[normalizeKey] ?: true }
 
     private val normalizeKey = androidx.datastore.preferences.core.booleanPreferencesKey("normalize_volume")
+
+    // ---------- Downloads (UC-04) ----------
+
+    /** Reserved smart-cache size in MB. 0 = cache disabled. */
+    suspend fun setCacheLimitMb(mb: Int) {
+        context.settingsDataStore.edit { it[cacheLimitKey] = mb }
+    }
+
+    fun observeCacheLimitMb(): Flow<Int> =
+        context.settingsDataStore.data.map { prefs -> prefs[cacheLimitKey] ?: DEFAULT_CACHE_LIMIT_MB }
+
+    /** Default format offered in the Download Sheet (Opus per product decision). */
+    fun observeDefaultDownloadFormat(): Flow<String> =
+        context.settingsDataStore.data.map { prefs -> prefs[downloadFormatKey] ?: "OPUS" }
+
+    suspend fun setDefaultDownloadFormat(format: String) {
+        context.settingsDataStore.edit { it[downloadFormatKey] = format }
+    }
+
+    private val cacheLimitKey = androidx.datastore.preferences.core.intPreferencesKey("cache_limit_mb")
+    private val downloadFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("download_format")
+
+    companion object {
+        /** 2 GB reserved for the smart cache by default. */
+        const val DEFAULT_CACHE_LIMIT_MB = 2048
+    }
 }

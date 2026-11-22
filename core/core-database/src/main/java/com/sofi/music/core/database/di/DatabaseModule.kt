@@ -3,6 +3,7 @@ package com.sofi.music.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.sofi.music.core.database.LibraryDatabase
+import com.sofi.music.core.database.dao.DownloadDao
 import com.sofi.music.core.database.dao.LibraryDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Singleton
@@ -19,9 +20,13 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): LibraryDatabase =
         Room.databaseBuilder(context, LibraryDatabase::class.java, "music_library.db")
-            .fallbackToDestructiveMigration()
+            // Additive, hand-written: no destructive fallback pre-release anymore.
+            .addMigrations(LibraryDatabase.MIGRATION_1_2)
             .build()
 
     @Provides
     fun provideLibraryDao(db: LibraryDatabase): LibraryDao = db.libraryDao()
+
+    @Provides
+    fun provideDownloadDao(db: LibraryDatabase): DownloadDao = db.downloadDao()
 }

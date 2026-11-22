@@ -207,6 +207,13 @@ class NavidromeClient(
         return buildUrl("download", mapOf("id" to songId))
     }
 
+    /** Server-side transcoded download (Subsonic format/maxBitRate params). */
+    suspend fun downloadUrl(songId: String, format: String, maxBitRateKbps: Int?): String {
+        val params = mutableMapOf("id" to songId, "format" to format)
+        if (maxBitRateKbps != null) params["maxBitRate"] = maxBitRateKbps.toString()
+        return buildUrl("stream", params)
+    }
+
     fun coverArtUrl(coverArtId: String, size: Int? = null): String {
         val params = mutableMapOf("id" to coverArtId)
         size?.let { params["size"] = it.toString() }

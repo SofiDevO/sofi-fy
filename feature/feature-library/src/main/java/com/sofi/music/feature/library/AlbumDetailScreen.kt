@@ -23,7 +23,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +51,8 @@ import com.sofi.music.core.ui.components.CoverImage
 fun AlbumDetailScreen(
     albumId: String,
     onBack: () -> Unit,
+    onDownloadAlbum: () -> Unit = {},
+    onDownloadSong: (String) -> Unit = {},
     viewModel: AlbumDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -122,6 +126,12 @@ fun AlbumDetailScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassIconButton(
+                        icon = Icons.Default.Download,
+                        contentDescription = "Download album",
+                        onClick = onDownloadAlbum,
+                        size = 44,
+                    )
+                    GlassIconButton(
                         icon = if (album.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = "Favorite",
                         onClick = { viewModel.toggleFavorite() },
@@ -176,6 +186,12 @@ fun AlbumDetailScreen(
                             icon = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Fav",
                             onClick = { viewModel.toggleSongFavorite(song.id) },
+                            size = 34,
+                        )
+                        GlassIconButton(
+                            icon = Icons.Default.Download,
+                            contentDescription = "Download song",
+                            onClick = { onDownloadSong(song.id) },
                             size = 34,
                         )
                     }

@@ -2,28 +2,31 @@ package com.sofi.music.core.providers
 
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.datastore.SettingsStore
-import com.sofi.music.core.media.PlaybackStatsSink
 import com.sofi.music.core.media.Resolution
 import com.sofi.music.core.media.StreamUrlResolver
-import com.sofi.music.core.model.ProviderType
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
 
 /**
  * Resolves sofi://stream/<songId> into a real provider URL at read time.
- * ReplayGain (Fase 3 criterion): for Subsonic servers we append the
- * `replayGain=track` query param — Navidrome applies the gain
- * server-side, no client DSP needed. Jellyfin/local: no RG support
- * (documented limitation).
+ *
+ * LOCAL-FIRST (UC-04): a completed download (permanent or smart cache) is
+ * served from disk — offline playback with zero code in the player path.
+ * ReplayGain: for Subsonic servers we append `replayGain=track` — the
+ * server applies the gain; no client DSP. Jellyfin/local: no RG (documented).
  */
 @Singleton
 class ProviderStreamResolver @Inject constructor(
     private val libraryRepository: LibraryRepository,
+    private val downloadRepository: DownloadRepository,
     private val settingsStore: SettingsStore,
 ) : StreamUrlResolver {
 
     override suspend fun resolve(songId: String): Resolution {
+        // Offline-first: any completed local copy wins.
+        downloadRepository.localFileUri(songId)?.let { return Resolution.Direct(it) }
+
         val song = libraryRepository.getSong(songId)
             ?: return Resolution.Failure("Unknown track: $songId")
 
@@ -32,8 +35,7 @@ class ProviderStreamResolver @Inject constructor(
                 var url = result.data
                 val isNavidromeHttp = songId.startsWith("NAVIDROME_") && url.startsWith("http")
                 if (isNavidromeHttp && settingsStore.observeNormalizeVolume().first()) {
-                    url = if (url.contains("replayGain=")) url
-                    else "$url&replayGain=track"
+                    url = if (url.contains("replayGain=")) url else "$url&replayGain=track"
                 }
                 Resolution.Direct(url)
             }
@@ -44,15 +46,24 @@ class ProviderStreamResolver @Inject constructor(
 }
 
 /**
- * Track-completion effects: local play stats (feeds Top songs / smart
- * playlists) + server scrobble where supported (Subsonic).
+ * Track-completion effects, in order:
+ * 1. local play stats (feeds Top songs / smart playlists / cache LRU)
+ * 2. server scrobble where supported (Subsonic)
+ * 3. lastPlayed on the download row (permanent + cache)
+ * 4. smart-cache the track (silent background copy if the cache is on)
  */
 @Singleton
 class ProviderStatsSink @Inject constructor(
     private val libraryRepository: LibraryRepository,
-) : PlaybackStatsSink {
+    private val downloadRepository: DownloadRepository,
+) : com.sofi.music.core.media.PlaybackStatsSink {
+
     override suspend fun onTrackPlayed(songId: String) {
         libraryRepository.recordPlayback(songId)
         libraryRepository.scrobble(songId)
+        downloadRepository.markPlayedIfCached(songId)
+        libraryRepository.getSong(songId)?.let { song ->
+            downloadRepository.cacheAfterPlay(song)
+        }
     }
 }

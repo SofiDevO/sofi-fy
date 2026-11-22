@@ -16,6 +16,7 @@ object Routes {
     const val ARTIST_DETAIL = "artist/{artistId}"
     const val SEARCH = "search"
     const val NOW_PLAYING = "now_playing"
+    const val DOWNLOADS = "downloads"
     const val FAVORITES_SOON = "favorites_soon"
     const val SETTINGS_SOON = "settings_soon"
 

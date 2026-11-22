@@ -42,12 +42,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.AuroraBackground
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.feature.auth.AuthRoute
+import com.sofi.music.feature.downloads.DownloadSheet
+import com.sofi.music.feature.downloads.DownloadSheetViewModel
+import com.sofi.music.feature.downloads.DownloadsScreen
 import com.sofi.music.feature.home.HomeScreen
 import com.sofi.music.feature.library.AlbumDetailScreen
 import com.sofi.music.feature.library.ArtistDetailScreen
@@ -58,9 +64,12 @@ import com.sofi.music.feature.player.NowPlayingScreen
 import com.sofi.music.navigation.TopLevelDestination
 import com.sofi.music.navigation.Routes
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MusicApp(holder: PlayerHolder) {
     val navController = rememberNavController()
+    val downloadSheetVm: DownloadSheetViewModel = hiltViewModel()
+    val downloadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
@@ -116,6 +125,7 @@ fun MusicApp(holder: PlayerHolder) {
                     LibraryScreen(
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
+                        onDownloadsClick = { navController.navigate(Routes.DOWNLOADS) },
                     )
                 }
 
@@ -134,9 +144,12 @@ fun MusicApp(holder: PlayerHolder) {
                     route = Routes.ALBUM_DETAIL,
                     arguments = listOf(navArgument("albumId") { nullable = false }),
                 ) {
+                    val albumId = backStackEntry?.arguments?.getString("albumId").orEmpty()
                     AlbumDetailScreen(
-                        albumId = backStackEntry?.arguments?.getString("albumId").orEmpty(),
+                        albumId = albumId,
                         onBack = { navController.popBackStack() },
+                        onDownloadAlbum = { downloadSheetVm.openAlbum(albumId, "", "") },
+                        onDownloadSong = downloadSheetVm::openSong,
                     )
                 }
 
@@ -148,6 +161,10 @@ fun MusicApp(holder: PlayerHolder) {
                         onBack = { navController.popBackStack() },
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                     )
+                }
+
+                composable(Routes.DOWNLOADS) {
+                    DownloadsScreen(onBack = { navController.popBackStack() })
                 }
 
                 composable(Routes.FAVORITES_SOON) {
@@ -184,6 +201,13 @@ fun MusicApp(holder: PlayerHolder) {
                     }
                 }
             }
+
+            // ---- Download sheet (shared by every download entry point) ----
+            DownloadSheet(
+                viewModel = downloadSheetVm,
+                onDismiss = downloadSheetVm::dismiss,
+                sheetState = downloadSheetState,
+            )
         }
     }
 }

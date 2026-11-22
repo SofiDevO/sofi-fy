@@ -211,6 +211,19 @@ class JellyfinClient(
         return "$baseUrl/Audio/$itemId/universal?$params"
     }
 
+    /**
+     * Transcoded download endpoints (Jellyfin Audio stream.<container>).
+     * Opus → ogg container at 128k, MP3 at 192k.
+     */
+    fun downloadUrl(itemId: String, container: String, bitrateKbps: Int): String {
+        val params = listOf(
+            "api_key=$accessToken",
+            "DeviceId=$deviceId",
+            "MaxStreamingBitrate=${bitrateKbps * 1000}",
+        ).joinToString("&")
+        return "$baseUrl/Audio/$itemId/stream.$container?$params"
+    }
+
     fun imageUrl(itemId: String, tag: String?, size: Int = 500): String? {
         if (tag == null) return null
         return "$baseUrl/Items/$itemId/Images/Primary?tag=$tag&maxWidth=$size&quality=90"

@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
@@ -67,6 +67,7 @@ import com.sofi.music.core.ui.components.CoverImage
 fun LibraryScreen(
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit,
+    onDownloadsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -103,6 +104,12 @@ fun LibraryScreen(
                     color = LocalBaseThemeColors.current.textPrimary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassIconButton(
+                        icon = Icons.Default.Download,
+                        contentDescription = "Downloads",
+                        onClick = onDownloadsClick,
+                        size = 38,
+                    )
                     GlassIconButton(
                         icon = if (uiState.viewMode == ViewMode.GRID) Icons.Default.ViewList else Icons.Default.GridView,
                         contentDescription = "Toggle view",

@@ -5,6 +5,7 @@ import com.sofi.music.core.common.resultOf
 import com.sofi.music.core.common.toInstantOrNull
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
@@ -98,6 +99,13 @@ class JellyfinProvider(
 
     override suspend fun getStreamUrl(songId: String): Result<String> =
         resultOf { client.streamUrl(remoteId(songId)) }
+
+    override suspend fun getDownloadUrl(songId: String, format: AudioFormat): Result<String> = resultOf {
+        when (format) {
+            AudioFormat.OPUS -> client.downloadUrl(remoteId(songId), container = "ogg", bitrateKbps = 128)
+            AudioFormat.MP3 -> client.downloadUrl(remoteId(songId), container = "mp3", bitrateKbps = 192)
+        }
+    }
 
     // ---- Mappers ----
 
