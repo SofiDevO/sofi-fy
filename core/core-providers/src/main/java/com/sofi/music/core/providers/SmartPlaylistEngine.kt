@@ -121,20 +121,24 @@ class SmartPlaylistEngine @Inject constructor(
     }
 
     private fun matches(song: Song, rule: SmartRule, now: Long): Boolean {
-        val thresholdDays = rule.value.toLongOrNull() ?: 0L
-        val cutoff = now - thresholdDays * 86_400_000L
         return when (rule.field) {
             SmartField.RATING -> compareInt(song.rating ?: 0, rule)
             SmartField.PLAY_COUNT -> compareInt(song.playCount, rule)
-            SmartField.LAST_PLAYED_DAYS -> when (rule.op) {
-                SmartOperator.NOT_PLAYED_SINCE ->
-                    song.lastPlayed == null || song.lastPlayed!!.toEpochMilli() < cutoff
-                else -> false
+            SmartField.LAST_PLAYED_DAYS -> {
+                // Blank value used to default to 0 days, which matched almost
+                // every song (fail-open). An incomplete rule must not match.
+                val days = rule.value.toLongOrNull() ?: return false
+                if (rule.op != SmartOperator.NOT_PLAYED_SINCE) return false
+                val cutoff = now - days * 86_400_000L
+                val last = song.lastPlayed
+                last == null || last.toEpochMilli() < cutoff
             }
-            SmartField.DATE_ADDED_DAYS -> when (rule.op) {
-                SmartOperator.ADDED_WITHIN ->
-                    song.dateAdded != null && song.dateAdded!!.toEpochMilli() >= cutoff
-                else -> false
+            SmartField.DATE_ADDED_DAYS -> {
+                val days = rule.value.toLongOrNull() ?: return false
+                if (rule.op != SmartOperator.ADDED_WITHIN) return false
+                val cutoff = now - days * 86_400_000L
+                val added = song.dateAdded
+                added != null && added.toEpochMilli() >= cutoff
             }
             SmartField.GENRE -> matchesText(song.genre, rule)
             SmartField.YEAR -> matchesText(song.year?.toString(), rule)

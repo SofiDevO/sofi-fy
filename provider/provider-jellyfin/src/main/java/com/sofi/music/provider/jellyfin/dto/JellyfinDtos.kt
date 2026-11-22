@@ -80,6 +80,21 @@ data class JellyfinUserData(
     val PlaybackPositionTicks: Long? = null,
 )
 
+// ---- Lyrics ----
+
+@Serializable
+data class JellyfinLyricsResponse(
+    @SerialName("Lyrics")
+    val lyrics: List<JellyfinLyric> = emptyList(),
+)
+
+@Serializable
+data class JellyfinLyric(
+    /** Playback position in 100ns ticks; divide by 10_000 for milliseconds. */
+    val Start: Long = 0L,
+    val Text: String = "",
+)
+
 // ---- Quick Connect ----
 
 @Serializable

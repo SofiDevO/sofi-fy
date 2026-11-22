@@ -7,12 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.palette.graphics.Palette
 import com.sofi.music.core.designsystem.theme.DefaultAccent
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.contentLength
-import io.ktor.utils.io.readRemaining
-import java.io.ByteArrayOutputStream
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import kotlinx.io.readByteArray
 
 /**
  * Singleton holding the dynamic accent color of the app.
@@ -49,17 +43,36 @@ class DynamicAccentState @Inject constructor() {
 class ArtworkColorExtractor @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+    /** Avoids re-downloading the same artwork every time a screen re-collects. */
+    private val cache = ConcurrentHashMap<String, Color>()
+
     suspend fun extract(url: String?): Color = withContext(Dispatchers.Default) {
         if (url.isNullOrBlank()) return@withContext DefaultAccent
-        try {
+        cache[url]?.let { return@withContext it }
+        val extracted = runCatching { extractUncached(url) }.getOrDefault(DefaultAccent)
+        cache[url] = extracted
+        extracted
+    }
+
+    private fun extractUncached(url: String): Color {
+        return try {
             val bitmap = when {
                 url.startsWith("content://") || url.startsWith("file://") ->
                     context.contentResolver.openInputStream(Uri.parse(url))
                         ?.use { BitmapFactory.decodeStream(it) }
 
-                else -> downloadBytes(url)?.let {
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                    BitmapFactory.decodeByteArray(it, 0, it.size, opts)
+                // Stream+downsample so large covers never land fully in memory.
+                else -> {
+                    val connection = java.net.URL(url).openConnection()
+                    connection.connectTimeout = 8_000
+                    connection.readTimeout = 8_000
+                    connection.getInputStream().use { input ->
+                        BitmapFactory.decodeStream(
+                            input,
+                            null,
+                            BitmapFactory.Options().apply { inSampleSize = 4 },
+                        )
+                    }
                 }
             }
             if (bitmap == null) {
@@ -79,19 +92,6 @@ class ArtworkColorExtractor @Inject constructor(
         } catch (e: Exception) {
             DefaultAccent
         }
-    }
-
-    private fun downloadBytes(url: String): ByteArray? = try {
-        val connection = java.net.URL(url).openConnection()
-        connection.connectTimeout = 8_000
-        connection.readTimeout = 8_000
-        connection.getInputStream().use { input ->
-            val out = ByteArrayOutputStream()
-            input.copyTo(out)
-            out.toByteArray()
-        }
-    } catch (e: Exception) {
-        null
     }
 
     /** Lighten/saturate so the accent pops over a dark base (WCAG-friendly). */

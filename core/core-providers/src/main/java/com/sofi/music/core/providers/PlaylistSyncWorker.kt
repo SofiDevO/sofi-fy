@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.sofi.music.core.common.Result as CommonResult
 import com.sofi.music.core.database.dao.PlaylistDao
+import com.sofi.music.core.database.entity.SyncQueueEntry
 import com.sofi.music.core.database.mapper.remotePart
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.SyncState
@@ -15,6 +16,7 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
@@ -53,9 +55,11 @@ class PlaylistSyncWorker @AssistedInject constructor(
                 is Outcome.Success -> {
                     val now = System.currentTimeMillis()
                     if (outcome.remoteId != null) {
+                        // Persist the canonical remote id (no provider prefix), the
+                        // same shape used by PlaylistRepository.refreshPlaylists().
                         playlistDao.setRemoteId(
                             payload.localPlaylistId,
-                            outcome.remoteId,
+                            outcome.remoteId.remotePart(),
                             SyncState.SYNCED.name,
                             now,
                         )
@@ -63,6 +67,36 @@ class PlaylistSyncWorker @AssistedInject constructor(
                         playlistDao.setSyncState(payload.localPlaylistId, SyncState.SYNCED.name)
                     }
                     playlistDao.deleteEntry(entry.id)
+
+                    // A delete requested while this CREATE was in flight must win.
+                    // The local row is gone by now, so delete the just-created
+                    // remote playlist and drop (or re-arm) the queued delete.
+                    if (outcome.remoteId != null && payload is PlaylistSyncPayload.Create) {
+                        val pendingDelete = findPendingDelete(payload.localPlaylistId)
+                        if (pendingDelete != null) {
+                            val instance = instanceFor(payload.providerId)
+                            val rawRemoteId = outcome.remoteId.remotePart()
+                            val deleted = instance?.deletePlaylist(rawRemoteId)
+                            if (deleted is CommonResult.Success) {
+                                playlistDao.deleteEntry(pendingDelete.id)
+                            } else {
+                                // Retry with the resolved remote id so the delete
+                                // never runs again with a null target.
+                                playlistDao.updatePayload(
+                                    pendingDelete.id,
+                                    // Explicit interface type: keeps the sealed
+                                    // discriminator so the queue can decode it.
+                                    json.encodeToString<PlaylistSyncPayload>(
+                                        PlaylistSyncPayload.Delete(
+                                            payload.localPlaylistId,
+                                            payload.providerId,
+                                            rawRemoteId,
+                                        ),
+                                    ),
+                                )
+                            }
+                        }
+                    }
                 }
                 is Outcome.Failure -> {
                     playlistDao.markFailed(entry.id, outcome.message)
@@ -167,8 +201,11 @@ class PlaylistSyncWorker @AssistedInject constructor(
                 // Subsonic has no reorder endpoint and Jellyfin's add/remove
                 // cannot express order: remove every entry, re-add in order.
                 // Local files have no remote id and are skipped.
+                // Only ids belonging to the target provider type travel to the
+                // server; local files and other providers are skipped.
+                val prefix = "${instance.type.name}_"
                 val desired = payload.songIds
-                    .filter { it.startsWith("NAVIDROME_") || it.startsWith("JELLYFIN_") }
+                    .filter { it.startsWith(prefix) }
                     .map { it.remotePart() }
                 val updated = instance.updatePlaylist(
                     playlistId = remoteId,
@@ -199,6 +236,14 @@ class PlaylistSyncWorker @AssistedInject constructor(
 
     private suspend fun remoteIdOf(localPlaylistId: String): String? =
         playlistDao.getPlaylist(localPlaylistId)?.remoteId
+
+    private suspend fun findPendingDelete(localPlaylistId: String): SyncQueueEntry? =
+        playlistDao.getAllPending()
+            .filter { it.operation == PlaylistSyncOps.DELETE }
+            .firstOrNull { entry ->
+                runCatching { json.decodeFromString<PlaylistSyncPayload>(entry.payload) }
+                    .getOrNull()?.localPlaylistId == localPlaylistId
+            }
 
     private suspend fun cancelPendingCreate(localPlaylistId: String) {
         playlistDao.getAllPending()

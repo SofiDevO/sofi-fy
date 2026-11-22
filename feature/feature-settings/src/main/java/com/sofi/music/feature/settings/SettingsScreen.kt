@@ -1,0 +1,231 @@
+package com.sofi.music.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.designsystem.components.GlassChip
+import com.sofi.music.core.designsystem.components.GlassIconButton
+import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.theme.BaseTheme
+import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    val themeName by viewModel.themeName.collectAsStateWithLifecycle()
+    val normalize by viewModel.normalizeVolume.collectAsStateWithLifecycle()
+    val cacheLimit by viewModel.cacheLimitMb.collectAsStateWithLifecycle()
+    val format by viewModel.downloadFormat.collectAsStateWithLifecycle()
+    val usedBytes by viewModel.cacheUsedBytes.collectAsStateWithLifecycle()
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        topBar = {
+            TopAppBar(
+                title = { Text("Settings", color = colors.textPrimary) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colors.textPrimary)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                Section(title = "Appearance", icon = Icons.Default.Palette) {
+                    Text(
+                        "Base color (the accent still follows the artwork)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BaseTheme.entries.take(3).forEach { theme ->
+                            GlassChip(
+                                label = theme.displayName,
+                                selected = themeName == theme.name,
+                                onClick = { viewModel.setTheme(theme.name) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BaseTheme.entries.drop(3).forEach { theme ->
+                            GlassChip(
+                                label = theme.displayName,
+                                selected = themeName == theme.name,
+                                onClick = { viewModel.setTheme(theme.name) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Section(title = "Playback", icon = Icons.AutoMirrored.Filled.VolumeUp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Normalize volume", color = colors.textPrimary)
+                            Text(
+                                "ReplayGain for Navidrome/Subsonic streams",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = normalize,
+                            onCheckedChange = viewModel::setNormalizeVolume,
+                            colors = SwitchDefaults.colors(checkedThumbColor = accent),
+                        )
+                    }
+                }
+            }
+
+            item {
+                Section(title = "Downloads", icon = Icons.Default.Download) {
+                    Text("Default format", color = colors.textPrimary)
+                    Spacer(Modifier.size(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("OPUS", "MP3").forEach { option ->
+                            GlassChip(
+                                label = if (option == "OPUS") "Opus (recommended)" else "MP3",
+                                selected = format == option,
+                                onClick = { viewModel.setDownloadFormat(option) },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.size(16.dp))
+                    Text("Smart cache limit", color = colors.textPrimary)
+                    Text(
+                        "Used: ${formatGb(usedBytes)} · Reserved: ${cacheLimitLabel(cacheLimit)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlassIconButton(
+                            icon = Icons.Default.Remove,
+                            contentDescription = "Decrease cache limit",
+                            onClick = {
+                                viewModel.setCacheLimitMb((cacheLimit - STEP_MB).coerceAtLeast(0))
+                            },
+                            tint = colors.textPrimary,
+                        )
+                        Text(
+                            cacheLimitLabel(cacheLimit),
+                            color = colors.textPrimary,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.width(90.dp),
+                        )
+                        GlassIconButton(
+                            icon = Icons.Default.Add,
+                            contentDescription = "Increase cache limit",
+                            onClick = {
+                                viewModel.setCacheLimitMb((cacheLimit + STEP_MB).coerceAtMost(MAX_MB))
+                            },
+                            tint = colors.textPrimary,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = viewModel::clearCache) {
+                            Text("Clear cache", color = accent)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    "sofi-fy · private build",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    content: @Composable () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    GlassSurface(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+            }
+            Spacer(Modifier.size(12.dp))
+            content()
+        }
+    }
+}
+
+private const val STEP_MB = 512
+private const val MAX_MB = 8192
+
+private fun cacheLimitLabel(mb: Int): String =
+    if (mb == 0) "Off" else "%.1f GB".format(mb / 1024f)
+
+private fun formatGb(bytes: Long): String = "%.1f GB".format(bytes / (1024f * 1024f * 1024f))

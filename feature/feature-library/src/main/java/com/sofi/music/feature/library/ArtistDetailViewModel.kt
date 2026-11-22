@@ -17,8 +17,8 @@ import javax.inject.Inject
 class ArtistDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: LibraryRepository,
-    extractor: ArtworkColorExtractor,
-    accentState: DynamicAccentState,
+    private val extractor: ArtworkColorExtractor,
+    private val accentState: DynamicAccentState,
 ) : ViewModel() {
 
     private val artistId: String = savedStateHandle["artistId"] ?: error("artistId required")
@@ -30,11 +30,21 @@ class ArtistDetailViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
-        // Dynamic color from the artist's own image
+        // Dynamic color from the artist's own image; re-extract only on change.
         viewModelScope.launch {
+            var lastCover: String? = null
             repository.observeArtist(artistId).collect { artist ->
-                artist?.coverArtUrl?.let { url -> accentState.set(extractor.extract(url)) }
+                val url = artist?.coverArtUrl
+                if (url != lastCover) {
+                    lastCover = url
+                    accentState.set(extractor.extract(url))
+                }
             }
         }
+    }
+
+    override fun onCleared() {
+        accentState.reset()
+        super.onCleared()
     }
 }

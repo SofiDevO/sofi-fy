@@ -22,8 +22,8 @@ import javax.inject.Inject
 class PlayerViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val libraryRepository: com.sofi.music.core.providers.LibraryRepository,
-    extractor: ArtworkColorExtractor,
-    accentState: DynamicAccentState,
+    private val extractor: ArtworkColorExtractor,
+    private val accentState: DynamicAccentState,
 ) : ViewModel() {
 
     val nowPlaying: StateFlow<PlayableTrack?> = controller.nowPlaying
@@ -37,11 +37,22 @@ class PlayerViewModel @Inject constructor(
 
     init {
         // Symfonium-style: the ACTIVE track's artwork drives the global accent.
+        // Only re-extract when the artwork actually changes.
         viewModelScope.launch {
+            var lastCover: String? = null
             controller.nowPlaying.collect { track ->
-                accentState.set(extractor.extract(track?.coverArtUrl))
+                val url = track?.coverArtUrl
+                if (url != lastCover) {
+                    lastCover = url
+                    accentState.set(extractor.extract(url))
+                }
             }
         }
+    }
+
+    override fun onCleared() {
+        accentState.reset()
+        super.onCleared()
     }
 
     fun togglePlayPause() = controller.togglePlayPause()

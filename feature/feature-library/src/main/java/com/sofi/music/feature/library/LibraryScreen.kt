@@ -68,9 +68,9 @@ import com.sofi.music.core.ui.components.CoverImage
 fun LibraryScreen(
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
     onDownloadsClick: () -> Unit = {},
     onPlaylistsClick: () -> Unit = {},
-    modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

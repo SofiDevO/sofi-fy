@@ -103,7 +103,12 @@ class ProviderManager @Inject constructor(
                         instance = instance,
                     )
                 }
-                _providers.value = registered
+                // Merge instead of clobber: a provider connected while this
+                // startup coroutine was in flight must not be lost. Existing
+                // (newer) entries win over the restored snapshot.
+                _providers.update { existing ->
+                    (registered + existing).associateBy { it.provider.id }.values.toList()
+                }
             } finally {
                 _ready.value = true
             }
@@ -156,8 +161,8 @@ class ProviderManager @Inject constructor(
                         ),
                     )
                 }
-                persistConfigs()
                 _providers.update { it + RegisteredProvider(provider, instance) }
+                persistConfigs()
                 Result.Success(provider)
             }
             is Result.Error -> auth

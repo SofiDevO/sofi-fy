@@ -7,6 +7,9 @@ import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.Genre
+import com.sofi.music.core.model.Lyrics
+import com.sofi.music.core.model.LyricLine
+import com.sofi.music.core.model.LyricsSource
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
@@ -14,7 +17,6 @@ import com.sofi.music.core.model.SyncState
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.ProviderCredentials
 import com.sofi.music.provider.api.SearchResult
-import com.sofi.music.provider.api.StarredBundle
 import com.sofi.music.provider.navidrome.dto.SubsonicAlbum
 import com.sofi.music.provider.navidrome.dto.SubsonicArtist
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
@@ -132,12 +134,32 @@ class NavidromeProvider(
         }
     }
 
-    override suspend fun getStarred(): Result<StarredBundle> = resultOf {
-        val (songs, albums, artists) = client.getStarred()
-        StarredBundle(
-            songs = songs.map { it.toDomain(providerId) },
-            albums = albums.map { it.toDomain(providerId) },
-            artists = artists.map { it.toDomain(providerId) },
+    override suspend fun getLyrics(songId: String): Result<Lyrics> = resultOf {
+        val response = client.getLyricsBySongId(id = remoteId(songId))
+        val entries = response.subsonicResponse.lyricsList?.structuredLyrics.orEmpty()
+            .filter { it.line.isNotEmpty() }
+        val target = entries.firstOrNull { it.synced == true } ?: entries.firstOrNull()
+        if (target == null) {
+            error("Lyrics not found")
+        }
+        val synced = target.synced == true
+        val lines = target.line
+            .orEmpty()
+            .mapNotNull { line ->
+                line.value?.takeIf { it.isNotBlank() }?.let { text ->
+                    LyricLine(timestamp = (line.start ?: 0L).toLong(), text = text)
+                }
+            }
+        val text = target.line.orEmpty()
+            .mapNotNull { it.value }
+            .orEmpty()
+            .filter { !it.isNullOrBlank() }
+            .joinToString("\n")
+        Lyrics(
+            songId = remoteId(songId),
+            text = text,
+            syncedLines = if (synced) lines else null,
+            source = LyricsSource.SERVER,
         )
     }
 

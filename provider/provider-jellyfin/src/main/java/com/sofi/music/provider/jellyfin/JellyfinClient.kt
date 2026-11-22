@@ -4,7 +4,9 @@ import com.sofi.music.provider.jellyfin.dto.JellyfinAuthRequest
 import com.sofi.music.provider.jellyfin.dto.JellyfinAuthResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
 import com.sofi.music.provider.jellyfin.dto.JellyfinItemsResponse
+import com.sofi.music.provider.jellyfin.dto.JellyfinLyricsResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaylistCreationResult
+import com.sofi.music.provider.jellyfin.dto.JellyfinUserData
 import com.sofi.music.provider.jellyfin.dto.QuickConnectResult
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -227,6 +229,15 @@ class JellyfinClient(
         return "$baseUrl/Items/$itemId/Images/Primary?tag=$tag&maxWidth=$size&quality=90"
     }
 
+    // ---- Lyrics ----
+
+    /**
+     * Fase 6 — lyrics. GET /Users/{userId}/Items/{itemId}/Lyrics; a missing
+     * lyric returns 404 and surfaces as an error (no empty-200 contract).
+     */
+    suspend fun getLyrics(itemId: String): JellyfinLyricsResponse =
+        get("/Users/$userId/Items/$itemId/Lyrics")
+
     // ---- Playlists ----
 
     suspend fun getPlaylists(): List<JellyfinItem> {
@@ -301,19 +312,7 @@ class JellyfinClient(
         }
     }
 
-    suspend fun getFavorites(): JellyfinItemsResponse {
-        return get(
-            "/Users/$userId/Items",
-            mapOf(
-                "Filters" to "IsFavorite",
-                "Recursive" to "true",
-                "IncludeItemTypes" to "Audio,MusicAlbum,MusicArtist",
-                "Limit" to "10000",
-                "enableUserData" to "true",
-                "Fields" to "PrimaryImageAspectRatio",
-            ),
-        )
-    }
+
 
     private fun jsonStr(s: String): String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }

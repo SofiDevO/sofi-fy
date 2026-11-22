@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -52,12 +53,6 @@ class PlaylistRepository @Inject constructor(
     fun observePlaylists(): Flow<List<Playlist>> =
         dao.observePlaylists().map { rows -> rows.map { it.toDomain() } }
 
-    fun observeServerPlaylists(): Flow<List<Playlist>> =
-        dao.observeServerPlaylists().map { rows -> rows.map { it.toDomain() } }
-
-    fun observeLocalPlaylists(): Flow<List<Playlist>> =
-        dao.observeLocalPlaylists().map { rows -> rows.map { it.toDomain() } }
-
     /** Songs are read through the explicit position-ordered JOIN. */
     fun observePlaylist(playlistId: String): Flow<Playlist?> = combine(
         dao.observePlaylist(playlistId),
@@ -67,6 +62,7 @@ class PlaylistRepository @Inject constructor(
     }
 
     val pendingSyncCount: Flow<Int> = dao.observePendingCount()
+    val failedSyncCount: Flow<Int> = dao.observeFailedCount()
 
     // ---------- Remote refresh ----------
 
@@ -76,26 +72,39 @@ class PlaylistRepository @Inject constructor(
      */
     suspend fun refreshPlaylists(): Result<Int> = withContext(Dispatchers.IO) {
         var imported = 0
+        var firstError: Result.Error? = null
         val servers = providerManager.providers.value
             .filter { it.provider.isActive && it.provider.type != ProviderType.LOCAL }
 
         for (registered in servers) {
             when (val remote = registered.instance.getPlaylists()) {
-                is Result.Error -> return@withContext remote
+                is Result.Error -> {
+                    // Keep refreshing the remaining servers; report the first error.
+                    if (firstError == null) firstError = remote
+                }
                 is Result.Success -> {
+                    val remoteParts = mutableSetOf<String>()
                     for (playlist in remote.data) {
-                        val localId = playlist.id
-                        val existing = dao.getPlaylist(localId)
+                        val remotePart = playlist.id.remotePart()
+                        remoteParts += remotePart
+
+                        // Match by remote id first: an offline-created playlist
+                        // keeps its LOCAL_ primary key after the create syncs.
+                        val existing = dao.getPlaylistByRemoteId(registered.provider.id, remotePart)
+                            ?: dao.getPlaylist(playlist.id)
                         if (existing != null && existing.syncState != SyncState.SYNCED.name) continue
 
-                        val songs = when (val r = registered.instance.getPlaylistSongs(localId)) {
+                        val localId = existing?.id ?: playlist.id
+                        // null = the song fetch failed; keep local crossings intact
+                        // instead of wiping them with a false empty list.
+                        val songs: List<com.sofi.music.core.model.Song>? = when (
+                            val r = registered.instance.getPlaylistSongs(playlist.id)
+                        ) {
                             is Result.Success -> r.data
-                            else -> emptyList() // keep metadata; songs arrive on next pass
+                            else -> null
                         }
                         val now = System.currentTimeMillis()
-                        // A playlist can reference tracks not cached yet; insert
-                        // only those missing so local stats/favorites survive.
-                        songs.forEach { song ->
+                        songs?.forEach { song ->
                             if (libraryDao.getSong(song.id) == null) {
                                 libraryDao.upsertSongs(listOf(song.toEntity(song.id.remotePart())))
                             }
@@ -104,32 +113,44 @@ class PlaylistRepository @Inject constructor(
                             PlaylistEntity(
                                 id = localId,
                                 providerId = registered.provider.id,
-                                remoteId = playlist.id.remotePart(),
+                                remoteId = remotePart,
                                 name = playlist.name,
                                 description = playlist.description,
-                                songCount = songs.size,
-                                duration = songs.sumOf { it.duration },
+                                songCount = songs?.size ?: existing?.songCount ?: 0,
+                                duration = songs?.sumOf { it.duration } ?: existing?.duration ?: 0L,
                                 coverArtUrl = playlist.coverArtUrl,
                                 isLocalOnly = false,
                                 syncState = SyncState.SYNCED.name,
-                                createdAt = now,
+                                createdAt = existing?.createdAt ?: now,
                                 updatedAt = now,
                             ),
                         )
-                        dao.replaceCrossings(
-                            localId,
-                            songs.mapIndexed { index, song ->
-                                PlaylistSongEntity(localId, song.id, index, now + index)
-                            },
-                        )
-                        dao.updateStats(localId, songs.size, songs.sumOf { it.duration }, now)
+                        if (songs != null) {
+                            dao.replaceCrossings(
+                                localId,
+                                songs.mapIndexed { index, song ->
+                                    PlaylistSongEntity(localId, song.id, index, now + index)
+                                },
+                            )
+                            dao.updateStats(localId, songs.size, songs.sumOf { it.duration }, now)
+                        }
                         imported++
+                    }
+
+                    // Reconcile deletions only on a trustworthy (non-empty)
+                    // response, so a partial/transient empty list cannot wipe
+                    // the whole local playlist table.
+                    if (remote.data.isNotEmpty()) {
+                        dao.getServerPlaylistsByProvider(registered.provider.id)
+                            .filter { it.syncState == SyncState.SYNCED.name }
+                            .filter { it.remoteId != null && it.remoteId !in remoteParts }
+                            .forEach { dao.deletePlaylistCascade(it.id) }
                     }
                 }
                 else -> Unit
             }
         }
-        Result.Success(imported)
+        firstError ?: Result.Success(imported)
     }
 
     // ---------- Optimistic mutations ----------
@@ -204,12 +225,17 @@ class PlaylistRepository @Inject constructor(
     suspend fun deletePlaylist(playlistId: String) = withContext(Dispatchers.IO) {
         val entity = dao.getPlaylist(playlistId) ?: return@withContext
         if (!entity.isLocalOnly) {
-            enqueue(
-                PlaylistSyncOps.DELETE,
-                PlaylistSyncPayload.Delete(playlistId, entity.providerId, entity.remoteId),
-                PlaylistSyncOps.DELETE_PRIORITY,
-            )
-            scheduleSync()
+            // Never synced: cancel the queued CREATE instead of sending a delete
+            // with a null id, which would leave an orphan playlist on the server.
+            val cancelledCreate = entity.remoteId == null && cancelQueuedCreate(playlistId)
+            if (!cancelledCreate) {
+                enqueue(
+                    PlaylistSyncOps.DELETE,
+                    PlaylistSyncPayload.Delete(playlistId, entity.providerId, entity.remoteId),
+                    PlaylistSyncOps.DELETE_PRIORITY,
+                )
+                scheduleSync()
+            }
         }
         dao.deletePlaylistCascade(playlistId)
     }
@@ -244,6 +270,28 @@ class PlaylistRepository @Inject constructor(
             )
             scheduleSync()
         }
+    }
+
+    /**
+     * Removes queued CREATE entries for a playlist that is being deleted before
+     * it ever reached the server.
+     *
+     * @return true when at least one pending CREATE was cancelled.
+     */
+    private suspend fun cancelQueuedCreate(localPlaylistId: String): Boolean {
+        var removed = false
+        dao.getAllPending()
+            .filter { it.operation == PlaylistSyncOps.CREATE }
+            .forEach { entry ->
+                val queued = runCatching {
+                    json.decodeFromString<PlaylistSyncPayload>(entry.payload)
+                }.getOrNull()
+                if (queued?.localPlaylistId == localPlaylistId) {
+                    dao.deleteEntry(entry.id)
+                    removed = true
+                }
+            }
+        return removed
     }
 
     private suspend fun enqueue(operation: String, payload: PlaylistSyncPayload, priority: Int) {

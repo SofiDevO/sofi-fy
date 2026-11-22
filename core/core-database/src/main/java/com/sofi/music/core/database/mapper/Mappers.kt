@@ -141,20 +141,5 @@ fun PlaylistEntity.toDomain(songs: List<Song> = emptyList()) = Playlist(
     syncState = runCatching { SyncState.valueOf(syncState) }.getOrDefault(SyncState.SYNCED),
 )
 
-fun Playlist.toEntity(remoteId: String?) = PlaylistEntity(
-    id = id,
-    providerId = providerId,
-    remoteId = remoteId,
-    name = name,
-    description = description,
-    songCount = songCount,
-    duration = duration,
-    coverArtUrl = coverArtUrl,
-    isLocalOnly = isLocalOnly,
-    syncState = syncState.name,
-    createdAt = System.currentTimeMillis(),
-    updatedAt = System.currentTimeMillis(),
-)
-
 /** Extract the provider remote id from a composite id like "NAVIDROME_abc123" */
 fun String.remotePart(): String = substringAfter('_')

@@ -28,8 +28,8 @@ class AlbumDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: LibraryRepository,
     private val controller: com.sofi.music.core.media.PlaybackController,
-    extractor: ArtworkColorExtractor,
-    accentState: DynamicAccentState,
+    private val extractor: ArtworkColorExtractor,
+    private val accentState: DynamicAccentState,
 ) : ViewModel() {
 
     private val albumId: String = savedStateHandle["albumId"] ?: error("albumId required")
@@ -44,14 +44,23 @@ class AlbumDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            var lastCover: String? = null
             repository.observeAlbumWithSongs(albumId).collect { pair ->
                 _state.value = AlbumDetailState(album = pair?.first)
-                // Dynamic color: this album's cover drives the accent (Symfonium-style)
-                pair?.first?.coverArtUrl?.let { url ->
+                // Dynamic color: extract only when the cover changes, not on
+                // every Room emission (favorite toggles used to re-download art).
+                val url = pair?.first?.coverArtUrl
+                if (url != lastCover) {
+                    lastCover = url
                     accentState.set(extractor.extract(url))
                 }
             }
         }
+    }
+
+    override fun onCleared() {
+        accentState.reset() // never let one screen's accent leak into the next
+        super.onCleared()
     }
 
     /** Album tracklist as queue — the canonical ALBUM origin. */

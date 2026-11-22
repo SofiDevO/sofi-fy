@@ -185,6 +185,8 @@ class LibraryRepository @Inject constructor(
         // A song removed from the server leaves dangling playlist crossings.
         playlistDao.pruneOrphanCrossings()
         playlistDao.refreshPlaylistStats()
+        // Playlists that became empty after pruning need their counters zeroed.
+        playlistDao.resetEmptyPlaylistStats()
 
         Result.Success(mergedSongs.size)
     }

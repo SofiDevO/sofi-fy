@@ -140,8 +140,8 @@ fun GlassIconButton(
 @Composable
 fun SectionHeader(
     title: String,
-    onSeeAll: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onSeeAll: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier

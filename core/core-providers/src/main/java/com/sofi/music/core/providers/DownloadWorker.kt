@@ -16,6 +16,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -61,10 +63,7 @@ class DownloadWorker @AssistedInject constructor(
 
         downloadDao.updateProgress(songId, DownloadStatus.DOWNLOADING.name, partFile.length())
 
-        val client = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build()
+        val client = httpClient
 
         try {
             val already = partFile.length()
@@ -108,9 +107,12 @@ class DownloadWorker @AssistedInject constructor(
                 }
             }
 
-            if (!partFile.renameTo(finalFile)) {
-                return@withContext fail(songId, "could not finalize file")
-            }
+            // Files.move replaces an existing target (renameTo does not).
+            Files.move(
+                partFile.toPath(),
+                finalFile.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+            )
             downloadDao.markCompleted(songId, finalFile.length())
             // Keep the cache inside its reserved size after every arrival.
             runCatching { downloadRepository.triggerCacheEviction() }
@@ -125,17 +127,14 @@ class DownloadWorker @AssistedInject constructor(
             } else {
                 fail(songId, e.message)
             }
-        } finally {
-            runCatching { client.dispatcher.executorService.shutdown() }
         }
     }
 
     private suspend fun fail(songId: String, message: String?): Result {
-        downloadDao.updateProgress(songId, DownloadStatus.FAILED.name, 0L)
-        downloadDao.byId(songId)?.let { existing ->
-            // keep partial size visible
-            downloadDao.updateProgress(songId, DownloadStatus.FAILED.name, existing.downloadedBytes)
-        }
+        // Read BEFORE touching the row: updateProgress overwrites downloadedBytes,
+        // so the previous "re-read after zero" lost the partial size the UI shows.
+        val partial = downloadDao.byId(songId)?.downloadedBytes ?: 0L
+        downloadDao.updateProgress(songId, DownloadStatus.FAILED.name, partial, message)
         return Result.failure(workDataOf(KEY_SONG_ID to songId, "error" to (message ?: "download error")))
     }
 
@@ -161,5 +160,13 @@ class DownloadWorker @AssistedInject constructor(
         const val KEY_SONG_ID = "song_id"
         const val KEY_FORMAT = "format"
         const val UNIQUE_PREFIX = "sofi_dl_"
+
+        /** Shared across workers so connections and threads are reused. */
+        private val httpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .build()
+        }
     }
 }

@@ -70,6 +70,7 @@ fun PlaylistsScreen(
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val smart by viewModel.smartPlaylists.collectAsStateWithLifecycle()
     val pending by viewModel.pendingSync.collectAsStateWithLifecycle()
+    val failed by viewModel.failedSync.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
 
@@ -132,8 +133,10 @@ fun PlaylistsScreen(
                         color = colors.textSecondary,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = viewModel::retryFailed) {
-                        Text("Retry", color = accent)
+                    if (failed > 0) {
+                        TextButton(onClick = viewModel::retryFailed) {
+                            Text("Retry", color = accent)
+                        }
                     }
                 }
             }
@@ -166,9 +169,7 @@ fun PlaylistsScreen(
                     }
                     else -> itemsIndexed(smart, key = { _, item -> item.id }) { _, smart ->
                         GlassSurface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { /* smart detail is read-only for now */ },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(smart.name, color = colors.textPrimary, style = MaterialTheme.typography.titleMedium)

@@ -24,6 +24,30 @@ data class SubsonicResponseBody(
     val artists: SubsonicArtists? = null,
     val artist: SubsonicArtist? = null,
     val genres: SubsonicGenres? = null,
+    @SerialName("lyricsList") val lyricsList: SubsonicLyricsList? = null,
+)
+
+@Serializable
+data class SubsonicLyricsList(
+    @SerialName("structuredLyrics")
+    val structuredLyrics: List<SubsonicStructuredLyric> = emptyList(),
+)
+
+@Serializable
+data class SubsonicStructuredLyric(
+    @SerialName("displayArtist") val displayArtist: String? = null,
+    @SerialName("displayTitle") val displayTitle: String? = null,
+    val lang: String? = null,
+    val offset: Int? = null,
+    val synced: Boolean? = null,
+    val line: List<SubsonicLyricLine> = emptyList(),
+)
+
+@Serializable
+data class SubsonicLyricLine(
+    val start: Int? = null,
+    val end: Int? = null,
+    val value: String? = null,
 )
 
 @Serializable

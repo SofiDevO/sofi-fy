@@ -23,6 +23,13 @@ class ProviderStreamResolver @Inject constructor(
     private val settingsStore: SettingsStore,
 ) : StreamUrlResolver {
 
+    /**
+     * Resolve is called from the Media3 loading thread. Reading DataStore on
+     * every read blocks it; cache the (rarely changed) preference in memory.
+     */
+    @Volatile
+    private var normalizeVolumeCache: Boolean? = null
+
     override suspend fun resolve(songId: String): Resolution {
         // Offline-first: any completed local copy wins.
         downloadRepository.localFileUri(songId)?.let { return Resolution.Direct(it) }
@@ -34,7 +41,10 @@ class ProviderStreamResolver @Inject constructor(
             is Result.Success -> {
                 var url = result.data
                 val isNavidromeHttp = songId.startsWith("NAVIDROME_") && url.startsWith("http")
-                if (isNavidromeHttp && settingsStore.observeNormalizeVolume().first()) {
+                val normalizeVolume = normalizeVolumeCache
+                    ?: settingsStore.observeNormalizeVolume().first()
+                        .also { normalizeVolumeCache = it }
+                if (isNavidromeHttp && normalizeVolume) {
                     url = if (url.contains("replayGain=")) url else "$url&replayGain=track"
                 }
                 Resolution.Direct(url)

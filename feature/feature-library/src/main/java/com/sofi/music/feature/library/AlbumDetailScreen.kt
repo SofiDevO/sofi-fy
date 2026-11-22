@@ -91,7 +91,7 @@ fun AlbumDetailScreen(
                 return@Scaffold
             }
 
-            val album = state.album!!
+            val album = state.album ?: return@Scaffold
 
             // Cover with dynamic accent extraction from THIS album's artwork
             CoverImage(

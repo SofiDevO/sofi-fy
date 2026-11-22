@@ -33,6 +33,9 @@ class PlaylistsViewModel @Inject constructor(
     val pendingSync: StateFlow<Int> = repository.pendingSyncCount
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    val failedSync: StateFlow<Int> = repository.failedSyncCount
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     fun playlist(id: String): Flow<Playlist?> = repository.observePlaylist(id)
 
     fun create(name: String) = viewModelScope.launch { repository.createPlaylist(name) }

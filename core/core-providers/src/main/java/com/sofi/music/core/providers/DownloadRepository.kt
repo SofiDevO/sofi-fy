@@ -206,7 +206,11 @@ class DownloadRepository @Inject constructor(
     suspend fun usedBytes(): Long = downloadDao.totalBytes() ?: 0L
     suspend fun permanentBytes(): Long = downloadDao.totalBytesOf(DownloadKind.PERMANENT.name) ?: 0L
     suspend fun cacheBytes(): Long = downloadDao.totalBytesOf(DownloadKind.CACHE.name) ?: 0L
-    fun availableBytes(): Long = offlineDir.usableSpace
+    fun availableBytes(): Long = runCatching {
+        // getAllocatableBytes also counts clearable cache, unlike usableSpace.
+        val storage = context.getSystemService(android.os.storage.StorageManager::class.java)
+        storage.getAllocatableBytes(storage.getUuidForPath(offlineDir))
+    }.getOrDefault(offlineDir.usableSpace)
 
     /** Called from the playback stats path so cache LRU follows real listening. */
     suspend fun markPlayed(songId: String) {

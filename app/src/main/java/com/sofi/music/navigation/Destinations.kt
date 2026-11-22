@@ -21,7 +21,7 @@ object Routes {
     const val FAVORITES = "favorites"
     const val PLAYLISTS = "playlists"
     const val PLAYLIST_DETAIL = "playlist/{playlistId}"
-    const val SETTINGS_SOON = "settings_soon"
+    const val SETTINGS = "settings"
 
     fun album(albumId: String) = "album/$albumId"
     fun artist(artistId: String) = "artist/$artistId"
@@ -38,5 +38,5 @@ enum class TopLevelDestination(
     SEARCH(Routes.SEARCH, "Search", Icons.Default.Search),
     FAVORITES(Routes.FAVORITES, "Favorites", Icons.Default.Favorite),
     PLAYLISTS(Routes.PLAYLISTS, "Playlists", Icons.AutoMirrored.Filled.QueueMusic),
-    SETTINGS(Routes.SETTINGS_SOON, "Settings", Icons.Default.Settings),
+    SETTINGS(Routes.SETTINGS, "Settings", Icons.Default.Settings),
 }

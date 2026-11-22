@@ -1,6 +1,7 @@
 package com.sofi.music.provider.local
 
 import android.content.Context
+import android.os.Build
 import android.provider.MediaStore
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.common.resultOf
@@ -121,21 +122,25 @@ class LocalProvider @Inject constructor(
 
     private fun querySongs(): List<Song> {
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM,
-            MediaStore.Audio.Media.ALBUM_ID,
-            MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.YEAR,
-            MediaStore.Audio.Media.GENRE,
-            MediaStore.Audio.Media.BITRATE,
-            MediaStore.Audio.Media.SIZE,
-            MediaStore.Audio.Media.DATA,
-            MediaStore.Audio.Media.DATE_ADDED,
-        )
+        // GENRE/BITRATE columns only exist from API 30; minSdk is 29.
+        val supportsApi30 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val projection = buildList {
+            add(MediaStore.Audio.Media._ID)
+            add(MediaStore.Audio.Media.TITLE)
+            add(MediaStore.Audio.Media.ARTIST)
+            add(MediaStore.Audio.Media.ALBUM)
+            add(MediaStore.Audio.Media.ALBUM_ID)
+            add(MediaStore.Audio.Media.TRACK)
+            add(MediaStore.Audio.Media.DURATION)
+            add(MediaStore.Audio.Media.YEAR)
+            if (supportsApi30) {
+                add(MediaStore.Audio.Media.GENRE)
+                add(MediaStore.Audio.Media.BITRATE)
+            }
+            add(MediaStore.Audio.Media.SIZE)
+            add(MediaStore.Audio.Media.DATA)
+            add(MediaStore.Audio.Media.DATE_ADDED)
+        }.toTypedArray()
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         val songs = mutableListOf<Song>()
 
@@ -148,8 +153,8 @@ class LocalProvider @Inject constructor(
             val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val yearCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
-            val genreCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE)
-            val bitrateCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.BITRATE)
+            val genreCol = if (supportsApi30) cursor.getColumnIndex(MediaStore.Audio.Media.GENRE) else -1
+            val bitrateCol = if (supportsApi30) cursor.getColumnIndex(MediaStore.Audio.Media.BITRATE) else -1
             val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
             val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
             val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
@@ -172,8 +177,8 @@ class LocalProvider @Inject constructor(
                     discNumber = if (rawTrack > 1000) rawTrack / 1000 else null,
                     duration = cursor.getLong(durationCol),
                     year = year.takeIf { it > 0 },
-                    genre = cursor.getString(genreCol),
-                    bitrate = cursor.getInt(bitrateCol).takeIf { it > 0 },
+                    genre = if (genreCol >= 0) cursor.getString(genreCol) else null,
+                    bitrate = if (bitrateCol >= 0) cursor.getInt(bitrateCol).takeIf { it > 0 } else null,
                     sampleRate = null, // not exposed by MediaStore
                     size = cursor.getLong(sizeCol),
                     coverArtUrl = "content://media/external/audio/albumart/$albumId",

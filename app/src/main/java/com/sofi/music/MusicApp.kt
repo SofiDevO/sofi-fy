@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,6 +66,7 @@ import com.sofi.music.feature.player.MiniPlayer
 import com.sofi.music.feature.player.NowPlayingScreen
 import com.sofi.music.feature.playlists.PlaylistDetailScreen
 import com.sofi.music.feature.playlists.PlaylistsScreen
+import com.sofi.music.feature.settings.SettingsScreen
 import com.sofi.music.navigation.TopLevelDestination
 import com.sofi.music.navigation.Routes
 
@@ -197,8 +200,8 @@ fun MusicApp(holder: PlayerHolder) {
                     )
                 }
 
-                composable(Routes.SETTINGS_SOON) {
-                    SoonScreen("Settings", "Personalization arrives in Fase 7")
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(onBack = { navController.popBackStack() })
                 }
             }
 
@@ -244,8 +247,11 @@ private fun navigateTab(
     route: String,
 ) {
     navController.navigate(route) {
-        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        // HOME is the real root once auth is popped. Popping to the graph's
+        // declared start (auth) was a no-op and stacked every tab.
+        popUpTo(Routes.HOME) { saveState = true }
         launchSingleTop = true
+        restoreState = true
     }
 }
 
@@ -257,10 +263,14 @@ private fun GlassBottomBar(
     val accent = LocalAccent.current
     GlassSurface(
         style = GlassPresets.Pill,
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -268,7 +278,8 @@ private fun GlassBottomBar(
                 val selected = currentRoute == dest.route
                 Box(
                     modifier = Modifier
-                        .size(width = 64.dp, height = 46.dp)
+                        .weight(1f)
+                        .height(46.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(
                             if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
@@ -288,27 +299,4 @@ private fun GlassBottomBar(
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun SoonScreen(title: String, subtitle: String) {
-    androidx.compose.material3.Scaffold(
-        topBar = {
-            androidx.compose.material3.CenterAlignedTopAppBar(
-                title = { androidx.compose.material3.Text(title) },
-            )
-        },
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.material3.Text(
-                text = subtitle,
-                color = Color(0xFF8B949E),
-                style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
-            )
-        }
-    }
-}
+

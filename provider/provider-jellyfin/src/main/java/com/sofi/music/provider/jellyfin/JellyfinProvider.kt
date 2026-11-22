@@ -7,6 +7,9 @@ import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.Genre
+import com.sofi.music.core.model.Lyrics
+import com.sofi.music.core.model.LyricLine
+import com.sofi.music.core.model.LyricsSource
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
@@ -14,7 +17,6 @@ import com.sofi.music.core.model.SyncState
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.ProviderCredentials
 import com.sofi.music.provider.api.SearchResult
-import com.sofi.music.provider.api.StarredBundle
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
 import kotlin.math.roundToInt
 
@@ -120,15 +122,6 @@ class JellyfinProvider(
     override suspend fun setRating(id: String, rating: Int): Result<Unit> =
         Result.Error(UnsupportedOperationException("Jellyfin has no numeric user rating API"))
 
-    override suspend fun getStarred(): Result<StarredBundle> = resultOf {
-        val items = client.getFavorites().items
-        StarredBundle(
-            songs = items.filter { it.Type == "Audio" }.map { it.toSong(providerId, client) },
-            albums = items.filter { it.Type == "MusicAlbum" }.map { it.toAlbum(providerId, client) },
-            artists = items.filter { it.Type == "MusicArtist" }.map { it.toArtist(providerId, client) },
-        )
-    }
-
     override suspend fun updatePlaylist(
         playlistId: String,
         name: String?,
@@ -169,6 +162,32 @@ class JellyfinProvider(
             AudioFormat.OPUS -> client.downloadUrl(remoteId(songId), container = "ogg", bitrateKbps = 128)
             AudioFormat.MP3 -> client.downloadUrl(remoteId(songId), container = "mp3", bitrateKbps = 192)
         }
+    }
+
+    override suspend fun getLyrics(songId: String): Result<Lyrics> = resultOf {
+        val itemId = remoteId(songId)
+        val response = client.getLyrics(itemId)
+        val lyrics = response.lyrics
+        if (lyrics.isEmpty()) {
+            error("Lyrics not found")
+        }
+        val lines = lyrics.mapNotNull { lyric ->
+            lyric.Text.takeIf { it.isNotBlank() }?.let { text ->
+                LyricLine(
+                    timestamp = (lyric.Start / 10_000L).coerceAtLeast(0L),
+                    text = text,
+                )
+            }
+        }
+        val text = lyrics.map { it.Text }.orEmpty()
+            .filter { !it.isNullOrBlank() }
+            .joinToString("\n")
+        Lyrics(
+            songId = itemId,
+            text = text,
+            syncedLines = if (lyrics.any { it.Start > 0 }) lines else null,
+            source = LyricsSource.SERVER,
+        )
     }
 
     // ---- Mappers ----

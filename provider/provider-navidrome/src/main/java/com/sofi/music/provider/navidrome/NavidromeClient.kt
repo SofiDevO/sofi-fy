@@ -192,15 +192,19 @@ class NavidromeClient(
         return response.subsonicResponse.status == "ok"
     }
 
-    suspend fun getStarred(): Triple<List<SubsonicSong>, List<SubsonicAlbum>, List<SubsonicArtist>> {
-        val response = request("getStarred2")
-        val result = response.subsonicResponse.starred2
-        return Triple(
-            result?.song.orEmpty(),
-            result?.album.orEmpty(),
-            result?.artist.orEmpty(),
+    /**
+     * OpenSubsonic `songLyrics` extension: lyrics (plain + LRC-synced lines)
+     * for a track. `enhanced=true` adds word-level karaoke cues via
+     * `cueLine`; line-level timing is enough for the v1 synced payload.
+     */
+    suspend fun getLyricsBySongId(id: String, enhanced: Boolean = false): SubsonicResponse =
+        request(
+            "getLyricsBySongId",
+            buildMap {
+                put("id", id)
+                if (enhanced) put("enhanced", "true")
+            },
         )
-    }
 
     suspend fun getGenres(): List<String> {
         val response = request("getGenres")

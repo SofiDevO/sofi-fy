@@ -5,15 +5,10 @@ import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.Genre
+import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
-
-data class StarredBundle(
-    val songs: List<Song> = emptyList(),
-    val albums: List<Album> = emptyList(),
-    val artists: List<Artist> = emptyList(),
-)
 
 interface MusicProvider {
     val type: ProviderType
@@ -51,8 +46,11 @@ interface MusicProvider {
     suspend fun getDownloadUrl(songId: String, format: AudioFormat): Result<String> =
         getStreamUrl(songId)
 
-    /** Server-side starred view (UC-11 / Fase 5). */
-    suspend fun getStarred(): Result<StarredBundle> = Result.Error(NotImplementedError("getStarred"))
+    /**
+     * Fase 6 — lyrics (UC-07). Sources: EMBEDDED (tag), SERVER (library) or
+     * EXTERNAL (future). Local providers can answer from embedded metadata.
+     */
+    suspend fun getLyrics(songId: String): Result<Lyrics> = Result.Error(NotImplementedError("getLyrics"))
 
     /** Fase 5 playlist CRUD. Defaults are no-op errors; server providers override. */
     suspend fun updatePlaylist(

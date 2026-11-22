@@ -28,7 +28,8 @@ class HttpClientFactory @Inject constructor() {
         }
         install(Logging) {
             logger = Logger.DEFAULT
-            level = LogLevel.HEADERS
+            // Never log auth headers/tokens in release builds.
+            level = if (BuildConfig.DEBUG) LogLevel.HEADERS else LogLevel.NONE
         }
     }
 }

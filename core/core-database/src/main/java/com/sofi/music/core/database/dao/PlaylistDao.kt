@@ -54,14 +54,18 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE id = :playlistId")
     suspend fun getPlaylist(playlistId: String): PlaylistEntity?
 
-    @Query("SELECT * FROM playlists WHERE isLocalOnly = 0 ORDER BY name COLLATE NOCASE ASC")
-    fun observeServerPlaylists(): Flow<List<PlaylistEntity>>
+    /**
+     * A playlist created offline keeps its `LOCAL_` primary key after syncing.
+     * Matching by (providerId, remoteId) prevents a refresh from inserting a
+     * duplicate row under the server-side id.
+     */
+    @Query(
+        "SELECT * FROM playlists WHERE providerId = :providerId AND remoteId = :remoteId AND isLocalOnly = 0 LIMIT 1",
+    )
+    suspend fun getPlaylistByRemoteId(providerId: String, remoteId: String): PlaylistEntity?
 
-    @Query("SELECT * FROM playlists WHERE isLocalOnly = 1 ORDER BY name COLLATE NOCASE ASC")
-    fun observeLocalPlaylists(): Flow<List<PlaylistEntity>>
-
-    @Query("SELECT * FROM playlists WHERE isLocalOnly = 0 AND providerId = :providerId ORDER BY name COLLATE NOCASE ASC")
-    fun observeProviderPlaylists(providerId: String): Flow<List<PlaylistEntity>>
+    @Query("SELECT * FROM playlists WHERE providerId = :providerId AND isLocalOnly = 0")
+    suspend fun getServerPlaylistsByProvider(providerId: String): List<PlaylistEntity>
 
     /**
      * Playback order comes from playlist_songs.position. A plain @Relation
@@ -124,6 +128,18 @@ interface PlaylistDao {
     )
     suspend fun refreshPlaylistStats()
 
+    /**
+     * Playlists emptied by `pruneOrphanCrossings()` fall outside the EXISTS
+     * guard of [refreshPlaylistStats]; zero their counters explicitly.
+     */
+    @Query(
+        """
+        UPDATE playlists SET songCount = 0, duration = 0, updatedAt = :now
+        WHERE NOT EXISTS (SELECT 1 FROM playlist_songs ps WHERE ps.playlistId = playlists.id)
+        """,
+    )
+    suspend fun resetEmptyPlaylistStats(now: Long = System.currentTimeMillis())
+
     // ---- Smart playlists ----
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -168,6 +184,10 @@ interface PlaylistDao {
     @Query("DELETE FROM sync_queue WHERE id = :id")
     suspend fun deleteEntry(id: Long)
 
+    /** Rewrites the payload, e.g. to resolve the remoteId of a queued delete. */
+    @Query("UPDATE sync_queue SET payload = :payload, updatedAt = :now WHERE id = :id")
+    suspend fun updatePayload(id: Long, payload: String, now: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM sync_queue")
     suspend fun clearAll()
 
@@ -186,6 +206,9 @@ interface PlaylistDao {
 
     @Query("SELECT COUNT(*) FROM sync_queue WHERE status = 'PENDING' OR status = 'FAILED'")
     fun observePendingCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE status = 'FAILED'")
+    fun observeFailedCount(): Flow<Int>
 
     /**
      * A worker killed mid-operation leaves rows in SYNCING forever. Reset

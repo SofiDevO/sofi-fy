@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -62,6 +63,7 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.model.PlayableTrack
+import com.sofi.music.feature.lyrics.LyricsScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,6 +81,8 @@ fun NowPlayingScreen(
 
     var showQueue by remember { mutableStateOf(false) }
     val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showLyrics by remember { mutableStateOf(false) }
+    val lyricsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val current = track ?: run { onBack(); return }
 
@@ -114,6 +118,13 @@ fun NowPlayingScreen(
                     Icon(
                         Icons.AutoMirrored.Filled.QueueMusic,
                         contentDescription = "Queue",
+                        tint = colors.textPrimary,
+                    )
+                }
+                IconButton(onClick = { showLyrics = true }) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.MenuBook,
+                        contentDescription = "Lyrics",
                         tint = colors.textPrimary,
                     )
                 }
@@ -238,6 +249,16 @@ fun NowPlayingScreen(
                 },
                 onRemove = viewModel::removeFromQueue,
             )
+        }
+    }
+
+    if (showLyrics) {
+        ModalBottomSheet(
+            onDismissRequest = { showLyrics = false },
+            sheetState = lyricsSheetState,
+            containerColor = colors.surfaceBase,
+        ) {
+            LyricsScreen()
         }
     }
 }

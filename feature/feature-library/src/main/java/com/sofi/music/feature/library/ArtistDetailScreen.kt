@@ -68,7 +68,8 @@ fun ArtistDetailScreen(
                 )
             }
 
-            if (artist == null) {
+            val currentArtist = artist
+            if (currentArtist == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
@@ -83,8 +84,8 @@ fun ArtistDetailScreen(
                     .clip(CircleShape),
             ) {
                 CoverImage(
-                    url = artist!!.coverArtUrl,
-                    contentDescription = artist!!.name,
+                    url = currentArtist.coverArtUrl,
+                    contentDescription = currentArtist.name,
                     modifier = Modifier.size(140.dp),
                     cornerRadius = 70,
                 )

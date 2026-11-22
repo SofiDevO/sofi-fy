@@ -1,5 +1,10 @@
 package com.sofi.music.feature.auth
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -148,6 +153,24 @@ private fun ProviderChip(label: String, selected: Boolean, onClick: () -> Unit) 
 private fun LocalProviderCard(viewModel: AuthViewModel) {
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var denied by remember { mutableStateOf(false) }
+
+    // MediaStore audio is unreadable without the runtime grant. API 33 split
+    // READ_EXTERNAL_STORAGE into READ_MEDIA_AUDIO.
+    val permissions = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        if (result.values.all { it }) viewModel.connect() else denied = true
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -161,8 +184,20 @@ private fun LocalProviderCard(viewModel: AuthViewModel) {
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )
+        if (denied) {
+            Text(
+                "Permission denied. Enable audio access in Settings to use the local library.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFFF6B6B),
+            )
+        }
         Button(
-            onClick = { viewModel.connect() },
+            onClick = {
+                val granted = permissions.all {
+                    context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+                }
+                if (granted) viewModel.connect() else launcher.launch(permissions)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -265,7 +300,7 @@ private fun ServerCard(uiState: AuthUiState, viewModel: AuthViewModel) {
             )
 
             quickConnect && uiState.quickConnectCode != null ->
-                QuickConnectPanel(code = uiState.quickConnectCode!!)
+                QuickConnectPanel(code = uiState.quickConnectCode.orEmpty())
 
             else -> PrimaryButton(
                 enabled = !uiState.isLoading,
