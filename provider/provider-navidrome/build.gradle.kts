@@ -20,7 +20,6 @@ android {
 dependencies {
     implementation(project(":core:core-model"))
     implementation(project(":core:core-common"))
-    implementation(project(":core:core-network"))
     implementation(project(":provider:provider-api"))
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

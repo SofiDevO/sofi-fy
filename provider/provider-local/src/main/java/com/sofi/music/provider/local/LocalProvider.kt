@@ -3,6 +3,7 @@ package com.sofi.music.provider.local
 import android.content.Context
 import android.provider.MediaStore
 import com.sofi.music.core.common.Result
+import com.sofi.music.core.common.resultOf
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.Genre
@@ -10,7 +11,6 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
-import com.sofi.music.provider.api.FavoriteType
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.ProviderCredentials
 import com.sofi.music.provider.api.SearchResult
@@ -21,7 +21,7 @@ import javax.inject.Singleton
 
 /**
  * Local library provider backed by MediaStore (device storage).
- * Songs play directly from file paths — no authentication needed.
+ * Playback resolves to content:// URIs — no auth, scoped-storage safe.
  */
 @Singleton
 class LocalProvider @Inject constructor(
@@ -35,16 +35,10 @@ class LocalProvider @Inject constructor(
 
     override suspend fun validateConnection(): Result<Boolean> = Result.Success(true)
 
-    override suspend fun getSongs(): Result<List<Song>> =
-        try {
-            Result.Success(querySongs())
-        } catch (e: Exception) {
-            Result.Error(e)
-        }
+    override suspend fun getSongs(): Result<List<Song>> = resultOf { querySongs() }
 
-    override suspend fun getAlbums(): Result<List<Album>> = try {
-        val songs = querySongs()
-        val albums = songs.groupBy { it.albumId }.map { (albumId, group) ->
+    override suspend fun getAlbums(): Result<List<Album>> = resultOf {
+        querySongs().groupBy { it.albumId }.map { (albumId, group) ->
             val first = group.first()
             Album(
                 id = albumId ?: "LOCAL_singles",
@@ -60,19 +54,14 @@ class LocalProvider @Inject constructor(
                 songs = group.sortedBy { it.trackNumber ?: 0 },
                 isFavorite = false,
                 rating = null,
-                dateAdded = group.mapNotNull { s -> s.dateAdded }.maxByOrNull { s -> s },
+                dateAdded = group.mapNotNull { s -> s.dateAdded }.maxOrNull(),
                 syncState = SyncState.LOCAL_ONLY,
             )
-        }
-        Result.Success(albums.sortedBy { it.name.lowercase() })
-    } catch (e: Exception) {
-        Result.Error(e)
+        }.sortedBy { it.name.lowercase() }
     }
 
-    override suspend fun getArtists(): Result<List<Artist>> = try {
-        val songs = querySongs()
-        val artists = songs.groupBy { it.artist }.map { (artistName, group) ->
-            val first = group.first()
+    override suspend fun getArtists(): Result<List<Artist>> = resultOf {
+        querySongs().groupBy { it.artist }.map { (artistName, group) ->
             Artist(
                 id = "LOCAL_ARTIST_${artistName.lowercase().hashCode()}",
                 providerId = PROVIDER_ID,
@@ -81,61 +70,34 @@ class LocalProvider @Inject constructor(
                 songCount = group.size,
                 biography = null,
                 imageUrl = null,
-                coverArtUrl = first.coverArtUrl,
+                coverArtUrl = group.first().coverArtUrl,
                 isFavorite = false,
                 syncState = SyncState.LOCAL_ONLY,
             )
-        }
-        Result.Success(artists.sortedBy { it.name.lowercase() })
-    } catch (e: Exception) {
-        Result.Error(e)
+        }.sortedBy { it.name.lowercase() }
     }
 
-    override suspend fun getAlbum(id: String): Result<Album> {
-        return when (val result = getAlbums()) {
-            is Result.Success -> {
-                val album = result.data.find { it.id == id }
-                if (album != null) Result.Success(album)
-                else Result.Error(IllegalStateException("Album not found"))
-            }
-            is Result.Error -> Result.Error(result.exception)
-            Result.Loading -> Result.Error(IllegalStateException("Unexpected loading state"))
-        }
+    override suspend fun getAlbum(id: String): Result<Album> = resultOf {
+        (getAlbums() as? Result.Success)?.data?.find { it.id == id } ?: error("Album not found")
     }
 
-    override suspend fun getArtist(id: String): Result<Artist> {
-        return when (val result = getArtists()) {
-            is Result.Success -> {
-                val artist = result.data.find { it.id == id }
-                if (artist != null) Result.Success(artist)
-                else Result.Error(IllegalStateException("Artist not found"))
-            }
-            is Result.Error -> Result.Error(result.exception)
-            Result.Loading -> Result.Error(IllegalStateException("Unexpected loading state"))
-        }
+    override suspend fun getArtist(id: String): Result<Artist> = resultOf {
+        (getArtists() as? Result.Success)?.data?.find { it.id == id } ?: error("Artist not found")
     }
 
-    override suspend fun getGenres(): Result<List<Genre>> = try {
-        val genres = querySongs().mapNotNull { it.genre }.distinct()
-        Result.Success(genres.sorted().map { Genre(name = it, songCount = 0, albumCount = 0) })
-    } catch (e: Exception) {
-        Result.Error(e)
+    override suspend fun getGenres(): Result<List<Genre>> = resultOf {
+        querySongs().mapNotNull { it.genre }.distinct().sorted()
+            .map { Genre(name = it, songCount = 0, albumCount = 0) }
     }
 
-    override suspend fun search(query: String): Result<SearchResult> {
+    override suspend fun search(query: String): Result<SearchResult> = resultOf {
         val q = query.lowercase()
-        return when (val result = getSongs()) {
-            is Result.Success -> {
-                val matches = result.data.filter {
-                    it.title.lowercase().contains(q) ||
-                        it.artist.lowercase().contains(q) ||
-                        it.album.lowercase().contains(q)
-                }
-                Result.Success(SearchResult(songs = matches))
-            }
-            is Result.Error -> Result.Error(result.exception)
-            Result.Loading -> Result.Error(IllegalStateException("Unexpected loading state"))
+        val matches = querySongs().filter {
+            it.title.lowercase().contains(q) ||
+                it.artist.lowercase().contains(q) ||
+                it.album.lowercase().contains(q)
         }
+        SearchResult(songs = matches)
     }
 
     override suspend fun getPlaylists(): Result<List<Playlist>> = Result.Success(emptyList())
@@ -143,17 +105,17 @@ class LocalProvider @Inject constructor(
         Result.Error(NotImplementedError("Local playlists arrive in Fase 5"))
     override suspend fun addToPlaylist(playlistId: String, songIds: List<String>): Result<Unit> =
         Result.Error(NotImplementedError("Local playlists arrive in Fase 5"))
-    override suspend fun toggleFavorite(id: String, type: FavoriteType): Result<Boolean> =
+    override suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit> =
         Result.Error(NotImplementedError("Favorites for local files arrive in Fase 5"))
 
-    /** Local playback = direct file path. */
-    override suspend fun getStreamUrl(songId: String): Result<String> {
-        val path = querySongs().find { it.id == songId }?.path
-        return if (path != null) {
-            Result.Success(path)
-        } else {
-            Result.Error(IllegalStateException("File not found"))
-        }
+    /** Local playback: content:// URI readable without extra permissions. */
+    override suspend fun getStreamUrl(songId: String): Result<String> = resultOf {
+        val mediaId = songId.removePrefix("LOCAL_").toLongOrNull()
+            ?: error("Invalid local song id: $songId")
+        android.content.ContentUris.withAppendedId(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            mediaId,
+        ).toString()
     }
 
     private fun querySongs(): List<Song> {

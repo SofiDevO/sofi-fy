@@ -1,6 +1,9 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -15,10 +18,17 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:core-model"))
+    api(project(":core:core-model"))
+    implementation(project(":core:core-common"))
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
-    implementation(libs.media3.ui)
     implementation(libs.media3.datasource.okhttp)
+    implementation(libs.okhttp)
+    implementation(libs.datastore.preferences)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.core.ktx)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 }

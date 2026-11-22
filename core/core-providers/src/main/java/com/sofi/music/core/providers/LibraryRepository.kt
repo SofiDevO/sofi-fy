@@ -13,7 +13,6 @@ import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SortOption
 import com.sofi.music.core.model.SortOrder
-import com.sofi.music.provider.api.FavoriteType
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.SearchResult
 import kotlinx.coroutines.Dispatchers
@@ -182,12 +181,12 @@ class LibraryRepository @Inject constructor(
 
     suspend fun toggleFavorite(songId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         dao.setSongFavorite(songId, favorite)
-        instanceForId(songId)?.toggleFavorite(songId, FavoriteType.SONG)
+        instanceForId(songId)?.setFavorite(songId, favorite)
     }
 
     suspend fun toggleAlbumFavorite(albumId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         dao.setAlbumFavorite(albumId, favorite)
-        instanceForId(albumId)?.toggleFavorite(albumId, FavoriteType.ALBUM)
+        instanceForId(albumId)?.setFavorite(albumId, favorite)
     }
 
     suspend fun setRating(songId: String, rating: Int?) = withContext(Dispatchers.IO) {
@@ -197,6 +196,10 @@ class LibraryRepository @Inject constructor(
 
     suspend fun recordPlayback(songId: String) = withContext(Dispatchers.IO) {
         dao.recordPlayback(songId, System.currentTimeMillis())
+    }
+
+    suspend fun scrobble(songId: String) {
+        instanceForId(songId)?.scrobble(songId)
     }
 
     suspend fun getStreamUrl(song: Song): Result<String> {

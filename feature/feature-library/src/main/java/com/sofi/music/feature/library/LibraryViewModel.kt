@@ -102,14 +102,6 @@ class LibraryViewModel @Inject constructor(
         it.copy(order = if (it.order == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING)
     }
 
-    /** Source filter: cycles All -> provider1 -> provider2 ... -> All */
-    fun cycleProviderFilter() = uiStateInternal.update { state ->
-        val ids = listOf<String?>(null) + state.providers.map { it.id }
-        val currentIndex = ids.indexOf(state.activeProviderId)
-        val next = ids[(currentIndex + 1) % ids.size]
-        state.copy(activeProviderId = next)
-    }
-
     /** Source filter: set a specific provider (null = All). */
     fun setProviderFilter(providerId: String?) =
         uiStateInternal.update { it.copy(activeProviderId = providerId) }

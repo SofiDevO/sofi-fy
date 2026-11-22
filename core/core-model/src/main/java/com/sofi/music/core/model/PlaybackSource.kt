@@ -1,0 +1,13 @@
+package com.sofi.music.core.model
+
+/** Origin discriminator for the single playback entry point. */
+enum class PlaybackSource {
+    SONG_CLICK,      // play this one song (queue = related context if provided)
+    ALBUM,           // play album tracklist from index
+    PLAYLIST,        // play playlist from index
+    GENRE,           // filtered song list
+    SEARCH,          // result list
+    RECENTS,         // top/recent rows on home
+    QUEUE_TAP,       // tap inside the queue sheet (no re-seed)
+    RESTORE,         // restored session — enqueue WITHOUT autoplay
+}

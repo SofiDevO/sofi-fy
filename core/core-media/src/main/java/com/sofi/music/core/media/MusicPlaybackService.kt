@@ -1,0 +1,95 @@
+package com.sofi.music.core.media
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Intent
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaNotification
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.sofi.music.core.media.R
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Hosts the MediaSession around the shared PlayerHolder ExoPlayer.
+ * The default notification provider drives the FGS notification and
+ * transport controls automatically (actions, state, artwork from metadata).
+ */
+@AndroidEntryPoint
+class MusicPlaybackService : MediaSessionService() {
+
+    @Inject
+    lateinit var holder: PlayerHolder
+
+    @Inject
+    lateinit var statsSink: dagger.Lazy<PlaybackStatsSink>
+
+    private var mediaSession: MediaSession? = null
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onCreate() {
+        super.onCreate()
+        // Track-completion side effects (play count + server scrobble) are
+        // wired once, at the service boundary — the only consumer.
+        serviceScope.launch {
+            holder.trackEnded.collect { songId ->
+                runCatching { statsSink.get().onTrackPlayed(songId) }
+            }
+        }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        if (mediaSession == null) {
+            val notificationProvider: MediaNotification.Provider =
+                DefaultMediaNotificationProvider.Builder(this)
+                    .setChannelId(CHANNEL_ID)
+                    .setChannelName(R.string.playback_channel_name)
+                    .build()
+            setMediaNotificationProvider(notificationProvider)
+
+            val sessionActivity = PendingIntent.getActivity(
+                this,
+                SESSION_ACTIVITY_CODE,
+                Intent().setComponent(ComponentName(packageName, MAIN_ACTIVITY)),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+
+            mediaSession = MediaSession.Builder(this, holder.player)
+                .setSessionActivity(sessionActivity)
+                .build()
+        }
+        return mediaSession
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = mediaSession?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+            stopSelf()
+        } else {
+            super.onTaskRemoved(rootIntent)
+        }
+    }
+
+    override fun onDestroy() {
+        mediaSession?.run {
+            release()
+            mediaSession = null
+        }
+        serviceScope.cancel()
+        // Player is owned by PlayerHolder (app-scoped singleton) — not released here.
+        super.onDestroy()
+    }
+
+    companion object {
+        const val CHANNEL_ID = "sofi_fy_playback"
+        private const val SESSION_ACTIVITY_CODE = 1
+        private const val MAIN_ACTIVITY = "com.sofi.music.MainActivity"
+    }
+}

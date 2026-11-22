@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.model.Provider
 import com.sofi.music.core.model.ProviderType
+import com.sofi.music.core.network.HttpClientFactory
 import com.sofi.music.core.providers.ProviderManager
 import com.sofi.music.provider.jellyfin.JellyfinClient
 import com.sofi.music.provider.jellyfin.dto.QuickConnectResult
@@ -40,7 +41,7 @@ data class AuthUiState(
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val providerManager: ProviderManager,
-    private val httpClientProvider: HttpClientProvider,
+    private val httpClientFactory: HttpClientFactory,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -118,7 +119,7 @@ class AuthViewModel @Inject constructor(
         }
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            val client = JellyfinClient(httpClientProvider.create())
+            val client = JellyfinClient(httpClientFactory.create())
             try {
                 val init = client.quickConnectInit()
                 _uiState.update { it.copy(isLoading = false, quickConnectCode = init.CodeName) }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,7 +32,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -52,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 
 @Composable
 fun AuthScreen(
@@ -60,6 +59,8 @@ fun AuthScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
 
     LaunchedEffect(uiState.connectedProvider) {
         if (uiState.connectedProvider != null) onConnected()
@@ -77,15 +78,7 @@ fun AuthScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF0D1117),
-                            Color(0xFF161B22),
-                            Color(0xFF0D1117),
-                        ),
-                    ),
-                )
+                .background(colors.background)
                 .padding(padding),
         ) {
             Column(
@@ -103,17 +96,16 @@ fun AuthScreen(
                         fontWeight = FontWeight.Bold,
                         fontSize = 48.sp,
                     ),
-                    color = Color(0xFF8B5CF6),
+                    color = accent,
                 )
                 Text(
                     text = "Your music, anywhere",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFF8B949E),
+                    color = colors.textSecondary,
                 )
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                // ---- Provider type selector ----
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProviderChip("Navidrome", uiState.selectedProvider == SelectedProvider.NAVIDROME) {
                         viewModel.selectProvider(SelectedProvider.NAVIDROME)
@@ -140,12 +132,13 @@ fun AuthScreen(
 
 @Composable
 private fun ProviderChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val accent = LocalAccent.current
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = Color(0xFF8B5CF6),
+            selectedContainerColor = accent,
             selectedLabelColor = Color.White,
         ),
     )
@@ -153,6 +146,8 @@ private fun ProviderChip(label: String, selected: Boolean, onClick: () -> Unit) 
 
 @Composable
 private fun LocalProviderCard(viewModel: AuthViewModel) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -160,11 +155,11 @@ private fun LocalProviderCard(viewModel: AuthViewModel) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Local library", style = MaterialTheme.typography.titleMedium, color = Color(0xFFE6EDF3))
+        Text("Local library", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
         Text(
             "Play the music stored on this device. sofi-fy reads your MediaStore audio library automatically.",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF8B949E),
+            color = colors.textSecondary,
         )
         Button(
             onClick = { viewModel.connect() },
@@ -172,7 +167,7 @@ private fun LocalProviderCard(viewModel: AuthViewModel) {
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D28D9)),
+            colors = ButtonDefaults.buttonColors(containerColor = accent),
         ) {
             Text("Add local library", fontSize = 15.sp)
         }
@@ -182,6 +177,8 @@ private fun LocalProviderCard(viewModel: AuthViewModel) {
 @Composable
 private fun ServerCard(uiState: AuthUiState, viewModel: AuthViewModel) {
     var passwordVisible by remember { mutableStateOf(false) }
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
 
     Column(
         modifier = Modifier
@@ -196,7 +193,7 @@ private fun ServerCard(uiState: AuthUiState, viewModel: AuthViewModel) {
             else
                 "Connect to Jellyfin",
             style = MaterialTheme.typography.titleMedium,
-            color = Color(0xFFE6EDF3),
+            color = colors.textPrimary,
         )
 
         GlassField(
@@ -208,7 +205,6 @@ private fun ServerCard(uiState: AuthUiState, viewModel: AuthViewModel) {
         )
 
         if (uiState.selectedProvider == SelectedProvider.NAVIDROME) {
-            // Password or API key toggle
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProviderChip("Password", !uiState.useApiKey) { viewModel.toggleUseApiKey() }
                 ProviderChip("API Key", uiState.useApiKey) { viewModel.toggleUseApiKey() }
@@ -245,7 +241,6 @@ private fun ServerCard(uiState: AuthUiState, viewModel: AuthViewModel) {
         GlassField(uiState.providerName, viewModel::onProviderNameChange, "Display name (optional)", "My server")
 
         if (uiState.selectedProvider == SelectedProvider.JELLYFIN) {
-            // Login mode tabs
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProviderChip("Password", uiState.jellyfinMode == JellyfinLoginMode.PASSWORD) {
                     viewModel.setJellyfinMode(JellyfinLoginMode.PASSWORD)
@@ -258,76 +253,80 @@ private fun ServerCard(uiState: AuthUiState, viewModel: AuthViewModel) {
 
         Spacer(modifier = Modifier.height(6.dp))
 
+        val quickConnect = uiState.selectedProvider == SelectedProvider.JELLYFIN &&
+            uiState.jellyfinMode == JellyfinLoginMode.QUICK_CONNECT
+
         when {
-            uiState.selectedProvider == SelectedProvider.JELLYFIN &&
-                uiState.jellyfinMode == JellyfinLoginMode.QUICK_CONNECT &&
-                uiState.quickConnectCode == null -> {
-                Button(
-                    onClick = viewModel::startQuickConnect,
-                    enabled = !uiState.isLoading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D28D9)),
-                ) {
-                    if (uiState.isLoading) {
-                        CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                    } else {
-                        Text("Get Quick Connect code", fontSize = 15.sp)
-                    }
-                }
-            }
+            quickConnect && uiState.quickConnectCode == null -> PrimaryButton(
+                enabled = !uiState.isLoading,
+                onClick = viewModel::startQuickConnect,
+                loading = uiState.isLoading,
+                label = "Get Quick Connect code",
+            )
 
-            uiState.quickConnectCode != null -> {
+            quickConnect && uiState.quickConnectCode != null ->
                 QuickConnectPanel(code = uiState.quickConnectCode!!)
-            }
 
-            else -> {
-                Button(
-                    onClick = viewModel::connect,
-                    enabled = !uiState.isLoading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D28D9)),
-                ) {
-                    if (uiState.isLoading) {
-                        CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                    } else {
-                        Text("Connect", fontSize = 16.sp)
-                    }
-                }
-            }
+            else -> PrimaryButton(
+                enabled = !uiState.isLoading,
+                onClick = viewModel::connect,
+                loading = uiState.isLoading,
+                label = "Connect",
+            )
+        }
+    }
+}
+
+/** One button shape for all primary actions (DRY). */
+@Composable
+private fun PrimaryButton(
+    enabled: Boolean,
+    loading: Boolean,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = LocalAccent.current),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+        } else {
+            Text(label, fontSize = 15.sp)
         }
     }
 }
 
 @Composable
 private fun QuickConnectPanel(code: String) {
+    val colors = LocalBaseThemeColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF6D28D9).copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+            .background(LocalAccent.current.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Enter this code in your browser", color = Color(0xFF8B949E), style = MaterialTheme.typography.bodyMedium)
+        Text("Enter this code in your browser", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
         Text(
             text = code,
             style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 40.sp),
-            color = Color.White,
+            color = colors.textPrimary,
         )
         Text(
             "Waiting for authorization…",
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF8B949E),
+            color = colors.textSecondary,
         )
         CircularProgressIndicator(
             modifier = Modifier.size(28.dp),
-            color = Color(0xFF8B5CF6),
+            color = LocalAccent.current,
             strokeWidth = 3.dp,
         )
     }
@@ -354,14 +353,15 @@ private fun GlassField(
     )
 }
 
+/** One field color set — shared by all auth inputs (DRY, token-based). */
 @Composable
 private fun glassFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = Color.White.copy(alpha = 0.05f),
     unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
-    focusedBorderColor = Color(0xFF8B5CF6),
+    focusedBorderColor = LocalAccent.current,
     unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
-    focusedTextColor = Color(0xFFE6EDF3),
-    unfocusedTextColor = Color(0xFFE6EDF3),
-    focusedLabelColor = Color(0xFF90CAF9),
-    unfocusedLabelColor = Color(0xFF8B949E),
+    focusedTextColor = LocalBaseThemeColors.current.textPrimary,
+    unfocusedTextColor = LocalBaseThemeColors.current.textPrimary,
+    focusedLabelColor = LocalAccent.current,
+    unfocusedLabelColor = LocalBaseThemeColors.current.textSecondary,
 )

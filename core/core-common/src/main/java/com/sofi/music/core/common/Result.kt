@@ -24,3 +24,19 @@ suspend fun <T> safeApiCall(call: suspend () -> T): Result<T> {
         Result.Error(e)
     }
 }
+
+/**
+ * Synchronous result wrapper — the single replacement for the try/catch
+ * boilerplate repeated across providers (DRY).
+ */
+inline fun <T> resultOf(block: () -> T): Result<T> =
+    try {
+        Result.Success(block())
+    } catch (e: Exception) {
+        Result.Error(e)
+    }
+
+/** Parse ISO-8601 / RFC-3339 timestamps from provider APIs; null on failure. */
+fun String?.toInstantOrNull(): java.time.Instant? = this?.let {
+    runCatching { java.time.OffsetDateTime.parse(it).toInstant() }.getOrNull()
+}

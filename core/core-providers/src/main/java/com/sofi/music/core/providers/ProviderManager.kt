@@ -18,19 +18,19 @@ import com.sofi.music.provider.jellyfin.JellyfinProvider
 import com.sofi.music.provider.local.LocalProvider
 import com.sofi.music.provider.navidrome.NavidromeClient
 import com.sofi.music.provider.navidrome.NavidromeProvider
-import io.ktor.client.HttpClient
+import com.sofi.music.core.network.HttpClientFactory
+import com.sofi.music.core.providers.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,8 +46,9 @@ private val Context.providerDataStore: DataStore<Preferences> by preferencesData
 class ProviderManager @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: Context,
     private val credentialStore: CredentialStore,
-    private val httpClientProvider: HttpClientFactory,
+    private val httpClientFactory: HttpClientFactory,
     private val localProvider: LocalProvider,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val configKey = stringPreferencesKey("provider_configs")
@@ -69,7 +70,7 @@ class ProviderManager @Inject constructor(
 
     /** Load saved providers from DataStore + CredentialStore at startup. */
     private fun restoreProviders() {
-        CoroutineScope(Dispatchers.IO).launch {
+        appScope.launch {
             try {
                 val prefs = appContext.providerDataStore.data.firstOrNull()
                 val configs = prefs?.get(configKey)
@@ -117,7 +118,7 @@ class ProviderManager @Inject constructor(
         apiKey: String?,
         displayName: String,
     ): Result<Provider> {
-        val providerId = "${type.name}_${java.util.UUID.randomUUID()}"
+        val providerId = "${type.name}_${UUID.randomUUID()}"
         val instance = instantiate(type, providerId)
             ?: return Result.Error(IllegalStateException("Unknown provider type"))
 
@@ -156,7 +157,7 @@ class ProviderManager @Inject constructor(
                     )
                 }
                 persistConfigs()
-                _providers.value = _providers.value + RegisteredProvider(provider, instance)
+                _providers.update { it + RegisteredProvider(provider, instance) }
                 Result.Success(provider)
             }
             is Result.Error -> auth
@@ -166,7 +167,7 @@ class ProviderManager @Inject constructor(
 
     suspend fun removeProvider(providerId: String) {
         credentialStore.deleteCredentials(providerId)
-        _providers.value = _providers.value.filterNot { it.provider.id == providerId }
+        _providers.update { list -> list.filterNot { it.provider.id == providerId } }
         persistConfigs()
     }
 
@@ -191,14 +192,8 @@ class ProviderManager @Inject constructor(
     }
 
     private fun instantiate(type: ProviderType, providerId: String): MusicProvider? = when (type) {
-        ProviderType.NAVIDROME -> NavidromeProvider(
-            NavidromeClient(httpClientProvider.create()),
-            providerId,
-        )
-        ProviderType.JELLYFIN -> JellyfinProvider(
-            JellyfinClient(httpClientProvider.create()),
-            providerId,
-        )
+        ProviderType.NAVIDROME -> NavidromeProvider(NavidromeClient(httpClientFactory.create()), providerId)
+        ProviderType.JELLYFIN -> JellyfinProvider(JellyfinClient(httpClientFactory.create()), providerId)
         ProviderType.LOCAL -> localProvider
     }
 

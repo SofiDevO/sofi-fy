@@ -1,6 +1,5 @@
-package com.sofi.music.feature.auth
+package com.sofi.music.core.network
 
-import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -13,12 +12,9 @@ import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Provides fresh Ktor HttpClient instances for provider connections.
- * A new client per connection avoids stale credential headers.
- */
+/** Simple Ktor HttpClient factory usable from any module. */
 @Singleton
-class HttpClientProvider @Inject constructor() {
+class HttpClientFactory @Inject constructor() {
     fun create(): HttpClient = HttpClient(OkHttp) {
         expectSuccess = true
         install(ContentNegotiation) {
@@ -30,9 +26,9 @@ class HttpClientProvider @Inject constructor() {
                 },
             )
         }
-        install(io.ktor.client.plugins.logging.Logging) {
-            logger = io.ktor.client.plugins.logging.Logger.DEFAULT
-            level = io.ktor.client.plugins.logging.LogLevel.HEADERS
+        install(Logging) {
+            logger = Logger.DEFAULT
+            level = LogLevel.HEADERS
         }
     }
 }

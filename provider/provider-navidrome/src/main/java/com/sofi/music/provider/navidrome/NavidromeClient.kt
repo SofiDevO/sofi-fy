@@ -10,11 +10,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentType
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -189,10 +185,22 @@ class NavidromeClient(
         return response.subsonicResponse.genres?.genre?.map { it.value }.orEmpty()
     }
 
-    suspend fun streamUrl(songId: String, maxBitRate: Int? = null): String {
+    suspend fun streamUrl(songId: String, maxBitRate: Int? = null, replayGain: String? = null): String {
         val params = mutableMapOf("id" to songId)
         maxBitRate?.let { params["maxBitRate"] = it.toString() }
+        replayGain?.let { params["replayGain"] = it }
         return buildUrl("stream", params)
+    }
+
+    suspend fun scrobble(songId: String): Boolean {
+        val response = request("scrobble", mapOf("id" to songId, "submission" to "true"))
+        return response.subsonicResponse.status == "ok"
+    }
+
+    /** OpenSubsonic extension — not implemented by every server; caller handles failure. */
+    suspend fun setRating(id: String, rating: Int): Boolean {
+        val response = request("setRating", mapOf("id" to id, "rating" to rating.toString()))
+        return response.subsonicResponse.status == "ok"
     }
 
     suspend fun downloadUrl(songId: String): String {

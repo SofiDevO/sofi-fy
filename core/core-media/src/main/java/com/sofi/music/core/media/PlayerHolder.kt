@@ -1,0 +1,354 @@
+package com.sofi.music.core.media
+
+import android.content.Context
+import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.sofi.music.core.model.PlayableTrack
+import com.sofi.music.core.model.PlaybackSource
+import com.sofi.music.core.model.STREAM_SCHEME
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+
+/**
+ * Shared ExoPlayer singleton: the UI talks to this; MusicPlaybackService wraps
+ * the same instance in a MediaSession (notification + lock screen for free).
+ *
+ * All playback starts funnel through [loadMedia] — the single entry point
+ * (polymorphic-load-media-entry-point). Nothing outside this class touches
+ * [player] directly.
+ */
+@Singleton
+class PlayerHolder @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val resolver: dagger.Lazy<StreamUrlResolver>,
+    private val persistence: PlaybackPersistence,
+) : PlaybackController {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    // ---------- Exposed state ----------
+
+    private val _nowPlaying = MutableStateFlow<PlayableTrack?>(null)
+    override val nowPlaying: StateFlow<PlayableTrack?> = _nowPlaying.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+    override val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    private val _position = MutableStateFlow(0L)
+    override val position: StateFlow<Long> = _position.asStateFlow()
+
+    private val _duration = MutableStateFlow(0L)
+    override val duration: StateFlow<Long> = _duration.asStateFlow()
+
+    private val _queue = MutableStateFlow<List<PlayableTrack>>(emptyList())
+    override val queue: StateFlow<List<PlayableTrack>> = _queue.asStateFlow()
+
+    /** Timeline-space index — published from transition callbacks, never id-matched. */
+    private val _currentIndex = MutableStateFlow(-1)
+    override val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
+
+    private val _shuffleEnabled = MutableStateFlow(false)
+    override val shuffleEnabled: StateFlow<Boolean> = _shuffleEnabled.asStateFlow()
+
+    private val _repeatMode = MutableStateFlow(RepeatModeUi.OFF)
+    override val repeatMode: StateFlow<RepeatModeUi> = _repeatMode.asStateFlow()
+
+    /** Emits the trackId that just finished/advanced away (stats + scrobble). */
+    private val _trackEnded = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val trackEnded: SharedFlow<String> = _trackEnded.asSharedFlow()
+
+    private var progressJob: Job? = null
+    private var lastTransitionMediaId: String? = null
+
+    // ---------- Player ----------
+
+    val player: ExoPlayer by lazy { buildPlayer() }
+
+    private fun buildPlayer(): ExoPlayer {
+        val okHttp = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+
+        val defaultFactory = DefaultDataSource.Factory(appContext, OkHttpDataSource.Factory(okHttp))
+
+        // Lazy resolution: sofi://stream/<id> → real provider URL at read time,
+        // so long queues never reuse stale auth params.
+        val resolvingFactory = ResolvingDataSource.Factory(defaultFactory) { dataSpec ->
+            val uri = dataSpec.uri.toString()
+            if (uri.startsWith(STREAM_SCHEME)) {
+                val songId = uri.removePrefix(STREAM_SCHEME)
+                when (val res = runBlocking { resolver.get().resolve(songId) }) {
+                    is Resolution.Direct -> dataSpec.buildUpon().setUri(res.url).build()
+                    is Resolution.Failure -> throw IOException("Stream resolve failed: ${res.message}")
+                }
+            } else {
+                dataSpec
+            }
+        }
+
+        // Playback buffer (Fase 3 criterion): generous buffers so brief network
+        // cuts never stall playback.
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ 15_000,
+                /* maxBufferMs = */ 90_000,
+                /* bufferForPlaybackMs = */ 5_000,
+                /* bufferForPlaybackAfterRebufferMs = */ 10_000,
+            )
+            .build()
+
+        return ExoPlayer.Builder(appContext)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingFactory))
+            .setLoadControl(loadControl)
+            .setSeekBackIncrementMs(5_000)
+            .setSeekForwardIncrementMs(10_000)
+            .build().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(),
+                    /* handleAudioFocus = */ true,
+                )
+                setHandleAudioBecomingNoisy(true)
+                setWakeMode(C.WAKE_MODE_NETWORK)
+                addListener(playerListener)
+            }
+    }
+
+    private val playerListener = object : Player.Listener {
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val previousId = lastTransitionMediaId
+            val currentId = mediaItem?.mediaId
+            // Outgoing track finished/advanced → count + scrobble.
+            // REPEAT_ONE: same id, reason AUTO — it WAS heard again, still record it
+            // (guard-on-every-trigger-path lesson).
+            if (previousId != null && currentId != null &&
+                (previousId != currentId || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+            ) {
+                _trackEnded.tryEmit(previousId)
+            }
+            lastTransitionMediaId = currentId
+
+            _currentIndex.value = player.currentMediaItemIndex
+            _nowPlaying.value = _queue.value.getOrNull(player.currentMediaItemIndex)
+            _position.value = 0L
+            publishDuration(player.contentDuration)
+
+            heavySave()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            _isPlaying.value = isPlaying
+            if (isPlaying) {
+                startProgressLoop()
+            } else {
+                stopProgressLoop()
+                heavySave()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            when (playbackState) {
+                Player.STATE_READY -> publishDuration(player.duration)
+                Player.STATE_ENDED -> {
+                    _isPlaying.value = false
+                    stopProgressLoop()
+                    lastTransitionMediaId?.let { _trackEnded.tryEmit(it) }
+                    lastTransitionMediaId = null
+                }
+                else -> Unit
+            }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            _shuffleEnabled.value = shuffleModeEnabled
+        }
+    }
+
+    /** Duration guard: engine may report C.TIME_UNSET while parsing containers. */
+    private fun publishDuration(candidate: Long) {
+        if (candidate > 0L) _duration.value = candidate
+    }
+
+    // ---------- Progress loop (single job; light save rides it) ----------
+
+    private fun startProgressLoop() {
+        progressJob?.cancel()
+        progressJob = scope.launch {
+            var sinceSaveMs = 0L
+            while (isActive) {
+                delay(100)
+                _position.value = player.contentPosition
+                publishDuration(player.contentDuration)
+                sinceSaveMs += 100
+                if (sinceSaveMs >= 5_000L) {
+                    sinceSaveMs = 0
+                    val id = player.currentMediaItem?.mediaId
+                    val pos = player.contentPosition
+                    scope.launch(Dispatchers.IO) { persistence.savePosition(id, pos) }
+                }
+            }
+        }
+    }
+
+    private fun stopProgressLoop() {
+        progressJob?.cancel()
+        progressJob = null
+    }
+
+    private fun heavySave() {
+        val tracks = _queue.value
+        if (tracks.isEmpty()) return
+        val id = player.currentMediaItem?.mediaId
+        val pos = player.contentPosition
+        scope.launch(Dispatchers.IO) { persistence.saveQueue(tracks, id, pos) }
+    }
+
+    // ---------- PlaybackController: the single entry point ----------
+
+    override fun loadMedia(
+        tracks: List<PlayableTrack>,
+        startIndex: Int,
+        source: PlaybackSource,
+        startPositionMs: Long,
+    ) {
+        if (tracks.isEmpty()) return
+        val index = startIndex.coerceIn(0, tracks.lastIndex)
+
+        // QUEUE_TAP operates inside the existing queue — no rebuild.
+        if (source == PlaybackSource.QUEUE_TAP) {
+            if (index < _queue.value.size) player.seekTo(index, 0L)
+            player.play()
+            return
+        }
+
+        _queue.value = tracks
+        player.clearMediaItems()
+        // Autoplay is derived from the discriminator, never passed ad hoc.
+        val autoplay = source != PlaybackSource.RESTORE
+        player.setMediaItems(tracks.map { it.toMediaItem() }, index, startPositionMs.coerceAtLeast(0L))
+        player.playWhenReady = autoplay
+        player.prepare()
+
+        _currentIndex.value = index
+        _nowPlaying.value = tracks.getOrNull(index)
+        _position.value = startPositionMs.coerceAtLeast(0L)
+        publishDuration(tracks.getOrNull(index)?.durationMs ?: 0L)
+        heavySave()
+        if (autoplay) ensureServiceAlive()
+    }
+
+    override fun play() {
+        player.play()
+        ensureServiceAlive()
+    }
+
+    override fun pause() = player.pause()
+
+    override fun togglePlayPause() {
+        if (player.isPlaying) player.pause() else play()
+    }
+
+    override fun seekToNext() = player.seekToNext()
+
+    override fun seekToPrevious() {
+        if (player.contentPosition > 3_000) player.seekTo(0) else player.seekToPrevious()
+    }
+
+    override fun seekToTimelineIndex(index: Int) {
+        if (index in _queue.value.indices) player.seekTo(index, 0L)
+    }
+
+    override fun seekTo(positionMs: Long) {
+        player.seekTo(positionMs)
+        _position.value = positionMs
+    }
+
+    override fun removeAt(index: Int) {
+        if (index !in _queue.value.indices || _queue.value.size == 1) return
+        player.removeMediaItem(index)
+        _queue.value = _queue.value.toMutableList().also { it.removeAt(index) }
+        _currentIndex.value = player.currentMediaItemIndex
+        heavySave()
+    }
+
+    override fun setShuffleEnabled(enabled: Boolean) {
+        player.shuffleModeEnabled = enabled
+    }
+
+    override fun cycleRepeatMode() {
+        _repeatMode.value = when (player.repeatMode) {
+            Player.REPEAT_MODE_OFF -> { player.repeatMode = Player.REPEAT_MODE_ALL; RepeatModeUi.ALL }
+            Player.REPEAT_MODE_ALL -> { player.repeatMode = Player.REPEAT_MODE_ONE; RepeatModeUi.ONE }
+            else -> { player.repeatMode = Player.REPEAT_MODE_OFF; RepeatModeUi.OFF }
+        }
+    }
+
+    // ---------- Restore ----------
+
+    /**
+     * Cold-start restore (playback-position-persist-restore): snapshot FIRST,
+     * then enqueue with RESTORE (no autoplay). Index must point at the saved
+     * track or the whole queue shifts.
+     */
+    suspend fun restoreIfIdle() {
+        if (player.mediaItemCount > 0) return
+        val saved = persistence.load() ?: return
+        val index = saved.trackId
+            ?.let { id -> saved.tracks.indexOfFirst { it.trackId == id } }
+            ?.takeIf { it >= 0 } ?: 0
+        loadMedia(saved.tracks, index, PlaybackSource.RESTORE, saved.positionMs)
+    }
+
+    // ---------- Helpers ----------
+
+    private fun PlayableTrack.toMediaItem(): MediaItem = MediaItem.Builder()
+        .setMediaId(trackId)
+        .setUri(streamKey)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .setArtworkUri(coverArtUrl?.let { android.net.Uri.parse(it) })
+                .build(),
+        )
+        .build()
+
+    private fun ensureServiceAlive() {
+        runCatching {
+            appContext.startService(Intent(appContext, MusicPlaybackService::class.java))
+        }
+    }
+}

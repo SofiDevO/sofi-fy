@@ -32,4 +32,13 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.data.map { prefs ->
             prefs[baseThemeKey] ?: "Midnight"
         }
+
+    suspend fun setNormalizeVolume(enabled: Boolean) {
+        context.settingsDataStore.edit { it[normalizeKey] = enabled }
+    }
+
+    fun observeNormalizeVolume(): Flow<Boolean> =
+        context.settingsDataStore.data.map { prefs -> prefs[normalizeKey] ?: true }
+
+    private val normalizeKey = androidx.datastore.preferences.core.booleanPreferencesKey("normalize_volume")
 }

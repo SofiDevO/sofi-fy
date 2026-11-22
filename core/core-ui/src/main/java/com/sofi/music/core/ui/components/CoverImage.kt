@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -13,7 +14,7 @@ import com.sofi.music.core.ui.color.ArtworkColorExtractor
 import com.sofi.music.core.ui.color.DynamicAccentState
 
 /**
- * Album artwork loaded with Coil; on success it can feed the dynamic accent.
+ * Album artwork loaded with Coil; rounded per [cornerRadius].
  */
 @Composable
 fun CoverImage(
@@ -29,7 +30,7 @@ fun CoverImage(
             .data(url)
             .build(),
         contentDescription = contentDescription,
-        modifier = modifier,
+        modifier = modifier.clip(RoundedCornerShape(cornerRadius.dp)),
         contentScale = contentScale,
     )
 }
@@ -46,8 +47,7 @@ fun RememberArtworkAccent(
 ) {
     LaunchedEffect(artworkUrl) {
         if (artworkUrl != null) {
-            val color = extractor.extract(artworkUrl)
-            accentState.set(color)
+            accentState.set(extractor.extract(artworkUrl))
         } else {
             accentState.reset()
         }

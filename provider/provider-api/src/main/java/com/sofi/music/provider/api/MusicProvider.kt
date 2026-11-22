@@ -21,11 +21,12 @@ interface MusicProvider {
     suspend fun getPlaylists(): Result<List<Playlist>>
     suspend fun createPlaylist(name: String): Result<Playlist>
     suspend fun addToPlaylist(playlistId: String, songIds: List<String>): Result<Unit>
-    suspend fun toggleFavorite(id: String, type: FavoriteType): Result<Boolean>
+    suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit>
     suspend fun getArtist(id: String): Result<Artist>
     suspend fun getGenres(): Result<List<Genre>> = Result.Success(emptyList())
     suspend fun setRating(id: String, rating: Int): Result<Unit> =
         Result.Error(NotImplementedError("setRating"))
+    suspend fun scrobble(songId: String): Result<Unit> = Result.Success(Unit)
     suspend fun getStreamUrl(songId: String): Result<String>
 }
 
@@ -42,6 +43,3 @@ data class SearchResult(
     val artists: List<Artist> = emptyList(),
 )
 
-enum class FavoriteType {
-    SONG, ALBUM, ARTIST
-}
