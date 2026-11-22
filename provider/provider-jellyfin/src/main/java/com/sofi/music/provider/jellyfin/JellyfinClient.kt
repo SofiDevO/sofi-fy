@@ -228,6 +228,60 @@ class JellyfinClient(
         if (tag == null) return null
         return "$baseUrl/Items/$itemId/Images/Primary?tag=$tag&maxWidth=$size&quality=90"
     }
+
+    // ---- Playlists ----
+
+    suspend fun createPlaylist(name: String, songIds: List<String>): String {
+        val body = """{"Name":${jsonStr(name)},"Ids":[${songIds.joinToString(","){jsonStr(it)}}]}"""
+        val response = httpClient.post("$baseUrl/Playlists") {
+            header("X-Emby-Authorization", authHeader())
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.body<JellyfinItem>()
+        return response.Id
+    }
+
+    suspend fun deletePlaylist(playlistId: String) {
+        httpClient.delete("$baseUrl/Items/$playlistId") {
+            header("X-Emby-Authorization", authHeader())
+        }
+    }
+
+    suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
+        httpClient.post("$baseUrl/Playlists/$playlistId/Items?Ids=${songIds.joinToString(",")}") {
+            header("X-Emby-Authorization", authHeader())
+        }
+    }
+
+    suspend fun removeFromPlaylist(playlistId: String, indexes: List<Int>) {
+        httpClient.delete("$baseUrl/Playlists/$playlistId/Items?UserId=$userId&Index=${indexes.joinToString(",")}") {
+            header("X-Emby-Authorization", authHeader())
+        }
+    }
+
+    suspend fun renamePlaylist(playlistId: String, newName: String) {
+        val body = """{"Name":${jsonStr(newName)}}"""
+        httpClient.post("$baseUrl/Items/$playlistId") {
+            header("X-Emby-Authorization", authHeader())
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+    }
+
+    suspend fun getFavorites(): JellyfinItemsResponse {
+        return get(
+            "/Users/$userId/Items",
+            mapOf(
+                "Filters" to "IsFavorite",
+                "Recursive" to "true",
+                "IncludeItemTypes" to "Audio,MusicAlbum,MusicArtist",
+                "Limit" to "10000",
+                "Fields" to "PrimaryImageAspectRatio",
+            ),
+        )
+    }
+
+    private fun jsonStr(s: String): String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
 @kotlinx.serialization.Serializable

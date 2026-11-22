@@ -14,6 +14,7 @@ import com.sofi.music.core.model.SyncState
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.ProviderCredentials
 import com.sofi.music.provider.api.SearchResult
+import com.sofi.music.provider.api.StarredBundle
 import com.sofi.music.provider.navidrome.dto.SubsonicAlbum
 import com.sofi.music.provider.navidrome.dto.SubsonicArtist
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
@@ -122,6 +123,37 @@ class NavidromeProvider(
             AudioFormat.OPUS -> client.downloadUrl(remoteId(songId), "opus", null)
             AudioFormat.MP3 -> client.downloadUrl(remoteId(songId), "mp3", 192)
         }
+    }
+
+    override suspend fun getStarred(): Result<StarredBundle> = resultOf {
+        val (songs, albums, artists) = client.getStarred()
+        StarredBundle(
+            songs = songs.map { it.toDomain(providerId) },
+            albums = albums.map { it.toDomain(providerId) },
+            artists = artists.map { it.toDomain(providerId) },
+        )
+    }
+
+    override suspend fun updatePlaylist(
+        playlistId: String,
+        name: String?,
+        comment: String?,
+        songIdsToAdd: List<String>,
+        indexesToRemove: List<Int>,
+    ): Result<Unit> = resultOf {
+        client.updatePlaylist(
+            playlistId = remoteId(playlistId),
+            name = name,
+            comment = comment,
+            songIdsToAdd = songIdsToAdd.map { remoteId(it) },
+            songIndexesToRemove = indexesToRemove,
+        )
+        Unit
+    }
+
+    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = resultOf {
+        client.deletePlaylist(remoteId(playlistId))
+        Unit
     }
 
     // ---- Mappers ----

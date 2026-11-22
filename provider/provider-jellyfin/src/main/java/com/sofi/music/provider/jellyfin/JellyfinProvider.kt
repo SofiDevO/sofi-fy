@@ -14,6 +14,7 @@ import com.sofi.music.core.model.SyncState
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.ProviderCredentials
 import com.sofi.music.provider.api.SearchResult
+import com.sofi.music.provider.api.StarredBundle
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
 
 /**
@@ -95,6 +96,36 @@ class JellyfinProvider(
 
     override suspend fun setRating(id: String, rating: Int): Result<Unit> = resultOf {
         client.setRating(remoteId(id), rating)
+    }
+
+    override suspend fun getStarred(): Result<StarredBundle> = resultOf {
+        val items = client.getFavorites().items
+        StarredBundle(
+            songs = items.filter { it.Type == "Audio" }.map { it.toSong(providerId, client) },
+            albums = items.filter { it.Type == "MusicAlbum" }.map { it.toAlbum(providerId, client) },
+            artists = items.filter { it.Type == "MusicArtist" }.map { it.toArtist(providerId, client) },
+        )
+    }
+
+    override suspend fun updatePlaylist(
+        playlistId: String,
+        name: String?,
+        comment: String?,
+        songIdsToAdd: List<String>,
+        indexesToRemove: List<Int>,
+    ): Result<Unit> = resultOf {
+        val remoteId = remoteId(playlistId)
+        if (name != null && comment == null && songIdsToAdd.isEmpty() && indexesToRemove.isEmpty()) {
+            client.renamePlaylist(remoteId, name)
+        } else {
+            if (songIdsToAdd.isNotEmpty()) client.addToPlaylist(remoteId, songIdsToAdd.map { remoteId(it) })
+            if (indexesToRemove.isNotEmpty()) client.removeFromPlaylist(remoteId, indexesToRemove)
+            if (name != null) client.renamePlaylist(remoteId, name)
+        }
+    }
+
+    override suspend fun deletePlaylist(playlistId: String): Result<Unit> = resultOf {
+        client.deletePlaylist(remoteId(playlistId))
     }
 
     override suspend fun getStreamUrl(songId: String): Result<String> =

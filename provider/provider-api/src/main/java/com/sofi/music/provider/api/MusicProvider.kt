@@ -8,6 +8,13 @@ import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
+import com.sofi.music.core.model.SyncState
+
+data class StarredBundle(
+    val songs: List<Song> = emptyList(),
+    val albums: List<Album> = emptyList(),
+    val artists: List<Artist> = emptyList(),
+)
 
 interface MusicProvider {
     val type: ProviderType
@@ -37,6 +44,21 @@ interface MusicProvider {
      */
     suspend fun getDownloadUrl(songId: String, format: AudioFormat): Result<String> =
         getStreamUrl(songId)
+
+    /** Server-side starred view (UC-11 / Fase 5). */
+    suspend fun getStarred(): Result<StarredBundle> = Result.Error(NotImplementedError("getStarred"))
+
+    /** Fase 5 playlist CRUD. Defaults are no-op errors; server providers override. */
+    suspend fun updatePlaylist(
+        playlistId: String,
+        name: String?,
+        comment: String?,
+        songIdsToAdd: List<String>,
+        indexesToRemove: List<Int>,
+    ): Result<Unit> = Result.Error(NotImplementedError("updatePlaylist"))
+
+    suspend fun deletePlaylist(playlistId: String): Result<Unit> =
+        Result.Error(NotImplementedError("deletePlaylist"))
 }
 
 data class ProviderCredentials(

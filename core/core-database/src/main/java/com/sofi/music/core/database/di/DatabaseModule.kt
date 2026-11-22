@@ -21,7 +21,7 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): LibraryDatabase =
         Room.databaseBuilder(context, LibraryDatabase::class.java, "music_library.db")
             // Additive, hand-written: no destructive fallback pre-release anymore.
-            .addMigrations(LibraryDatabase.MIGRATION_1_2)
+            .addMigrations(LibraryDatabase.MIGRATION_1_2, LibraryDatabase.MIGRATION_2_3)
             .build()
 
     @Provides
@@ -29,4 +29,7 @@ object DatabaseModule {
 
     @Provides
     fun provideDownloadDao(db: LibraryDatabase): DownloadDao = db.downloadDao()
+
+    @Provides
+    fun providePlaylistDao(db: LibraryDatabase): PlaylistDao = db.playlistDao()
 }

@@ -10,7 +10,9 @@ import com.sofi.music.core.database.entity.ArtistEntity
 import com.sofi.music.core.database.entity.DownloadEntity
 import com.sofi.music.core.database.entity.PlaylistEntity
 import com.sofi.music.core.database.entity.PlaylistSongEntity
+import com.sofi.music.core.database.entity.SmartPlaylistEntity
 import com.sofi.music.core.database.entity.SongEntity
+import com.sofi.music.core.database.entity.SyncQueueEntry
 
 @Database(
     entities = [
@@ -20,13 +22,16 @@ import com.sofi.music.core.database.entity.SongEntity
         PlaylistEntity::class,
         PlaylistSongEntity::class,
         DownloadEntity::class,
+        SmartPlaylistEntity::class,
+        SyncQueueEntry::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun downloadDao(): DownloadDao
+    abstract fun playlistDao(): PlaylistDao
 
     companion object {
         /** Additive migration — never destroys cached data. */
@@ -59,6 +64,42 @@ abstract class LibraryDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_downloads_albumId` ON `downloads` (`albumId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_downloads_lastPlayed` ON `downloads` (`lastPlayed`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_downloads_kind` ON `downloads` (`kind`)")
+            }
+        }
+
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `smart_playlists` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `name` TEXT NOT NULL,
+                        `description` TEXT,
+                        `rulesJson` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_smart_playlists_name` ON `smart_playlists` (`name`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sync_queue` (
+                        `id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                        `operation` TEXT NOT NULL,
+                        `payload` TEXT NOT NULL,
+                        `status` TEXT NOT NULL DEFAULT 'PENDING',
+                        `attempts` INTEGER NOT NULL DEFAULT 0,
+                        `error` TEXT,
+                        `priority` INTEGER NOT NULL DEFAULT 0,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_queue_status` ON `sync_queue` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_queue_operation` ON `sync_queue` (`operation`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_queue_priority_createdAt` ON `sync_queue` (`priority`, `createdAt`)")
             }
         }
     }
