@@ -64,13 +64,24 @@ Dynamic theming: base color chosen by user, accent extracted per-album/artist ar
 |------|-------|--------|
 | 1 | Foundation: modules, DI, Navidrome connection, secure credentials | ✅ |
 | 2 | Library & navigation: Room, 3 providers, Quick Connect, design system | ✅ |
-| 3 | Playback: Media3, MediaSession, mini player, gapless, ReplayGain, buffer | ⏭ next |
-| 4 | Downloads: Opus default + MP3 option (download sheet), WorkManager | |
-| 5 | Playlists + favorites (optimistic UI, smart playlists) | |
+| 3 | Playback: Media3 single entry point, MediaSession, mini player, NowPlaying, queue, global search, ReplayGain (Subsonic), buffer, session restore | ✅ |
+| 4 | Downloads: PERMANENT + smart CACHE (LRU by reserved size), DownloadSheet Opus/MP3, WorkManager + Range resume, local-first resolver | ✅ |
+| 5 | Playlists + favorites (optimistic UI, smart playlists by rules) | next |
 | 6 | Lyrics + share | |
 | 7 | Personalization | |
 | 8 | Glance widgets | |
-| v2 | "Add music": extension system (Mornye-style registries), SAF destinations | planned |
+| v2 | "Add music" extension system (Mornye-compatible registries) + remote folder sink (WebDAV/SFTP) | planned |
+
+Quality gates pending on physical devices: gapless/ReplayGain/buffer listening,
+download resume after network cut, cache purge when limit set to Off.
+
+## Development notes for agents
+
+- Playback: ALL origins funnel through `PlaybackController.loadMedia` — never touch ExoPlayer from UI code.
+- Downloads: two kinds — `PERMANENT` (manual delete only) and `CACHE` (LRU-evicted against the reserved size); `DownloadDestination.REMOTE` is the v2 slot for the WebDAV/SFTP sink.
+- UI consumes domain models (`DownloadItem`, etc.), never Room entities.
+- Features must stay generic: the app ships privately by invitation to many users — never assume the maintainer's own server.
+- Skills installed globally (`~/.agents/skills`): media-playback-footguns, android-clean-architecture, jetpack-compose-performance, edge-to-edge, android-permissions-security, android-intent-security, navigation-3, testing-setup, android-profiler, mobile-android-design. Use them when touching their areas.
 
 ## License
 
