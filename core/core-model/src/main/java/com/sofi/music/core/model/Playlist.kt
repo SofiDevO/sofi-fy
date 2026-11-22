@@ -12,3 +12,9 @@ data class Playlist(
     val isLocalOnly: Boolean,
     val syncState: SyncState,
 )
+
+// Extension to get all songs from a playlist list
+fun List<Playlist>.flattenSongs(): List<Song> {
+    return this.flatMap { it.songs }
+}
+
