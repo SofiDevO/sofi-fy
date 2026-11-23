@@ -114,6 +114,8 @@ fun PlaylistsScreen(
                 FloatingActionButton(
                     onClick = { showCreate = true },
                     containerColor = accent,
+                    // P0-3: stay above the mini player + bottom bar overlay.
+                    modifier = Modifier.padding(bottom = bottomPadding + 16.dp),
                 ) {
                     Icon(Icons.Default.Add, "New playlist", tint = androidx.compose.ui.graphics.Color.White)
                 }

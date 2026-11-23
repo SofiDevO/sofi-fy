@@ -11,11 +11,13 @@ import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.PlaylistRepository
+import com.sofi.music.core.providers.ProviderManager
 import com.sofi.music.core.providers.SmartPlaylistEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -27,6 +29,7 @@ class PlaylistsViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val libraryRepository: LibraryRepository,
     private val downloads: DownloadRepository,
+    private val providerManager: ProviderManager,
 ) : ViewModel() {
 
     val playlists: StateFlow<List<Playlist>> = repository.observePlaylists()
@@ -44,6 +47,16 @@ class PlaylistsViewModel @Inject constructor(
     /** Candidate pool for the song picker: the local library cache. */
     val candidates: StateFlow<List<Song>> = libraryRepository.observeSongs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        // P0-1: server playlists must show up when the screen opens, without a
+        // manual Refresh. Cache-first: the Room flows above never wait for this
+        // sync; it only fills/reconciles the cache once providers are up.
+        viewModelScope.launch {
+            providerManager.ready.first { it }
+            repository.refreshPlaylists()
+        }
+    }
 
     fun playlist(id: String): Flow<Playlist?> = repository.observePlaylist(id)
 

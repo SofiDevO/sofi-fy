@@ -122,6 +122,7 @@ fun LibraryScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = LocalBaseThemeColors.current.textPrimary,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Row(
@@ -296,6 +297,7 @@ private fun AlbumGrid(
                                 album.artist,
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 color = LocalBaseThemeColors.current.textSecondary,
                             )
                         }
@@ -347,16 +349,20 @@ private fun AlbumList(
                         .clip(RoundedCornerShape(12.dp)),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         album.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = LocalBaseThemeColors.current.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         "${album.artist} · ${album.songCount} songs",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LocalBaseThemeColors.current.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -396,16 +402,20 @@ private fun ArtistList(artists: List<Artist>, bottomPadding: Dp, onClick: (Strin
                     }
                 }
                 Spacer(modifier = Modifier.width(14.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         artist.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = LocalBaseThemeColors.current.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         "${artist.albumCount} albums",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LocalBaseThemeColors.current.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -508,11 +518,15 @@ private fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPaddi
                         genre.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = LocalBaseThemeColors.current.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         "${genre.songCount} songs",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LocalBaseThemeColors.current.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
