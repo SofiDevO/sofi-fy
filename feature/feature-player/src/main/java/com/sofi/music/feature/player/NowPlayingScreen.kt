@@ -65,6 +65,7 @@ import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.feature.lyrics.LyricsScreen
 import com.sofi.music.feature.share.ShareButton
+import com.sofi.music.feature.share.ShareSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +85,8 @@ fun NowPlayingScreen(
     val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showLyrics by remember { mutableStateOf(false) }
     val lyricsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showShare by remember { mutableStateOf(false) }
+    val shareSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val current = track ?: run { onBack(); return }
 
@@ -130,7 +133,7 @@ fun NowPlayingScreen(
                     )
                 }
                 ShareButton(
-                    track = current,
+                    onClick = { showShare = true },
                 )
             }
 
@@ -263,6 +266,19 @@ fun NowPlayingScreen(
             containerColor = colors.surfaceBase,
         ) {
             LyricsScreen()
+        }
+    }
+
+    if (showShare) {
+        ModalBottomSheet(
+            onDismissRequest = { showShare = false },
+            sheetState = shareSheetState,
+            containerColor = colors.surfaceBase,
+        ) {
+            ShareSheet(
+                track = current,
+                onDismissRequest = { showShare = false },
+            )
         }
     }
 }

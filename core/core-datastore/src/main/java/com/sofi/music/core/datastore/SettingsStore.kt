@@ -60,11 +60,28 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[downloadFormatKey] = format }
     }
 
+    // ---------- Sharing (UC-08 / Fase 6) ----------
+
+    /**
+     * Text format used for shared songs (recommendation text only — never a
+     * streaming link, the receiver would have no access).
+     */
+    fun observeShareTextFormat(): Flow<String> =
+        context.settingsDataStore.data.map { prefs -> prefs[shareTextFormatKey] ?: DEFAULT_SHARE_TEXT_FORMAT }
+
+    suspend fun setShareTextFormat(format: String) {
+        context.settingsDataStore.edit { it[shareTextFormatKey] = format }
+    }
+
     private val cacheLimitKey = androidx.datastore.preferences.core.intPreferencesKey("cache_limit_mb")
     private val downloadFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("download_format")
+    private val shareTextFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("share_text_format")
 
     companion object {
         /** 2 GB reserved for the smart cache by default. */
         const val DEFAULT_CACHE_LIMIT_MB = 2048
+
+        /** "Title — Artist" by default; album is added with the full format. */
+        const val DEFAULT_SHARE_TEXT_FORMAT = "TITLE_ARTIST"
     }
 }

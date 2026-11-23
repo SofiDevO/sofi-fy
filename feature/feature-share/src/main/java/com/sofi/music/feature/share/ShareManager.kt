@@ -33,11 +33,24 @@ import kotlinx.coroutines.withContext
 class ShareManager @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context,
 ) {
-    fun buildShareText(track: PlayableTrack, includeAlbum: Boolean = true): String {
-        val sb = StringBuilder(track.title)
-        if (track.artist.isNotBlank()) sb.append(" — ").append(track.artist)
-        if (includeAlbum && track.album.isNotBlank()) sb.append("\n").append(track.album)
-        return sb.toString()
+    fun buildShareText(
+        track: PlayableTrack,
+        format: ShareTextFormat = ShareTextFormat.TITLE_ARTIST,
+    ): String = when (format) {
+        ShareTextFormat.TITLE_ARTIST ->
+            if (track.artist.isBlank()) track.title else "${track.title} — ${track.artist}"
+
+        ShareTextFormat.TITLE_ARTIST_ALBUM -> buildList {
+            add(track.title)
+            if (track.artist.isNotBlank()) add(track.artist)
+            if (track.album.isNotBlank()) add(track.album)
+        }.joinToString(" · ")
+
+        ShareTextFormat.MULTILINE -> buildList {
+            add(track.title)
+            if (track.artist.isNotBlank()) add(track.artist)
+            if (track.album.isNotBlank()) add(track.album)
+        }.joinToString("\n")
     }
 
     suspend fun generateShareImage(track: PlayableTrack, text: String): File {
