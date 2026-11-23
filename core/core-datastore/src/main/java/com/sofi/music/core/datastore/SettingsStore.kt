@@ -91,11 +91,31 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[highContrastKey] = enabled }
     }
 
+    /** Background color (ARGB) used while the Custom base theme is selected. */
+    fun observeCustomBaseColor(): Flow<Long> =
+        context.settingsDataStore.data.map { prefs ->
+            prefs[customBaseColorKey] ?: DEFAULT_CUSTOM_BASE_COLOR
+        }
+
+    suspend fun setCustomBaseColor(argb: Long) {
+        context.settingsDataStore.edit { it[customBaseColorKey] = argb }
+    }
+
+    /** Home layout codec (see HomeSectionConfig): order, visibility and style. */
+    fun observeHomeSections(): Flow<String> =
+        context.settingsDataStore.data.map { prefs -> prefs[homeSectionsKey] ?: "" }
+
+    suspend fun setHomeSections(encoded: String) {
+        context.settingsDataStore.edit { it[homeSectionsKey] = encoded }
+    }
+
     private val cacheLimitKey = androidx.datastore.preferences.core.intPreferencesKey("cache_limit_mb")
     private val downloadFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("download_format")
     private val shareTextFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("share_text_format")
     private val glassIntensityKey = androidx.datastore.preferences.core.floatPreferencesKey("glass_intensity")
     private val highContrastKey = androidx.datastore.preferences.core.booleanPreferencesKey("high_contrast")
+    private val customBaseColorKey = androidx.datastore.preferences.core.longPreferencesKey("custom_base_color")
+    private val homeSectionsKey = androidx.datastore.preferences.core.stringPreferencesKey("home_sections")
 
     companion object {
         /** 2 GB reserved for the smart cache by default. */
@@ -107,5 +127,8 @@ class SettingsStore @Inject constructor(
         /** 1.0 = the approved mockup look; 0 removes the glass effect. */
         const val DEFAULT_GLASS_INTENSITY = 1f
         const val MAX_GLASS_INTENSITY = 1.5f
+
+        /** Midnight background; matches BaseTheme.Custom's default. */
+        const val DEFAULT_CUSTOM_BASE_COLOR = 0xFF0D1117L
     }
 }

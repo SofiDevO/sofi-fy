@@ -186,7 +186,6 @@ fun NowPlayingScreen(
                     )
                 }
                 FavoriteButton(viewModel)
-                RatingControl(viewModel)
             }
 
             // ---- seek bar (leaf-scoped state) ----
@@ -235,6 +234,16 @@ fun NowPlayingScreen(
                             colors.textSecondary else accent,
                     )
                 }
+            }
+
+            // Symfonium-style centered rating pill under the transport.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                RatingControl(viewModel)
             }
         }
     }

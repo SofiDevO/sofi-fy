@@ -1,7 +1,13 @@
 package com.sofi.music.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -32,9 +40,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +58,7 @@ import com.sofi.music.core.designsystem.theme.BaseTheme
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,7 +75,9 @@ fun SettingsScreen(
     val format by viewModel.downloadFormat.collectAsStateWithLifecycle()
     val glassIntensity by viewModel.glassIntensity.collectAsStateWithLifecycle()
     val highContrast by viewModel.highContrast.collectAsStateWithLifecycle()
+    val customColor by viewModel.customBaseColor.collectAsStateWithLifecycle()
     val usedBytes by viewModel.cacheUsedBytes.collectAsStateWithLifecycle()
+    val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -84,6 +100,7 @@ fun SettingsScreen(
                 .padding(padding)
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
         ) {
             item {
                 Section(title = "Appearance", icon = Icons.Default.Palette) {
@@ -93,8 +110,11 @@ fun SettingsScreen(
                         color = colors.textSecondary,
                     )
                     Spacer(Modifier.size(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BaseTheme.entries.take(3).forEach { theme ->
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        BaseTheme.entries.forEach { theme ->
                             GlassChip(
                                 label = theme.displayName,
                                 selected = themeName == theme.name,
@@ -102,15 +122,48 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.size(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BaseTheme.entries.drop(3).forEach { theme ->
-                            GlassChip(
-                                label = theme.displayName,
-                                selected = themeName == theme.name,
-                                onClick = { viewModel.setTheme(theme.name) },
-                            )
+
+                    if (themeName == BaseTheme.Custom.name) {
+                        Spacer(Modifier.size(14.dp))
+                        Text("Color de fondo", color = colors.textPrimary)
+                        Spacer(Modifier.size(8.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CustomBasePresets.forEach { argb ->
+                                val selected = customColor == argb
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(argb.toInt()))
+                                        .border(
+                                            width = 2.dp,
+                                            color = if (selected) accent else Color.White.copy(alpha = 0.18f),
+                                            shape = CircleShape,
+                                        )
+                                        .clickable { viewModel.setCustomBaseColor(argb) },
+                                )
+                            }
                         }
+                        Spacer(Modifier.size(12.dp))
+                        var hue by remember { mutableFloatStateOf(220f) }
+                        Text(
+                            "Ajustar tono",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        Slider(
+                            value = hue,
+                            onValueChange = {
+                                hue = it
+                                val argb = Color.hsl(it, 0.35f, 0.09f).toArgb().toLong() and 0xFFFFFFFFL
+                                viewModel.setCustomBaseColor(argb)
+                            },
+                            valueRange = 0f..360f,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -262,6 +315,12 @@ private fun Section(
 
 private const val STEP_MB = 512
 private const val MAX_MB = 8192
+
+/** Dark, app-safe backgrounds for the Custom theme (ARGB). */
+private val CustomBasePresets = listOf(
+    0xFF0D1117L, 0xFF000000L, 0xFF0A1128L, 0xFF0B1E17L,
+    0xFF1A0E1BL, 0xFF101820L, 0xFF14121AL, 0xFF1B1410L,
+)
 
 private fun cacheLimitLabel(mb: Int): String =
     if (mb == 0) "Off" else "%.1f GB".format(mb / 1024f)

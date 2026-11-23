@@ -138,5 +138,17 @@ class LibraryViewModel @Inject constructor(
         )
     }
 
+    /** Play/shuffle an album from a card long-press menu. */
+    fun playAlbum(albumId: String, shuffle: Boolean = false) {
+        viewModelScope.launch {
+            val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch
+            val tracks = pair.second.map { it.toPlayable() }
+            if (tracks.isEmpty()) return@launch
+            val start = if (shuffle) tracks.indices.random() else 0
+            controller.loadMedia(tracks, start, PlaybackSource.ALBUM)
+            if (shuffle) controller.setShuffleEnabled(true)
+        }
+    }
+
     fun dismissMessage() = uiStateInternal.update { it.copy(message = null) }
 }

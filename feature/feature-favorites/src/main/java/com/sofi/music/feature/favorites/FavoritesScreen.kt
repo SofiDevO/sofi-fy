@@ -41,6 +41,7 @@ import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
 
 private enum class FavoriteTab { SONGS, ALBUMS, ARTISTS }
@@ -59,6 +60,7 @@ fun FavoritesScreen(
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
+    val bottomPadding = LocalPlayerBottomPadding.current
     var tab by remember { mutableIntStateOf(FavoriteTab.SONGS.ordinal) }
 
     Scaffold(
@@ -102,7 +104,10 @@ fun FavoritesScreen(
                 }
             }
             Spacer(Modifier.size(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
+            ) {
                 when (tab) {
                     FavoriteTab.SONGS.ordinal -> {
                         item {

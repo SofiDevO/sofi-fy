@@ -41,6 +41,14 @@ class SettingsViewModel @Inject constructor(
     val highContrast: StateFlow<Boolean> = settings.observeHighContrast()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** ARGB background used by the Custom base theme. */
+    val customBaseColor: StateFlow<Long> = settings.observeCustomBaseColor()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            SettingsStore.DEFAULT_CUSTOM_BASE_COLOR,
+        )
+
     private val _cacheUsedBytes = MutableStateFlow(0L)
     val cacheUsedBytes: StateFlow<Long> = _cacheUsedBytes.asStateFlow()
 
@@ -67,6 +75,12 @@ class SettingsViewModel @Inject constructor(
 
     fun setHighContrast(enabled: Boolean) = viewModelScope.launch {
         settings.setHighContrast(enabled)
+    }
+
+    fun setCustomBaseColor(argb: Long) = viewModelScope.launch {
+        settings.setCustomBaseColor(argb)
+        // Choosing a color implies the Custom palette.
+        settings.setBaseThemeName("Custom")
     }
 
     fun clearCache() = viewModelScope.launch {

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,12 +52,17 @@ import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.AuroraBackground
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalHazeState
+import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.feature.auth.AuthRoute
 import com.sofi.music.feature.downloads.DownloadSheet
 import com.sofi.music.feature.downloads.DownloadSheetViewModel
 import com.sofi.music.feature.downloads.DownloadsScreen
 import com.sofi.music.feature.favorites.FavoritesScreen
+import com.sofi.music.feature.home.HomeLayoutScreen
 import com.sofi.music.feature.home.HomeScreen
 import com.sofi.music.feature.library.AlbumDetailScreen
 import com.sofi.music.feature.library.ArtistDetailScreen
@@ -72,8 +78,16 @@ import com.sofi.music.navigation.Routes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusicApp(holder: PlayerHolder) {
+fun MusicApp(
+    holder: PlayerHolder,
+    authenticated: Boolean = false,
+) {
+    // Captured once: the graph must not rebuild if the flag changes later.
+    val startDestination = remember { if (authenticated) Routes.HOME else Routes.AUTH }
     val navController = rememberNavController()
+    // Real backdrop blur source (Haze): the nav content is blurred behind the
+    // floating mini player and bottom bar.
+    val hazeState = remember { HazeState() }
     val downloadSheetVm: DownloadSheetViewModel = hiltViewModel()
     val downloadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -105,12 +119,27 @@ fun MusicApp(holder: PlayerHolder) {
         }
     }
 
+    val hasMiniPlayer = nowPlaying != null && !onNowPlaying
+    // Keeps the last scroll item above the floating player/bottom bar overlay.
+    val bottomPadding = when {
+        hasMiniPlayer && showBottomBar -> 196.dp
+        hasMiniPlayer -> 104.dp
+        showBottomBar -> 122.dp
+        else -> 0.dp
+    }
+
     AuroraBackground {
+        CompositionLocalProvider(
+            LocalPlayerBottomPadding provides bottomPadding,
+            LocalHazeState provides hazeState,
+        ) {
         Box(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
-                startDestination = Routes.AUTH,
-                modifier = Modifier.fillMaxSize(),
+                startDestination = startDestination,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(hazeState),
             ) {
                 composable(Routes.AUTH) {
                     AuthRoute(onConnected = {
@@ -123,8 +152,16 @@ fun MusicApp(holder: PlayerHolder) {
                 composable(Routes.HOME) {
                     HomeScreen(
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
+                        onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                         onSeeAllAlbums = { navigateTab(navController, Routes.LIBRARY) },
+                        onOpenLayout = { navController.navigate(Routes.HOME_LAYOUT) },
+                        onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
+                        onSeeAllPlaylists = { navigateTab(navController, Routes.PLAYLISTS) },
                     )
+                }
+
+                composable(Routes.HOME_LAYOUT) {
+                    HomeLayoutScreen(onBack = { navController.popBackStack() })
                 }
 
                 composable(Routes.LIBRARY) {
@@ -133,6 +170,7 @@ fun MusicApp(holder: PlayerHolder) {
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                         onDownloadsClick = { navController.navigate(Routes.DOWNLOADS) },
                         onPlaylistsClick = { navController.navigate(Routes.PLAYLISTS) },
+                        onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
                     )
                 }
 
@@ -239,6 +277,7 @@ fun MusicApp(holder: PlayerHolder) {
                 sheetState = downloadSheetState,
             )
         }
+        }
     }
 }
 
@@ -263,6 +302,7 @@ private fun GlassBottomBar(
     val accent = LocalAccent.current
     GlassSurface(
         style = GlassPresets.Pill,
+        blurBackdrop = true,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),

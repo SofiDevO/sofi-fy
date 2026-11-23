@@ -46,6 +46,7 @@ import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
 
 @Composable
@@ -58,6 +59,7 @@ fun AlbumDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -157,7 +159,9 @@ fun AlbumDetailScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             LazyColumn(
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(
+                    start = 24.dp, end = 24.dp, top = 4.dp, bottom = bottomPadding + 24.dp,
+                ),
             ) {
                 itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
                     Row(

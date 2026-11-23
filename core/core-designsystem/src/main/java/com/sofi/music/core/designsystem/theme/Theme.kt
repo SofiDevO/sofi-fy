@@ -10,6 +10,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -17,8 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
 
 /** Dynamic color carriers exposed through CompositionLocals. */
 data class BaseThemeColors(
@@ -50,6 +53,22 @@ data class GlassSettings(
 
 val LocalGlassSettings: ProvidableCompositionLocal<GlassSettings> =
     staticCompositionLocalOf { GlassSettings() }
+
+/**
+ * Bottom space covered by the floating mini player + glass bottom bar.
+ * The app shell provides a value that changes with what is visible so every
+ * scrollable screen can keep its last item above the overlay.
+ */
+val LocalPlayerBottomPadding: ProvidableCompositionLocal<Dp> =
+    compositionLocalOf { 0.dp }
+
+/**
+ * Optional Haze state for real backdrop blur (Fase 7). Provided by the app
+ * shell; GlassSurface only consumes it when `blurBackdrop = true`, so cards
+ * inside scrolling lists never pay the rendering cost.
+ */
+val LocalHazeState: ProvidableCompositionLocal<HazeState?> =
+    staticCompositionLocalOf { null }
 
 val LocalBaseThemeColors: ProvidableCompositionLocal<BaseThemeColors> =
     staticCompositionLocalOf {

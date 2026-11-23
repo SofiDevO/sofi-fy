@@ -49,6 +49,7 @@ import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.model.DownloadStatus
@@ -66,6 +67,7 @@ fun DownloadsScreen(
     val cacheLimit by viewModel.cacheLimitMb.collectAsStateWithLifecycle()
     val defaultFormat by viewModel.defaultFormat.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
+    val bottomPadding = LocalPlayerBottomPadding.current
 
     var confirmClearPermanent by remember { mutableStateOf(false) }
 
@@ -87,7 +89,7 @@ fun DownloadsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomPadding + 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // ---- Storage overview ----

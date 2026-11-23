@@ -55,6 +55,7 @@ fun MiniPlayer(
 
     GlassSurface(
         style = GlassPresets.Pill,
+        blurBackdrop = true,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)

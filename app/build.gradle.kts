@@ -91,6 +91,7 @@ dependencies {
     implementation(libs.compose.navigation)
     implementation(libs.compose.animation)
     implementation(libs.compose.foundation)
+    implementation(libs.haze)
 
     // Lifecycle
     implementation(libs.lifecycle.runtime.ktx)

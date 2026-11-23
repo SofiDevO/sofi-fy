@@ -8,6 +8,7 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.SmartPlaylist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
+import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.SmartPlaylistEngine
@@ -25,6 +26,7 @@ class PlaylistsViewModel @Inject constructor(
     private val smartEngine: SmartPlaylistEngine,
     private val controller: PlaybackController,
     private val libraryRepository: LibraryRepository,
+    private val downloads: DownloadRepository,
 ) : ViewModel() {
 
     val playlists: StateFlow<List<Playlist>> = repository.observePlaylists()
@@ -81,6 +83,25 @@ class PlaylistsViewModel @Inject constructor(
             startIndex.coerceIn(playlist.songs.indices),
             PlaybackSource.PLAYLIST,
         )
+    }
+
+    fun shuffle(playlist: Playlist) {
+        if (playlist.songs.isEmpty()) return
+        controller.setShuffleEnabled(true)
+        controller.loadMedia(
+            playlist.songs.map { it.toPlayable() },
+            playlist.songs.indices.random(),
+            PlaybackSource.PLAYLIST,
+        )
+    }
+
+    /** Offline copy: every song becomes a PERMANENT download (UC-04). */
+    fun download(playlist: Playlist) {
+        if (playlist.songs.isEmpty()) return
+        viewModelScope.launch {
+            val format = downloads.defaultFormat()
+            downloads.enqueuePermanent(playlist.songs, format)
+        }
     }
 
     fun refresh() = viewModelScope.launch { repository.refreshPlaylists() }

@@ -18,7 +18,7 @@ fun CoverImage(
     url: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    cornerRadius: Int = 16,
+    cornerRadius: Int = 12,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     val context = LocalContext.current
@@ -31,5 +31,3 @@ fun CoverImage(
         contentScale = contentScale,
     )
 }
-
-

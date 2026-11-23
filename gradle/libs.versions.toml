@@ -12,7 +12,10 @@ lifecycle = "2.8.7"
 activity-compose = "1.9.3"
 
 # Media
-media3 = "1.5.0"
+media3 = "1.9.4"
+
+# UI effects
+haze = "1.5.4"
 
 # Networking
 ktor = "3.0.2"
@@ -109,6 +112,7 @@ work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-ktor = { group = "io.coil-kt.coil3", name = "coil-network-ktor3", version.ref = "coil" }
 palette = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 
 # Serialization
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }

@@ -1,6 +1,9 @@
 package com.sofi.music.feature.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,199 +23,627 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sofi.music.core.designsystem.components.GlassPresets
+import com.sofi.music.core.designsystem.components.ContextMenuItem
+import com.sofi.music.core.designsystem.components.GlassDropdownMenu
 import com.sofi.music.core.designsystem.components.GlassIconButton
+import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.components.SectionHeader
+import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
+import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.Genre
+import com.sofi.music.core.model.HomeSectionStyle
+import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.CoverImage
 
 @Composable
 fun HomeScreen(
     onAlbumClick: (String) -> Unit,
+    onArtistClick: (String) -> Unit,
     onSeeAllAlbums: () -> Unit,
+    onOpenLayout: () -> Unit = {},
+    onPlaylistClick: (String) -> Unit = {},
+    onSeeAllPlaylists: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val topSongs by viewModel.topSongs.collectAsStateWithLifecycle()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
+    val favoriteAlbums by viewModel.favoriteAlbums.collectAsStateWithLifecycle()
+    val favoriteArtists by viewModel.favoriteArtists.collectAsStateWithLifecycle()
+    val randomArtists by viewModel.randomArtists.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val genres by viewModel.genres.collectAsStateWithLifecycle()
     val featured by viewModel.featuredAlbum.collectAsStateWithLifecycle()
+    val config by viewModel.homeConfig.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
-    val colors = LocalBaseThemeColors.current
+    val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(modifier = modifier) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + 24.dp),
         ) {
-            // ---- Greeting + avatar ----
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column {
-                        Text(
-                            viewModel.greeting,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
-                        )
-                        Text(
-                            userName?.take(16) ?: "there",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = colors.textPrimary,
-                        )
+            item(key = "header") {
+                HomeHeader(
+                    greeting = viewModel.greeting,
+                    userName = userName,
+                    onOpenLayout = onOpenLayout,
+                    onSearch = onSeeAllAlbums,
+                )
+            }
+
+            config.enabledSections.forEach { section ->
+                val key = section.type.name
+                when (section.type) {
+                    com.sofi.music.core.model.HomeSectionType.FEATURED -> {
+                        featured?.let { album ->
+                            item(key = "h-$key") { SectionHeader(title = section.type.title, onSeeAll = onSeeAllAlbums) }
+                            item(key = "c-$key") {
+                                AlbumBanner(
+                                    album = album,
+                                    onClick = { onAlbumClick(album.id) },
+                                    onPlay = viewModel::playFeatured,
+                                )
+                            }
+                        }
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        GlassIconButton(
-                            icon = Icons.Default.Search,
-                            contentDescription = "Search",
-                            onClick = onSeeAllAlbums, // reuse: nav to library/search in Fase 3 wiring
-                            size = 42,
+
+                    com.sofi.music.core.model.HomeSectionType.CONTINUE_LISTENING ->
+                        SectionSongs(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            songs = rememberContinue(recentlyPlayed),
+                            onPlayAt = viewModel::playRecentlyPlayedAt,
+                            onAlbumClick = onAlbumClick,
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Default.Person,
-                                null,
-                                tint = colors.textSecondary,
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape),
+
+                    com.sofi.music.core.model.HomeSectionType.FAVORITE_ARTISTS ->
+                        SectionArtists(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            artists = favoriteArtists,
+                            onArtistClick = onArtistClick,
+                            onPlay = { id -> viewModel.playArtist(id) },
+                            onShuffle = { id -> viewModel.playArtist(id, shuffle = true) },
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.RANDOM_ARTISTS ->
+                        SectionArtists(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            artists = randomArtists,
+                            onArtistClick = onArtistClick,
+                            onPlay = { id -> viewModel.playArtist(id) },
+                            onShuffle = { id -> viewModel.playArtist(id, shuffle = true) },
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.RECENTLY_ADDED ->
+                        SectionAlbums(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            albums = recentlyAdded,
+                            onAlbumClick = onAlbumClick,
+                            onPlay = { id -> viewModel.playAlbum(id) },
+                            onShuffle = { id -> viewModel.playAlbum(id, shuffle = true) },
+                            onSeeAll = onSeeAllAlbums,
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.FAVORITE_ALBUMS ->
+                        SectionAlbums(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            albums = favoriteAlbums,
+                            onAlbumClick = onAlbumClick,
+                            onPlay = { id -> viewModel.playAlbum(id) },
+                            onShuffle = { id -> viewModel.playAlbum(id, shuffle = true) },
+                            onSeeAll = onSeeAllAlbums,
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.RECENTLY_PLAYED ->
+                        SectionSongs(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            songs = recentlyPlayed,
+                            onPlayAt = viewModel::playRecentlyPlayedAt,
+                            onAlbumClick = onAlbumClick,
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.TOP_SONGS ->
+                        SectionSongs(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            songs = topSongs,
+                            onPlayAt = viewModel::playTopAt,
+                            onAlbumClick = onAlbumClick,
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.PLAYLISTS ->
+                        SectionPlaylists(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            playlists = playlists,
+                            onPlaylistClick = onPlaylistClick,
+                            onPlay = { viewModel.playPlaylist(it) },
+                            onShuffle = { viewModel.playPlaylist(it, shuffle = true) },
+                            onSeeAll = onSeeAllPlaylists,
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.GENRES ->
+                        SectionGenres(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            genres = genres,
+                        )
+                }
+            }
+        }
+    }
+}
+
+private fun rememberContinue(songs: List<Song>): List<Song> =
+    songs.take(10)
+
+// ---------------------------------------------------------------------------
+// Header
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun HomeHeader(
+    greeting: String,
+    userName: String?,
+    onOpenLayout: () -> Unit,
+    onSearch: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                greeting,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+            )
+            Text(
+                userName?.take(18) ?: "there",
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        GlassIconButton(
+            icon = Icons.Default.Tune,
+            contentDescription = "Personalizar inicio",
+            onClick = onOpenLayout,
+            size = 42,
+        )
+        Spacer(Modifier.width(8.dp))
+        GlassIconButton(
+            icon = Icons.Default.Search,
+            contentDescription = "Search",
+            onClick = onSearch,
+            size = 42,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sections
+// ---------------------------------------------------------------------------
+
+private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
+    key: String,
+    title: String,
+    style: HomeSectionStyle,
+    albums: List<Album>,
+    onAlbumClick: (String) -> Unit,
+    onPlay: (String) -> Unit,
+    onShuffle: (String) -> Unit,
+    onSeeAll: (() -> Unit)? = null,
+) {
+    if (albums.isEmpty()) return
+    when (style) {
+        HomeSectionStyle.BANNER -> {
+            // First album as a wide banner, the rest as a carousel.
+            sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
+            sectionItem(key = "$key-banner") {
+                AlbumBanner(
+                    album = albums.first(),
+                    onClick = { onAlbumClick(albums.first().id) },
+                    onPlay = { onPlay(albums.first().id) },
+                )
+            }
+            val rest = albums.drop(1)
+            if (rest.isNotEmpty()) {
+                sectionItem(key = "$key-carousel") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(rest, key = { it.id }) { album ->
+                            AlbumCard(
+                                album = album,
+                                modifier = Modifier.width(150.dp),
+                                onClick = { onAlbumClick(album.id) },
+                                onPlay = { onPlay(album.id) },
+                                onShuffle = { onShuffle(album.id) },
                             )
                         }
                     }
                 }
             }
+        }
 
-            // ---- Featured card (hero) ----
-            featured?.let { album ->
-                item {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FeaturedAlbumCard(
-                        album = album,
-                        onClick = { onAlbumClick(album.id) },
-                        onPlay = viewModel::playFeatured,
-                    )
+        HomeSectionStyle.CAROUSEL -> {
+            sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
+            sectionItem(key = "$key-row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(albums, key = { it.id }) { album ->
+                        AlbumCard(
+                            album = album,
+                            modifier = Modifier.width(150.dp),
+                            onClick = { onAlbumClick(album.id) },
+                            onPlay = { onPlay(album.id) },
+                            onShuffle = { onShuffle(album.id) },
+                        )
+                    }
                 }
             }
+        }
 
-            // ---- Recently added ----
-            if (recentlyAdded.isNotEmpty()) {
-                item {
-                    SectionHeader(
-                        title = "Recently added",
-                        onSeeAll = onSeeAllAlbums,
-                    )
-                }
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(recentlyAdded, key = { it.id }) { album ->
-                            Column(
-                                modifier = Modifier
-                                    .width(140.dp)
-                                    .clickable { onAlbumClick(album.id) },
-                            ) {
-                                CoverImage(
-                                    url = album.coverArtUrl,
-                                    contentDescription = album.name,
-                                    modifier = Modifier
-                                        .size(140.dp)
-                                        .clip(RoundedCornerShape(16.dp)),
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    album.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    album.artist,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+        HomeSectionStyle.GRID -> {
+            sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
+            sectionItem(key = "$key-grid") {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    albums.take(6).chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            row.forEach { album ->
+                                AlbumCard(
+                                    album = album,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onAlbumClick(album.id) },
+                                    onPlay = { onPlay(album.id) },
+                                    onShuffle = { onShuffle(album.id) },
                                 )
                             }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
             }
+        }
 
-            // ---- Top songs ----
-            if (topSongs.isNotEmpty()) {
-                item {
-                    SectionHeader(title = "Top songs")
-                }
-                items(topSongs.take(6), key = { it.id }) { song ->
-                    SongRow(song = song, onPlay = { viewModel.playTopAt(topSongs.indexOf(song)) })
-                }
-                if (recentlyPlayed.isNotEmpty()) {
-                    item { SectionHeader(title = "Recently played") }
-                    items(recentlyPlayed.take(6), key = { "rp-" + it.id }) { song ->
-                        SongRow(song = song, onPlay = { viewModel.playRecentlyPlayedAt(recentlyPlayed.indexOf(song)) })
-                    }
+        HomeSectionStyle.ROUND, HomeSectionStyle.LIST -> {
+            sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
+            albums.take(8).forEach { album ->
+                sectionItem(key = "$key-${album.id}") {
+                    AlbumRow(
+                        album = album,
+                        onClick = { onAlbumClick(album.id) },
+                        onPlay = { onPlay(album.id) },
+                    )
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(80.dp)) }
         }
     }
 }
 
-/**
- * Hero card like the approved mockups: big artwork, title,
- * overlay controls (play, favorite, download placeholder).
- */
+private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
+    key: String,
+    title: String,
+    style: HomeSectionStyle,
+    artists: List<Artist>,
+    onArtistClick: (String) -> Unit,
+    onPlay: (String) -> Unit,
+    onShuffle: (String) -> Unit,
+) {
+    if (artists.isEmpty()) return
+    sectionItem(key) { SectionHeader(title = title) }
+    when (style) {
+        HomeSectionStyle.ROUND -> sectionItem(key = "$key-round") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                items(artists, key = { it.id }) { artist ->
+                    ArtistCircleCard(
+                        artist = artist,
+                        onClick = { onArtistClick(artist.id) },
+                        onPlay = { onPlay(artist.id) },
+                        onShuffle = { onShuffle(artist.id) },
+                    )
+                }
+            }
+        }
+
+        HomeSectionStyle.CAROUSEL -> sectionItem(key = "$key-wide") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(artists, key = { it.id }) { artist ->
+                    WideArtistCard(
+                        artist = artist,
+                        onClick = { onArtistClick(artist.id) },
+                        onPlay = { onPlay(artist.id) },
+                    )
+                }
+            }
+        }
+
+        else -> artists.take(8).forEach { artist ->
+            sectionItem(key = "$key-${artist.id}") {
+                ArtistRow(
+                    artist = artist,
+                    onClick = { onArtistClick(artist.id) },
+                    onPlay = { onPlay(artist.id) },
+                )
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
+    key: String,
+    title: String,
+    style: HomeSectionStyle,
+    songs: List<Song>,
+    onPlayAt: (Int) -> Unit,
+    onAlbumClick: (String) -> Unit,
+) {
+    if (songs.isEmpty()) return
+    sectionItem(key) { SectionHeader(title = title) }
+    if (style == HomeSectionStyle.CAROUSEL) {
+        sectionItem(key = "$key-row") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(songs.take(10), key = { it.id }) { song ->
+                    SongCard(
+                        song = song,
+                        onPlay = { onPlayAt(songs.indexOf(song)) },
+                        onGoToAlbum = { song.albumId?.let(onAlbumClick) },
+                    )
+                }
+            }
+        }
+    } else {
+        songs.take(8).forEach { song ->
+            sectionItem(key = "$key-${song.id}") {
+                SongRow(
+                    song = song,
+                    onPlay = { onPlayAt(songs.indexOf(song)) },
+                    onGoToAlbum = { song.albumId?.let(onAlbumClick) },
+                )
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
+    key: String,
+    title: String,
+    style: HomeSectionStyle,
+    playlists: List<Playlist>,
+    onPlaylistClick: (String) -> Unit,
+    onPlay: (Playlist) -> Unit,
+    onShuffle: (Playlist) -> Unit,
+    onSeeAll: (() -> Unit)? = null,
+) {
+    if (playlists.isEmpty()) return
+    sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
+    when (style) {
+        HomeSectionStyle.GRID -> sectionItem(key = "$key-grid") {
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                playlists.take(6).chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        row.forEach { playlist ->
+                            PlaylistCard(
+                                playlist = playlist,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onPlaylistClick(playlist.id) },
+                                onPlay = { onPlay(playlist) },
+                                onShuffle = { onShuffle(playlist) },
+                            )
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        HomeSectionStyle.LIST -> playlists.take(8).forEach { playlist ->
+            sectionItem(key = "$key-${playlist.id}") {
+                PlaylistRow(
+                    playlist = playlist,
+                    onClick = { onPlaylistClick(playlist.id) },
+                    onPlay = { onPlay(playlist) },
+                    onShuffle = { onShuffle(playlist) },
+                )
+            }
+        }
+
+        else -> sectionItem(key = "$key-row") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(playlists, key = { it.id }) { playlist ->
+                    PlaylistCard(
+                        playlist = playlist,
+                        modifier = Modifier.width(160.dp),
+                        onClick = { onPlaylistClick(playlist.id) },
+                        onPlay = { onPlay(playlist) },
+                        onShuffle = { onShuffle(playlist) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
+    key: String,
+    title: String,
+    style: HomeSectionStyle,
+    genres: List<Genre>,
+) {
+    if (genres.isEmpty()) return
+    sectionItem(key) { SectionHeader(title = title) }
+    when (style) {
+        HomeSectionStyle.GRID -> sectionItem(key = "$key-grid") {
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                genres.take(8).chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { genre -> GenreTile(genre, Modifier.weight(1f)) }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        HomeSectionStyle.CAROUSEL -> sectionItem(key = "$key-row") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(genres, key = { it.name }) { genre ->
+                    GenreTile(genre, Modifier.width(160.dp))
+                }
+            }
+        }
+
+        else -> genres.take(8).forEach { genre ->
+            sectionItem(key = "$key-${genre.name}") { GenreRow(genre) }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FeaturedAlbumCard(
+private fun AlbumCard(
+    album: Album,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { menu = true },
+                ),
+        ) {
+            ArtworkPlayable(
+                coverUrl = album.coverArtUrl,
+                title = album.name,
+                onPlay = onPlay,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                album.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                album.artist,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
+            ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle() })
+        }
+    }
+}
+
+@Composable
+private fun AlbumBanner(
     album: Album,
     onClick: () -> Unit,
     onPlay: () -> Unit,
 ) {
-    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
     GlassSurface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .aspectRatio(1.45f)
+            .aspectRatio(1.55f)
             .clickable(onClick = onClick),
     ) {
         CoverImage(
@@ -222,60 +653,246 @@ private fun FeaturedAlbumCard(
                 .fillMaxSize()
                 .clip(RoundedCornerShape(24.dp)),
         )
-        // Bottom gradient scrim + info
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(110.dp)
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.35f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.78f),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(16.dp),
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "Today's pick",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.textSecondary,
-                )
-                Text(
-                    album.name,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            Text(
+                "Para ti",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.75f),
+            )
+            Text(
+                album.name,
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${album.artist} · ${album.songCount} canciones",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.82f),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                        .clickable(onClick = onPlay),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    GlassIconButton(
-                        icon = Icons.Default.PlayArrow,
-                        contentDescription = "Play",
-                        onClick = onPlay,
-                        size = 46,
-                        filled = true,
-                    )
-                    Text(
-                        "${album.artist} · ${album.songCount} canciones",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Icon(Icons.Default.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(26.dp))
                 }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "Reproducir álbum",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SongRow(song: Song, onPlay: () -> Unit) {
+private fun ArtistCircleCard(
+    artist: Artist,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Column(
+            modifier = Modifier
+                .width(104.dp)
+                .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CoverImage(
+                url = artist.coverArtUrl ?: artist.imageUrl,
+                contentDescription = artist.name,
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                artist.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
+            ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle() })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WideArtistCard(
+    artist: Artist,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .width(220.dp)
+            .height(108.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
+    ) {
+        CoverImage(
+            url = artist.coverArtUrl ?: artist.imageUrl,
+            contentDescription = artist.name,
+            modifier = Modifier.fillMaxSize(),
+            cornerRadius = 20,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent),
+                    ),
+                ),
+        )
+        Text(
+            artist.name,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(14.dp),
+        )
+        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AlbumRow(
+    album: Album,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+) {
     val colors = LocalBaseThemeColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp)
-            .clickable(onClick = onPlay),
+            .combinedClickable(onClick = onClick, onLongClick = onPlay)
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(
+            url = album.coverArtUrl,
+            contentDescription = album.name,
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(10.dp)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                album.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${album.artist} · ${album.songCount} canciones",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArtistRow(
+    artist: Artist,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onPlay)
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(
+            url = artist.coverArtUrl ?: artist.imageUrl,
+            contentDescription = artist.name,
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape),
+            cornerRadius = 26,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                artist.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${artist.albumCount} álbumes",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongRow(
+    song: Song,
+    onPlay: () -> Unit,
+    onGoToAlbum: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onPlay, onLongClick = { menu = true })
+            .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverImage(
@@ -285,8 +902,8 @@ private fun SongRow(song: Song, onPlay: () -> Unit) {
                 .size(48.dp)
                 .clip(RoundedCornerShape(10.dp)),
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
             Text(
                 song.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -295,18 +912,260 @@ private fun SongRow(song: Song, onPlay: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "${song.artist} · ${song.playCount} plays",
-                style = MaterialTheme.typography.bodyMedium,
+                song.artist,
+                style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        if (song.rating != null) {
+        Text(
+            formatDuration(song.duration),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+        )
+        IconButton(onClick = { menu = true }) {
+            Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
+        }
+        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
+            ContextMenuItem("Ir al álbum", Icons.Default.Search, enabled = song.albumId != null, onClick = {
+                menu = false
+                onGoToAlbum()
+            })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongCard(
+    song: Song,
+    onPlay: () -> Unit,
+    onGoToAlbum: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Column(
+            modifier = Modifier
+                .width(150.dp)
+                .combinedClickable(onClick = onPlay, onLongClick = { menu = true }),
+        ) {
+            ArtworkPlayable(coverUrl = song.coverArtUrl, title = song.title, onPlay = onPlay)
+            Spacer(Modifier.height(8.dp))
             Text(
-                "★ ${song.rating}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                song.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                song.artist,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
+            ContextMenuItem("Ir al álbum", Icons.Default.Search, enabled = song.albumId != null, onClick = {
+                menu = false
+                onGoToAlbum()
+            })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlaylistCard(
+    playlist: Playlist,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
+        ) {
+            ArtworkPlayable(coverUrl = playlist.coverArtUrl, title = playlist.name, onPlay = onPlay)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                playlist.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${playlist.songCount} canciones",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+        }
+        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
+            ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle() })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlaylistRow(
+    playlist: Playlist,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(
+            url = playlist.coverArtUrl,
+            contentDescription = playlist.name,
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(10.dp)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                playlist.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${playlist.songCount} canciones",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+        }
+        IconButton(onClick = { menu = true }) {
+            Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
+        }
+        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
+            ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle() })
+        }
+    }
+}
+
+@Composable
+private fun GenreTile(genre: Genre, modifier: Modifier = Modifier) {
+    val colors = LocalBaseThemeColors.current
+    GlassSurface(modifier = modifier) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                genre.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${genre.songCount} canciones",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
             )
         }
     }
+}
+
+@Composable
+private fun GenreRow(genre: Genre) {
+    val colors = LocalBaseThemeColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            genre.name,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "${genre.songCount}",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+        )
+    }
+}
+
+/** Square artwork with a floating play affordance (Symfonium-style cards). */
+@Composable
+private fun ArtworkPlayable(
+    coverUrl: String?,
+    title: String,
+    onPlay: () -> Unit,
+) {
+    val accent = LocalAccent.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(18.dp)),
+    ) {
+        CoverImage(
+            url = coverUrl,
+            contentDescription = title,
+            modifier = Modifier.fillMaxSize(),
+            cornerRadius = 18,
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.42f))
+                .clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.PlayArrow,
+                contentDescription = "Reproducir",
+                tint = accent,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    if (ms <= 0) return ""
+    val totalSeconds = ms / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return "%d:%02d".format(minutes, seconds)
+}
+
+/**
+ * Small helper that emits one LazyColumn item. Sections render several items,
+ * so this keeps the builder readable.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.sectionItem(
+    key: String,
+    content: @Composable () -> Unit,
+) {
+    item(key = key) { content() }
 }

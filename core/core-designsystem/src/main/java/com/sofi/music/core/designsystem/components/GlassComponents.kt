@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,6 +32,10 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.GlassSettings
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalGlassSettings
+import com.sofi.music.core.designsystem.theme.LocalHazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 data class GlassStyle(
     val cornerRadius: Int = 24,
@@ -56,26 +62,58 @@ fun GlassSurface(
     modifier: Modifier = Modifier,
     style: GlassStyle = GlassPresets.Card,
     accent: Color = LocalAccent.current,
+    /**
+     * Real backdrop blur (Haze) for floating overlays (mini player, bottom bar).
+     * Never enable inside scrolling lists: capturing a layer per card is costly.
+     */
+    blurBackdrop: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(style.cornerRadius.dp)
     val base = LocalBaseThemeColors.current
     val glass = LocalGlassSettings.current
+    val haze = LocalHazeState.current
     // User-facing knobs (Fase 7): intensity scales the glass; high contrast
     // lifts opacity further so text stays legible over artwork.
     val boost = glass.intensity * (if (glass.highContrast) GlassSettings.HIGH_CONTRAST_BOOST else 1f)
     val tint = (style.tintOpacity * boost).coerceIn(0f, 0.9f)
     val border = (style.borderOpacity * boost).coerceIn(0f, 0.6f)
+    val blurred = blurBackdrop && haze != null
+
+    // When Haze renders the backdrop, keep only a light accent wash on top so
+    // the blurred content still reads through the glass.
+    val tintAlpha = if (blurred) tint * 0.45f else tint
+
+    val backdrop = if (blurred) {
+        Modifier.hazeEffect(
+            state = haze!!,
+            style = HazeStyle(
+                backgroundColor = Color.Transparent,
+                tints = listOf(
+                    HazeTint(
+                        base.glassTint.copy(alpha = (0.22f * boost).coerceIn(0f, 0.85f)),
+                    ),
+                ),
+                blurRadius = (26 * boost).dp,
+                fallbackTint = HazeTint(
+                    base.surfaceBase.copy(alpha = 0.86f),
+                ),
+            ),
+        )
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
             .clip(shape)
+            .then(backdrop)
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = (tint + 0.03f).coerceIn(0f, 0.9f)),
-                        accent.copy(alpha = tint * 0.5f),
-                        base.glassTint.copy(alpha = 0.35f),
+                        Color.White.copy(alpha = (tintAlpha + 0.03f).coerceIn(0f, 0.9f)),
+                        accent.copy(alpha = tintAlpha * 0.5f),
+                        base.glassTint.copy(alpha = if (blurred) 0.10f else 0.35f),
                     ),
                 ),
             )
@@ -115,6 +153,8 @@ fun GlassChip(
             text = label,
             color = if (selected) Color.White else LocalBaseThemeColors.current.textSecondary,
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -164,17 +204,19 @@ fun SectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineSmall,
             color = LocalBaseThemeColors.current.textPrimary,
         )
         if (onSeeAll != null) {
-            TextButton(onClick = onSeeAll) {
-                Text(
-                    "See all",
-                    color = LocalBaseThemeColors.current.textSecondary,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            // Symfonium-style affordance: a chevron, not a text button.
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = "See all",
+                tint = LocalBaseThemeColors.current.textSecondary,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clickable(onClick = onSeeAll),
+            )
         }
     }
 }

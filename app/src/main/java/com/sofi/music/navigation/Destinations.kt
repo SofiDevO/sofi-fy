@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 object Routes {
     const val AUTH = "auth"
     const val HOME = "home"
+    const val HOME_LAYOUT = "home_layout"
     const val LIBRARY = "library"
     const val ALBUM_DETAIL = "album/{albumId}"
     const val ARTIST_DETAIL = "artist/{artistId}"

@@ -1,6 +1,9 @@
 package com.sofi.music.feature.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,11 +34,15 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -42,11 +50,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,11 +68,14 @@ import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.GridSize
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.ViewMode
+import com.sofi.music.core.designsystem.components.ContextMenuItem
 import com.sofi.music.core.designsystem.components.GlassChip
+import com.sofi.music.core.designsystem.components.GlassDropdownMenu
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,6 +86,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     onDownloadsClick: () -> Unit = {},
     onPlaylistsClick: () -> Unit = {},
+    onDownloadSong: (Song) -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +94,7 @@ fun LibraryScreen(
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
+    val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(
         modifier = modifier,
@@ -104,8 +121,13 @@ fun LibraryScreen(
                     text = "My Library",
                     style = MaterialTheme.typography.headlineMedium,
                     color = LocalBaseThemeColors.current.textPrimary,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     GlassIconButton(
                         icon = Icons.AutoMirrored.Filled.QueueMusic,
                         contentDescription = "Playlists",
@@ -159,14 +181,12 @@ fun LibraryScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // ---- Tabs ----
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+            // ---- Tabs (scrollable: 4 chips overflow 360 dp otherwise) ----
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LibraryTab.entries.forEach { tab ->
+                items(LibraryTab.entries, key = { it.name }) { tab ->
                     GlassChip(
                         label = tab.label(),
                         selected = uiState.tab == tab,
@@ -184,12 +204,30 @@ fun LibraryScreen(
             ) {
                 when (uiState.tab) {
                     LibraryTab.ALBUMS -> when (uiState.viewMode) {
-                        ViewMode.GRID -> AlbumGrid(albums, uiState.gridSize, onAlbumClick)
-                        ViewMode.LIST -> AlbumList(albums, onAlbumClick)
+                        ViewMode.GRID -> AlbumGrid(
+                            albums = albums,
+                            gridSize = uiState.gridSize,
+                            bottomPadding = bottomPadding,
+                            onClick = onAlbumClick,
+                            onPlay = { viewModel.playAlbum(it) },
+                            onShuffle = { viewModel.playAlbum(it, shuffle = true) },
+                            onGoToArtist = { artistId -> artistId?.let(onArtistClick) },
+                        )
+                        ViewMode.LIST -> AlbumList(
+                            albums = albums,
+                            bottomPadding = bottomPadding,
+                            onClick = onAlbumClick,
+                            onPlay = { viewModel.playAlbum(it) },
+                        )
                     }
-                    LibraryTab.ARTISTS -> ArtistList(artists, onArtistClick)
-                    LibraryTab.SONGS -> SongList(songs) { index -> viewModel.playSongs(songs, index) }
-                    LibraryTab.GENRES -> GenreList(genres)
+                    LibraryTab.ARTISTS -> ArtistList(artists, bottomPadding, onArtistClick)
+                    LibraryTab.SONGS -> SongList(
+                        songs = songs,
+                        bottomPadding = bottomPadding,
+                        onPlayAt = { index -> viewModel.playSongs(songs, index) },
+                        onDownload = { song -> onDownloadSong(song) },
+                    )
+                    LibraryTab.GENRES -> GenreList(genres, bottomPadding)
                 }
             }
         }
@@ -203,8 +241,17 @@ private fun LibraryTab.label(): String = when (this) {
     LibraryTab.GENRES -> "Genres"
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlbumGrid(albums: List<Album>, gridSize: GridSize, onClick: (String) -> Unit) {
+private fun AlbumGrid(
+    albums: List<Album>,
+    gridSize: GridSize,
+    bottomPadding: Dp,
+    onClick: (String) -> Unit,
+    onPlay: (String) -> Unit,
+    onShuffle: (String) -> Unit,
+    onGoToArtist: (String?) -> Unit,
+) {
     val columns = when (gridSize) {
         GridSize.SMALL -> 3
         GridSize.MEDIUM -> 2
@@ -212,55 +259,83 @@ private fun AlbumGrid(albums: List<Album>, gridSize: GridSize, onClick: (String)
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(albums, key = { it.id }) { album ->
-            GlassSurface(
-                style = GlassPresets.Card,
-                modifier = Modifier
-                    .aspectRatio(0.85f)
-                    .clickable { onClick(album.id) },
-            ) {
-                Column {
-                    CoverImage(
-                        url = album.coverArtUrl,
-                        contentDescription = album.name,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-                    )
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(
-                            album.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = LocalBaseThemeColors.current.textPrimary,
+            var menu by remember { mutableStateOf(false) }
+            Box(modifier = Modifier.aspectRatio(0.85f)) {
+                GlassSurface(
+                    style = GlassPresets.Card,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .combinedClickable(
+                            onClick = { onClick(album.id) },
+                            onLongClick = { menu = true },
+                        ),
+                ) {
+                    Column {
+                        CoverImage(
+                            url = album.coverArtUrl,
+                            contentDescription = album.name,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
                         )
-                        Text(
-                            album.artist,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            color = LocalBaseThemeColors.current.textSecondary,
-                        )
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                album.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = LocalBaseThemeColors.current.textPrimary,
+                            )
+                            Text(
+                                album.artist,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                color = LocalBaseThemeColors.current.textSecondary,
+                            )
+                        }
                     }
+                }
+                GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay(album.id) })
+                    ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle(album.id) })
+                    ContextMenuItem(
+                        "Ir al artista",
+                        Icons.Default.Person,
+                        enabled = album.artistId != null,
+                        onClick = { menu = false; onGoToArtist(album.artistId) },
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlbumList(albums: List<Album>, onClick: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun AlbumList(
+    albums: List<Album>,
+    bottomPadding: Dp,
+    onClick: (String) -> Unit,
+    onPlay: (String) -> Unit,
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         items(albums, key = { it.id }) { album ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onClick(album.id) }
+                    .combinedClickable(
+                        onClick = { onClick(album.id) },
+                        onLongClick = { onPlay(album.id) },
+                    )
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -290,8 +365,11 @@ private fun AlbumList(albums: List<Album>, onClick: (String) -> Unit) {
 }
 
 @Composable
-private fun ArtistList(artists: List<Artist>, onClick: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun ArtistList(artists: List<Artist>, bottomPadding: Dp, onClick: (String) -> Unit) {
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         items(artists, key = { it.id }) { artist ->
             Row(
                 modifier = Modifier
@@ -335,21 +413,35 @@ private fun ArtistList(artists: List<Artist>, onClick: (String) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SongList(songs: List<Song>, onPlay: (Int) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun SongList(
+    songs: List<Song>,
+    bottomPadding: Dp,
+    onPlayAt: (Int) -> Unit,
+    onDownload: (Song) -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+            var menu by remember { mutableStateOf(false) }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onPlay(index) }
+                    .combinedClickable(
+                        onClick = { onPlayAt(index) },
+                        onLongClick = { menu = true },
+                    )
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     Icons.Default.MusicNote,
                     null,
-                    tint = LocalBaseThemeColors.current.textSecondary,
+                    tint = colors.textSecondary,
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -357,14 +449,16 @@ private fun SongList(songs: List<Song>, onPlay: (Int) -> Unit) {
                     Text(
                         song.title,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = LocalBaseThemeColors.current.textPrimary,
+                        color = colors.textPrimary,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         "${song.artist} · ${song.album}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = LocalBaseThemeColors.current.textSecondary,
+                        color = colors.textSecondary,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (song.rating != null) {
@@ -374,16 +468,29 @@ private fun SongList(songs: List<Song>, onPlay: (Int) -> Unit) {
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
+                }
+                GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    ContextMenuItem(
+                        "Reproducir", Icons.Default.PlayArrow,
+                        onClick = { menu = false; onPlayAt(index) },
+                    )
+                    ContextMenuItem(
+                        "Descargar", Icons.Default.Download,
+                        onClick = { menu = false; onDownload(song) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun GenreList(genres: List<com.sofi.music.core.model.Genre>) {
+private fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPadding: Dp) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 140.dp),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

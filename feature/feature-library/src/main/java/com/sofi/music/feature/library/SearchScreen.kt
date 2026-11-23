@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
 
 @Composable
@@ -48,6 +49,7 @@ fun SearchScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
+    val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(modifier = modifier.fillMaxSize()) { padding ->
         Column(
@@ -89,7 +91,10 @@ fun SearchScreen(
                 return@Scaffold
             }
 
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
+            ) {
                 if (data.songs.isNotEmpty()) {
                     item { SectionLabel("Songs") }
                     itemsIndexed(data.songs, key = { _, s -> s.id }) { index, song ->
