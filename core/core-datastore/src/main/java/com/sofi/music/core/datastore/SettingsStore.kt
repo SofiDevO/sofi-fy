@@ -73,9 +73,29 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[shareTextFormatKey] = format }
     }
 
+    // ---------- Personalización (UC-09 / Fase 7) ----------
+
+    /** Multiplier applied to glass tint/border opacity (0 = flat, >1 = more glass). */
+    fun observeGlassIntensity(): Flow<Float> =
+        context.settingsDataStore.data.map { prefs -> prefs[glassIntensityKey] ?: DEFAULT_GLASS_INTENSITY }
+
+    suspend fun setGlassIntensity(value: Float) {
+        context.settingsDataStore.edit { it[glassIntensityKey] = value.coerceIn(0f, MAX_GLASS_INTENSITY) }
+    }
+
+    /** Stronger glass opacity/borders for legibility (accessibility option). */
+    fun observeHighContrast(): Flow<Boolean> =
+        context.settingsDataStore.data.map { prefs -> prefs[highContrastKey] ?: false }
+
+    suspend fun setHighContrast(enabled: Boolean) {
+        context.settingsDataStore.edit { it[highContrastKey] = enabled }
+    }
+
     private val cacheLimitKey = androidx.datastore.preferences.core.intPreferencesKey("cache_limit_mb")
     private val downloadFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("download_format")
     private val shareTextFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("share_text_format")
+    private val glassIntensityKey = androidx.datastore.preferences.core.floatPreferencesKey("glass_intensity")
+    private val highContrastKey = androidx.datastore.preferences.core.booleanPreferencesKey("high_contrast")
 
     companion object {
         /** 2 GB reserved for the smart cache by default. */
@@ -83,5 +103,9 @@ class SettingsStore @Inject constructor(
 
         /** "Title — Artist" by default; album is added with the full format. */
         const val DEFAULT_SHARE_TEXT_FORMAT = "TITLE_ARTIST"
+
+        /** 1.0 = the approved mockup look; 0 removes the glass effect. */
+        const val DEFAULT_GLASS_INTENSITY = 1f
+        const val MAX_GLASS_INTENSITY = 1.5f
     }
 }

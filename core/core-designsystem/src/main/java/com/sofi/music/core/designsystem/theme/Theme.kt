@@ -32,6 +32,25 @@ data class BaseThemeColors(
 val LocalAccent: ProvidableCompositionLocal<Color> =
     staticCompositionLocalOf { DefaultAccent }
 
+/**
+ * Glassmorphism user preferences (UC-09 / Fase 7): how strong the glass effect
+ * is and whether legibility overrides the approved mockup look.
+ */
+data class GlassSettings(
+    /** Multiplier over every glass tint/border opacity. 0 = flat surfaces. */
+    val intensity: Float = 1f,
+    /** Raises opacity and borders for contrast-sensitive users. */
+    val highContrast: Boolean = false,
+) {
+    companion object {
+        /** Extra opacity applied when high contrast is enabled. */
+        const val HIGH_CONTRAST_BOOST = 1.6f
+    }
+}
+
+val LocalGlassSettings: ProvidableCompositionLocal<GlassSettings> =
+    staticCompositionLocalOf { GlassSettings() }
+
 val LocalBaseThemeColors: ProvidableCompositionLocal<BaseThemeColors> =
     staticCompositionLocalOf {
         BaseThemeColors(
@@ -55,6 +74,7 @@ fun SoFiTheme(
     baseTheme: BaseTheme = BaseTheme.Midnight,
     customBaseColor: Color? = null,
     accent: Color = DefaultAccent,
+    glassSettings: GlassSettings = GlassSettings(),
     content: @Composable () -> Unit,
 ) {
     val colors = BaseThemeColors(
@@ -80,6 +100,7 @@ fun SoFiTheme(
     CompositionLocalProvider(
         LocalAccent provides accent,
         LocalBaseThemeColors provides colors,
+        LocalGlassSettings provides glassSettings,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Remove
@@ -22,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -40,6 +42,7 @@ import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.BaseTheme
+import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 
@@ -56,6 +59,8 @@ fun SettingsScreen(
     val normalize by viewModel.normalizeVolume.collectAsStateWithLifecycle()
     val cacheLimit by viewModel.cacheLimitMb.collectAsStateWithLifecycle()
     val format by viewModel.downloadFormat.collectAsStateWithLifecycle()
+    val glassIntensity by viewModel.glassIntensity.collectAsStateWithLifecycle()
+    val highContrast by viewModel.highContrast.collectAsStateWithLifecycle()
     val usedBytes by viewModel.cacheUsedBytes.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -185,6 +190,39 @@ fun SettingsScreen(
                         TextButton(onClick = viewModel::clearCache) {
                             Text("Clear cache", color = accent)
                         }
+                    }
+                }
+            }
+
+            item {
+                Section(title = "Glassmorphism", icon = Icons.Default.BlurOn) {
+                    Text(
+                        text = "Intensidad del cristal: ${(glassIntensity * 100).toInt()}%",
+                        color = colors.textPrimary,
+                    )
+                    Slider(
+                        value = glassIntensity,
+                        onValueChange = viewModel::setGlassIntensity,
+                        valueRange = 0f..SettingsStore.MAX_GLASS_INTENSITY,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Alto contraste", color = colors.textPrimary)
+                            Text(
+                                "Más opacidad y bordes para mejorar la legibilidad.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = highContrast,
+                            onCheckedChange = viewModel::setHighContrast,
+                            colors = SwitchDefaults.colors(checkedThumbColor = accent),
+                        )
                     }
                 }
             }

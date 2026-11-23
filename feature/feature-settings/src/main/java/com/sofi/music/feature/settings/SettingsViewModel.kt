@@ -33,6 +33,14 @@ class SettingsViewModel @Inject constructor(
     val downloadFormat: StateFlow<String> = settings.observeDefaultDownloadFormat()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "OPUS")
 
+    // ---------- Personalización (UC-09 / Fase 7) ----------
+
+    val glassIntensity: StateFlow<Float> = settings.observeGlassIntensity()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsStore.DEFAULT_GLASS_INTENSITY)
+
+    val highContrast: StateFlow<Boolean> = settings.observeHighContrast()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     private val _cacheUsedBytes = MutableStateFlow(0L)
     val cacheUsedBytes: StateFlow<Long> = _cacheUsedBytes.asStateFlow()
 
@@ -51,6 +59,14 @@ class SettingsViewModel @Inject constructor(
     fun setCacheLimitMb(mb: Int) = viewModelScope.launch {
         downloads.setCacheLimitMb(mb)
         refreshCacheUsage()
+    }
+
+    fun setGlassIntensity(value: Float) = viewModelScope.launch {
+        settings.setGlassIntensity(value)
+    }
+
+    fun setHighContrast(enabled: Boolean) = viewModelScope.launch {
+        settings.setHighContrast(enabled)
     }
 
     fun clearCache() = viewModelScope.launch {

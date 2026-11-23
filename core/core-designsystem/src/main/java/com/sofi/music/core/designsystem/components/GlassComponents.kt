@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.GlassSettings
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalGlassSettings
 
 data class GlassStyle(
     val cornerRadius: Int = 24,
@@ -58,6 +60,12 @@ fun GlassSurface(
 ) {
     val shape = RoundedCornerShape(style.cornerRadius.dp)
     val base = LocalBaseThemeColors.current
+    val glass = LocalGlassSettings.current
+    // User-facing knobs (Fase 7): intensity scales the glass; high contrast
+    // lifts opacity further so text stays legible over artwork.
+    val boost = glass.intensity * (if (glass.highContrast) GlassSettings.HIGH_CONTRAST_BOOST else 1f)
+    val tint = (style.tintOpacity * boost).coerceIn(0f, 0.9f)
+    val border = (style.borderOpacity * boost).coerceIn(0f, 0.6f)
 
     Box(
         modifier = modifier
@@ -65,13 +73,13 @@ fun GlassSurface(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = style.tintOpacity + 0.03f),
-                        accent.copy(alpha = style.tintOpacity * 0.5f),
+                        Color.White.copy(alpha = (tint + 0.03f).coerceIn(0f, 0.9f)),
+                        accent.copy(alpha = tint * 0.5f),
                         base.glassTint.copy(alpha = 0.35f),
                     ),
                 ),
             )
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = style.borderOpacity)), shape),
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = border)), shape),
         content = content,
     )
 }
@@ -86,14 +94,18 @@ fun GlassChip(
 ) {
     val accent = LocalAccent.current
     val shape = RoundedCornerShape(GlassPresets.Chip.cornerRadius.dp)
+    val glass = LocalGlassSettings.current
+    val boost = glass.intensity * (if (glass.highContrast) GlassSettings.HIGH_CONTRAST_BOOST else 1f)
+    val tint = (GlassPresets.Chip.tintOpacity * boost).coerceIn(0f, 0.9f)
+    val border = (0.12f * boost).coerceIn(0f, 0.6f)
     Box(
         modifier = modifier
             .clip(shape)
             .background(
-                if (selected) accent else Color.White.copy(alpha = GlassPresets.Chip.tintOpacity),
+                if (selected) accent else Color.White.copy(alpha = tint),
             )
             .border(
-                BorderStroke(1.dp, if (selected) accent else Color.White.copy(alpha = 0.12f)),
+                BorderStroke(1.dp, if (selected) accent else Color.White.copy(alpha = border)),
                 shape,
             )
             .clickable(onClick = onClick)
