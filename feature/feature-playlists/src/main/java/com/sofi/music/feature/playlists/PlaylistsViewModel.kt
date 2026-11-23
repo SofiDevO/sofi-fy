@@ -6,7 +6,9 @@ import com.sofi.music.core.media.PlaybackController
 import com.sofi.music.core.model.PlaybackSource
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.SmartPlaylist
+import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
+import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.SmartPlaylistEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +24,7 @@ class PlaylistsViewModel @Inject constructor(
     private val repository: PlaylistRepository,
     private val smartEngine: SmartPlaylistEngine,
     private val controller: PlaybackController,
+    private val libraryRepository: LibraryRepository,
 ) : ViewModel() {
 
     val playlists: StateFlow<List<Playlist>> = repository.observePlaylists()
@@ -36,6 +39,10 @@ class PlaylistsViewModel @Inject constructor(
     val failedSync: StateFlow<Int> = repository.failedSyncCount
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    /** Candidate pool for the song picker: the local library cache. */
+    val candidates: StateFlow<List<Song>> = libraryRepository.observeSongs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun playlist(id: String): Flow<Playlist?> = repository.observePlaylist(id)
 
     fun create(name: String) = viewModelScope.launch { repository.createPlaylist(name) }
@@ -47,6 +54,10 @@ class PlaylistsViewModel @Inject constructor(
     fun remove(id: String) = viewModelScope.launch { repository.deletePlaylist(id) }
 
     fun addSongs(id: String, songIds: List<String>) = viewModelScope.launch {
+        repository.addSongs(id, songIds)
+    }
+
+    fun addToPlaylist(id: String, songIds: List<String>) = viewModelScope.launch {
         repository.addSongs(id, songIds)
     }
 

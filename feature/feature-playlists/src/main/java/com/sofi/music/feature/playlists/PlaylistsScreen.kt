@@ -31,11 +31,13 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -290,6 +292,7 @@ fun PlaylistDetailScreen(
     val accent = LocalAccent.current
     var rename by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
+    var showPicker by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -302,6 +305,9 @@ fun PlaylistDetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showPicker = true }) {
+                        Icon(Icons.Default.Add, "Add songs", tint = colors.textPrimary)
+                    }
                     IconButton(onClick = { newName = playlist?.name.orEmpty(); rename = true }) {
                         Icon(Icons.Default.Edit, "Rename", tint = colors.textPrimary)
                     }
@@ -364,6 +370,20 @@ fun PlaylistDetailScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (showPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showPicker = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = colors.surfaceBase,
+        ) {
+            SongPickerSheet(
+                playlistId = playlistId,
+                viewModel = viewModel,
+                onDismissRequest = { showPicker = false },
+            )
         }
     }
 
