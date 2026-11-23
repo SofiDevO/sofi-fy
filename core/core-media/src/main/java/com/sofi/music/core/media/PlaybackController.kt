@@ -43,6 +43,9 @@ interface PlaybackController {
     fun play()
     fun pause()
     fun togglePlayPause()
+
+    /** Append tracks to the queue without restarting the current playback. */
+    fun addToQueue(tracks: List<PlayableTrack>)
     fun seekToNext()
     fun seekToPrevious()
     fun seekToTimelineIndex(index: Int)

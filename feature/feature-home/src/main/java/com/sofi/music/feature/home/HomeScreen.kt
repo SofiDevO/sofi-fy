@@ -23,7 +23,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
@@ -49,8 +53,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sofi.music.core.designsystem.components.ContextMenuItem
-import com.sofi.music.core.designsystem.components.GlassDropdownMenu
+import com.sofi.music.core.designsystem.components.ActionSheet
+import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
@@ -74,6 +78,8 @@ fun HomeScreen(
     onOpenLayout: () -> Unit = {},
     onPlaylistClick: (String) -> Unit = {},
     onSeeAllPlaylists: () -> Unit = {},
+    onDownloadSong: (Song) -> Unit = {},
+    onDownloadAlbum: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -89,6 +95,11 @@ fun HomeScreen(
     val config by viewModel.homeConfig.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
+    var actionAlbum by remember { mutableStateOf<Album?>(null) }
+    var actionArtist by remember { mutableStateOf<Artist?>(null) }
+    var actionSong by remember { mutableStateOf<Song?>(null) }
+    var actionPlaylist by remember { mutableStateOf<Playlist?>(null) }
+    var addSongTarget by remember { mutableStateOf<Song?>(null) }
 
     Scaffold(modifier = modifier) { padding ->
         LazyColumn(
@@ -131,6 +142,7 @@ fun HomeScreen(
                             songs = rememberContinue(recentlyPlayed),
                             onPlayAt = viewModel::playRecentlyPlayedAt,
                             onAlbumClick = onAlbumClick,
+                            onSongActions = { actionSong = it },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_ARTISTS ->
@@ -141,7 +153,7 @@ fun HomeScreen(
                             artists = favoriteArtists,
                             onArtistClick = onArtistClick,
                             onPlay = { id -> viewModel.playArtist(id) },
-                            onShuffle = { id -> viewModel.playArtist(id, shuffle = true) },
+                            onArtistActions = { actionArtist = it },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.RANDOM_ARTISTS ->
@@ -152,7 +164,7 @@ fun HomeScreen(
                             artists = randomArtists,
                             onArtistClick = onArtistClick,
                             onPlay = { id -> viewModel.playArtist(id) },
-                            onShuffle = { id -> viewModel.playArtist(id, shuffle = true) },
+                            onArtistActions = { actionArtist = it },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.RECENTLY_ADDED ->
@@ -163,7 +175,7 @@ fun HomeScreen(
                             albums = recentlyAdded,
                             onAlbumClick = onAlbumClick,
                             onPlay = { id -> viewModel.playAlbum(id) },
-                            onShuffle = { id -> viewModel.playAlbum(id, shuffle = true) },
+                            onAlbumActions = { actionAlbum = it },
                             onSeeAll = onSeeAllAlbums,
                         )
 
@@ -175,7 +187,7 @@ fun HomeScreen(
                             albums = favoriteAlbums,
                             onAlbumClick = onAlbumClick,
                             onPlay = { id -> viewModel.playAlbum(id) },
-                            onShuffle = { id -> viewModel.playAlbum(id, shuffle = true) },
+                            onAlbumActions = { actionAlbum = it },
                             onSeeAll = onSeeAllAlbums,
                         )
 
@@ -187,6 +199,7 @@ fun HomeScreen(
                             songs = recentlyPlayed,
                             onPlayAt = viewModel::playRecentlyPlayedAt,
                             onAlbumClick = onAlbumClick,
+                            onSongActions = { actionSong = it },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.TOP_SONGS ->
@@ -197,6 +210,7 @@ fun HomeScreen(
                             songs = topSongs,
                             onPlayAt = viewModel::playTopAt,
                             onAlbumClick = onAlbumClick,
+                            onSongActions = { actionSong = it },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.PLAYLISTS ->
@@ -207,7 +221,7 @@ fun HomeScreen(
                             playlists = playlists,
                             onPlaylistClick = onPlaylistClick,
                             onPlay = { viewModel.playPlaylist(it) },
-                            onShuffle = { viewModel.playPlaylist(it, shuffle = true) },
+                            onPlaylistActions = { actionPlaylist = it },
                             onSeeAll = onSeeAllPlaylists,
                         )
 
@@ -221,6 +235,99 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    // ---- Long-press / ⋯ action sheets (R2-5) ----
+    actionSong?.let { song ->
+        ActionSheet(
+            visible = true,
+            title = song.title,
+            onDismissRequest = { actionSong = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.playSong(song) },
+                SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
+                    viewModel.addToQueue(song)
+                },
+                SheetAction("Agregar a playlist", Icons.AutoMirrored.Filled.QueueMusic) {
+                    addSongTarget = song
+                },
+                SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song) },
+                SheetAction("Ir al álbum", Icons.Default.Album, enabled = song.albumId != null) {
+                    song.albumId?.let(onAlbumClick)
+                },
+                SheetAction("Ir al artista", Icons.Default.Person, enabled = song.artistId != null) {
+                    song.artistId?.let(onArtistClick)
+                },
+            ),
+        )
+    }
+
+    actionAlbum?.let { album ->
+        ActionSheet(
+            visible = true,
+            title = album.name,
+            onDismissRequest = { actionAlbum = null },
+            actions = listOf(
+                SheetAction("Ver álbum", Icons.Default.Album) { onAlbumClick(album.id) },
+                SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.playAlbum(album.id) },
+                SheetAction("Reproducción aleatoria", Icons.Default.Shuffle) {
+                    viewModel.playAlbum(album.id, shuffle = true)
+                },
+                SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
+                    viewModel.addAlbumToQueue(album.id)
+                },
+                SheetAction("Descargar", Icons.Default.Download) { onDownloadAlbum(album.id) },
+                SheetAction("Ir al artista", Icons.Default.Person, enabled = album.artistId != null) {
+                    album.artistId?.let(onArtistClick)
+                },
+            ),
+        )
+    }
+
+    actionArtist?.let { artist ->
+        ActionSheet(
+            visible = true,
+            title = artist.name,
+            onDismissRequest = { actionArtist = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.playArtist(artist.id) },
+                SheetAction("Reproducción aleatoria", Icons.Default.Shuffle) {
+                    viewModel.playArtist(artist.id, shuffle = true)
+                },
+                SheetAction("Ir al artista", Icons.Default.Person) { onArtistClick(artist.id) },
+            ),
+        )
+    }
+
+    actionPlaylist?.let { playlist ->
+        ActionSheet(
+            visible = true,
+            title = playlist.name,
+            onDismissRequest = { actionPlaylist = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.playPlaylist(playlist) },
+                SheetAction("Reproducción aleatoria", Icons.Default.Shuffle) {
+                    viewModel.playPlaylist(playlist, shuffle = true)
+                },
+            ),
+        )
+    }
+
+    addSongTarget?.let { song ->
+        ActionSheet(
+            visible = true,
+            title = "Agregar a playlist",
+            onDismissRequest = { addSongTarget = null },
+            actions = if (playlists.isEmpty()) {
+                listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
+            } else {
+                playlists.map { playlist ->
+                    SheetAction(playlist.name, Icons.AutoMirrored.Filled.QueueMusic) {
+                        viewModel.addToPlaylist(playlist.id, song.id)
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -286,7 +393,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
     albums: List<Album>,
     onAlbumClick: (String) -> Unit,
     onPlay: (String) -> Unit,
-    onShuffle: (String) -> Unit,
+    onAlbumActions: (Album) -> Unit,
     onSeeAll: (() -> Unit)? = null,
 ) {
     if (albums.isEmpty()) return
@@ -314,7 +421,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                                 modifier = Modifier.width(150.dp),
                                 onClick = { onAlbumClick(album.id) },
                                 onPlay = { onPlay(album.id) },
-                                onShuffle = { onShuffle(album.id) },
+                                onActions = { onAlbumActions(album) },
                             )
                         }
                     }
@@ -335,7 +442,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                             modifier = Modifier.width(150.dp),
                             onClick = { onAlbumClick(album.id) },
                             onPlay = { onPlay(album.id) },
-                            onShuffle = { onShuffle(album.id) },
+                            onActions = { onAlbumActions(album) },
                         )
                     }
                 }
@@ -357,7 +464,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                                     modifier = Modifier.weight(1f),
                                     onClick = { onAlbumClick(album.id) },
                                     onPlay = { onPlay(album.id) },
-                                    onShuffle = { onShuffle(album.id) },
+                                    onActions = { onAlbumActions(album) },
                                 )
                             }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -375,6 +482,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                         album = album,
                         onClick = { onAlbumClick(album.id) },
                         onPlay = { onPlay(album.id) },
+                        onActions = { onAlbumActions(album) },
                     )
                 }
             }
@@ -389,7 +497,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
     artists: List<Artist>,
     onArtistClick: (String) -> Unit,
     onPlay: (String) -> Unit,
-    onShuffle: (String) -> Unit,
+    onArtistActions: (Artist) -> Unit,
 ) {
     if (artists.isEmpty()) return
     sectionItem(key) { SectionHeader(title = title) }
@@ -404,7 +512,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
                         artist = artist,
                         onClick = { onArtistClick(artist.id) },
                         onPlay = { onPlay(artist.id) },
-                        onShuffle = { onShuffle(artist.id) },
+                        onActions = { onArtistActions(artist) },
                     )
                 }
             }
@@ -420,6 +528,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
                         artist = artist,
                         onClick = { onArtistClick(artist.id) },
                         onPlay = { onPlay(artist.id) },
+                        onActions = { onArtistActions(artist) },
                     )
                 }
             }
@@ -431,6 +540,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
                     artist = artist,
                     onClick = { onArtistClick(artist.id) },
                     onPlay = { onPlay(artist.id) },
+                    onActions = { onArtistActions(artist) },
                 )
             }
         }
@@ -444,6 +554,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     songs: List<Song>,
     onPlayAt: (Int) -> Unit,
     onAlbumClick: (String) -> Unit,
+    onSongActions: (Song) -> Unit,
 ) {
     if (songs.isEmpty()) return
     sectionItem(key) { SectionHeader(title = title) }
@@ -457,7 +568,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                     SongCard(
                         song = song,
                         onPlay = { onPlayAt(songs.indexOf(song)) },
-                        onGoToAlbum = { song.albumId?.let(onAlbumClick) },
+                        onActions = { onSongActions(song) },
                     )
                 }
             }
@@ -468,7 +579,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                 SongRow(
                     song = song,
                     onPlay = { onPlayAt(songs.indexOf(song)) },
-                    onGoToAlbum = { song.albumId?.let(onAlbumClick) },
+                    onActions = { onSongActions(song) },
                 )
             }
         }
@@ -482,7 +593,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
     playlists: List<Playlist>,
     onPlaylistClick: (String) -> Unit,
     onPlay: (Playlist) -> Unit,
-    onShuffle: (Playlist) -> Unit,
+    onPlaylistActions: (Playlist) -> Unit,
     onSeeAll: (() -> Unit)? = null,
 ) {
     if (playlists.isEmpty()) return
@@ -501,7 +612,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
                                 modifier = Modifier.weight(1f),
                                 onClick = { onPlaylistClick(playlist.id) },
                                 onPlay = { onPlay(playlist) },
-                                onShuffle = { onShuffle(playlist) },
+                                onActions = { onPlaylistActions(playlist) },
                             )
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -516,7 +627,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
                     playlist = playlist,
                     onClick = { onPlaylistClick(playlist.id) },
                     onPlay = { onPlay(playlist) },
-                    onShuffle = { onShuffle(playlist) },
+                    onActions = { onPlaylistActions(playlist) },
                 )
             }
         }
@@ -532,7 +643,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
                         modifier = Modifier.width(160.dp),
                         onClick = { onPlaylistClick(playlist.id) },
                         onPlay = { onPlay(playlist) },
-                        onShuffle = { onShuffle(playlist) },
+                        onActions = { onPlaylistActions(playlist) },
                     )
                 }
             }
@@ -591,44 +702,37 @@ private fun AlbumCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onPlay: () -> Unit,
-    onShuffle: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
-    var menu by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = { menu = true },
-                ),
-        ) {
-            ArtworkPlayable(
-                coverUrl = album.coverArtUrl,
-                title = album.name,
-                onPlay = onPlay,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                album.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                album.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
-            ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle() })
-        }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onActions,
+            ),
+    ) {
+        ArtworkPlayable(
+            coverUrl = album.coverArtUrl,
+            title = album.name,
+            onPlay = onPlay,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            album.name,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            album.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -716,38 +820,31 @@ private fun ArtistCircleCard(
     artist: Artist,
     onClick: () -> Unit,
     onPlay: () -> Unit,
-    onShuffle: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        Column(
+    Column(
+        modifier = Modifier
+            .width(104.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onActions),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CoverImage(
+            url = artist.coverArtUrl ?: artist.imageUrl,
+            contentDescription = artist.name,
             modifier = Modifier
-                .width(104.dp)
-                .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CoverImage(
-                url = artist.coverArtUrl ?: artist.imageUrl,
-                contentDescription = artist.name,
-                modifier = Modifier
-                    .size(96.dp)
-                    .clip(CircleShape),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                artist.name,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-        }
-        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
-            ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle() })
-        }
+                .size(96.dp)
+                .clip(CircleShape),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            artist.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -757,14 +854,14 @@ private fun WideArtistCard(
     artist: Artist,
     onClick: () -> Unit,
     onPlay: () -> Unit,
+    onActions: () -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .width(220.dp)
             .height(108.dp)
             .clip(RoundedCornerShape(20.dp))
-            .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
+            .combinedClickable(onClick = onClick, onLongClick = onActions),
     ) {
         CoverImage(
             url = artist.coverArtUrl ?: artist.imageUrl,
@@ -791,9 +888,6 @@ private fun WideArtistCard(
                 .align(Alignment.BottomStart)
                 .padding(14.dp),
         )
-        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
-        }
     }
 }
 
@@ -803,12 +897,13 @@ private fun AlbumRow(
     album: Album,
     onClick: () -> Unit,
     onPlay: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onPlay)
+            .combinedClickable(onClick = onClick, onLongClick = onActions)
             .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -844,12 +939,13 @@ private fun ArtistRow(
     artist: Artist,
     onClick: () -> Unit,
     onPlay: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onPlay)
+            .combinedClickable(onClick = onClick, onLongClick = onActions)
             .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -884,14 +980,13 @@ private fun ArtistRow(
 private fun SongRow(
     song: Song,
     onPlay: () -> Unit,
-    onGoToAlbum: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
-    var menu by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onPlay, onLongClick = { menu = true })
+            .combinedClickable(onClick = onPlay, onLongClick = onActions)
             .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -924,15 +1019,8 @@ private fun SongRow(
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary,
         )
-        IconButton(onClick = { menu = true }) {
+        IconButton(onClick = onActions) {
             Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
-        }
-        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
-            ContextMenuItem("Ir al álbum", Icons.Default.Search, enabled = song.albumId != null, onClick = {
-                menu = false
-                onGoToAlbum()
-            })
         }
     }
 }
@@ -942,40 +1030,30 @@ private fun SongRow(
 private fun SongCard(
     song: Song,
     onPlay: () -> Unit,
-    onGoToAlbum: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        Column(
-            modifier = Modifier
-                .width(150.dp)
-                .combinedClickable(onClick = onPlay, onLongClick = { menu = true }),
-        ) {
-            ArtworkPlayable(coverUrl = song.coverArtUrl, title = song.title, onPlay = onPlay)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                song.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                song.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
-            ContextMenuItem("Ir al álbum", Icons.Default.Search, enabled = song.albumId != null, onClick = {
-                menu = false
-                onGoToAlbum()
-            })
-        }
+    Column(
+        modifier = Modifier
+            .width(150.dp)
+            .combinedClickable(onClick = onPlay, onLongClick = onActions),
+    ) {
+        ArtworkPlayable(coverUrl = song.coverArtUrl, title = song.title, onPlay = onPlay)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            song.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            song.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -986,35 +1064,28 @@ private fun PlaylistCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onPlay: () -> Unit,
-    onShuffle: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
-    var menu by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = { menu = true }),
-        ) {
-            ArtworkPlayable(coverUrl = playlist.coverArtUrl, title = playlist.name, onPlay = onPlay)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                playlist.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "${playlist.songCount} canciones",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary,
-            )
-        }
-        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
-            ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle() })
-        }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onActions),
+    ) {
+        ArtworkPlayable(coverUrl = playlist.coverArtUrl, title = playlist.name, onPlay = onPlay)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            playlist.name,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "${playlist.songCount} canciones",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+        )
     }
 }
 
@@ -1024,14 +1095,13 @@ private fun PlaylistRow(
     playlist: Playlist,
     onClick: () -> Unit,
     onPlay: () -> Unit,
-    onShuffle: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
-    var menu by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+            .combinedClickable(onClick = onClick, onLongClick = onActions)
             .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1057,12 +1127,8 @@ private fun PlaylistRow(
                 color = colors.textSecondary,
             )
         }
-        IconButton(onClick = { menu = true }) {
+        IconButton(onClick = onActions) {
             Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
-        }
-        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay() })
-            ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle() })
         }
     }
 }

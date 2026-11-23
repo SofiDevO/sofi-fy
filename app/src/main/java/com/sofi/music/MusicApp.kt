@@ -157,6 +157,8 @@ fun MusicApp(
                         onOpenLayout = { navController.navigate(Routes.HOME_LAYOUT) },
                         onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
                         onSeeAllPlaylists = { navigateTab(navController, Routes.PLAYLISTS) },
+                        onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
+                        onDownloadAlbum = { albumId -> downloadSheetVm.openAlbum(albumId, "", "") },
                     )
                 }
 
@@ -171,6 +173,7 @@ fun MusicApp(
                         onDownloadsClick = { navController.navigate(Routes.DOWNLOADS) },
                         onPlaylistsClick = { navController.navigate(Routes.PLAYLISTS) },
                         onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
+                        onDownloadAlbum = { albumId -> downloadSheetVm.openAlbum(albumId, "", "") },
                     )
                 }
 

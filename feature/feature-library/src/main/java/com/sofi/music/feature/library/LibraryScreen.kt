@@ -68,9 +68,9 @@ import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.GridSize
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.ViewMode
-import com.sofi.music.core.designsystem.components.ContextMenuItem
+import com.sofi.music.core.designsystem.components.ActionSheet
+import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.components.GlassChip
-import com.sofi.music.core.designsystem.components.GlassDropdownMenu
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
@@ -87,6 +87,7 @@ fun LibraryScreen(
     onDownloadsClick: () -> Unit = {},
     onPlaylistsClick: () -> Unit = {},
     onDownloadSong: (Song) -> Unit = {},
+    onDownloadAlbum: (String) -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -94,7 +95,11 @@ fun LibraryScreen(
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
+    var actionSong by remember { mutableStateOf<Song?>(null) }
+    var actionAlbum by remember { mutableStateOf<Album?>(null) }
+    var addSongTarget by remember { mutableStateOf<Song?>(null) }
 
     Scaffold(
         modifier = modifier,
@@ -210,15 +215,13 @@ fun LibraryScreen(
                             gridSize = uiState.gridSize,
                             bottomPadding = bottomPadding,
                             onClick = onAlbumClick,
-                            onPlay = { viewModel.playAlbum(it) },
-                            onShuffle = { viewModel.playAlbum(it, shuffle = true) },
-                            onGoToArtist = { artistId -> artistId?.let(onArtistClick) },
+                            onActions = { actionAlbum = it },
                         )
                         ViewMode.LIST -> AlbumList(
                             albums = albums,
                             bottomPadding = bottomPadding,
                             onClick = onAlbumClick,
-                            onPlay = { viewModel.playAlbum(it) },
+                            onActions = { actionAlbum = it },
                         )
                     }
                     LibraryTab.ARTISTS -> ArtistList(artists, bottomPadding, onArtistClick)
@@ -226,12 +229,84 @@ fun LibraryScreen(
                         songs = songs,
                         bottomPadding = bottomPadding,
                         onPlayAt = { index -> viewModel.playSongs(songs, index) },
-                        onDownload = { song -> onDownloadSong(song) },
+                        onActions = { actionSong = it },
                     )
                     LibraryTab.GENRES -> GenreList(genres, bottomPadding)
                 }
             }
         }
+    }
+
+    // ---- Long-press / ⋯ action sheets (R2-5) ----
+    actionSong?.let { song ->
+        ActionSheet(
+            visible = true,
+            title = song.title,
+            onDismissRequest = { actionSong = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) {
+                    viewModel.playSongs(listOf(song), 0)
+                },
+                SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
+                    viewModel.addToQueue(song)
+                },
+                SheetAction("Agregar a playlist", Icons.AutoMirrored.Filled.QueueMusic) {
+                    addSongTarget = song
+                },
+                SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song) },
+                SheetAction(
+                    "Ir al álbum",
+                    Icons.Default.Album,
+                    enabled = song.albumId != null,
+                ) { song.albumId?.let(onAlbumClick) },
+                SheetAction(
+                    "Ir al artista",
+                    Icons.Default.Person,
+                    enabled = song.artistId != null,
+                ) { song.artistId?.let(onArtistClick) },
+            ),
+        )
+    }
+
+    actionAlbum?.let { album ->
+        ActionSheet(
+            visible = true,
+            title = album.name,
+            onDismissRequest = { actionAlbum = null },
+            actions = listOf(
+                SheetAction("Ver álbum", Icons.Default.Album) { onAlbumClick(album.id) },
+                SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.playAlbum(album.id) },
+                SheetAction("Reproducción aleatoria", Icons.Default.Shuffle) {
+                    viewModel.playAlbum(album.id, shuffle = true)
+                },
+                SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
+                    viewModel.addAlbumToQueue(album.id)
+                },
+                SheetAction("Descargar", Icons.Default.Download) { onDownloadAlbum(album.id) },
+                SheetAction(
+                    "Ir al artista",
+                    Icons.Default.Person,
+                    enabled = album.artistId != null,
+                ) { album.artistId?.let(onArtistClick) },
+            ),
+        )
+    }
+
+    addSongTarget?.let { song ->
+        ActionSheet(
+            visible = true,
+            title = "Agregar a playlist",
+            onDismissRequest = { addSongTarget = null },
+            actions = if (playlists.isEmpty()) {
+                listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
+            } else {
+                playlists.map { playlist ->
+                    SheetAction(playlist.name, Icons.AutoMirrored.Filled.QueueMusic) {
+                        viewModel.addToPlaylist(playlist.id, song.id)
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -249,9 +324,7 @@ private fun AlbumGrid(
     gridSize: GridSize,
     bottomPadding: Dp,
     onClick: (String) -> Unit,
-    onPlay: (String) -> Unit,
-    onShuffle: (String) -> Unit,
-    onGoToArtist: (String?) -> Unit,
+    onActions: (Album) -> Unit,
 ) {
     val columns = when (gridSize) {
         GridSize.SMALL -> 3
@@ -265,53 +338,40 @@ private fun AlbumGrid(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(albums, key = { it.id }) { album ->
-            var menu by remember { mutableStateOf(false) }
-            Box(modifier = Modifier.aspectRatio(0.85f)) {
-                GlassSurface(
-                    style = GlassPresets.Card,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .combinedClickable(
-                            onClick = { onClick(album.id) },
-                            onLongClick = { menu = true },
-                        ),
-                ) {
-                    Column {
-                        CoverImage(
-                            url = album.coverArtUrl,
-                            contentDescription = album.name,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-                        )
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Text(
-                                album.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = LocalBaseThemeColors.current.textPrimary,
-                            )
-                            Text(
-                                album.artist,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = LocalBaseThemeColors.current.textSecondary,
-                            )
-                        }
-                    }
-                }
-                GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    ContextMenuItem("Reproducir", Icons.Default.PlayArrow, onClick = { menu = false; onPlay(album.id) })
-                    ContextMenuItem("Aleatorio", Icons.Default.Shuffle, onClick = { menu = false; onShuffle(album.id) })
-                    ContextMenuItem(
-                        "Ir al artista",
-                        Icons.Default.Person,
-                        enabled = album.artistId != null,
-                        onClick = { menu = false; onGoToArtist(album.artistId) },
+            GlassSurface(
+                style = GlassPresets.Card,
+                modifier = Modifier
+                    .aspectRatio(0.85f)
+                    .combinedClickable(
+                        onClick = { onClick(album.id) },
+                        onLongClick = { onActions(album) },
+                    ),
+            ) {
+                Column {
+                    CoverImage(
+                        url = album.coverArtUrl,
+                        contentDescription = album.name,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
                     )
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text(
+                            album.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = LocalBaseThemeColors.current.textPrimary,
+                        )
+                        Text(
+                            album.artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = LocalBaseThemeColors.current.textSecondary,
+                        )
+                    }
                 }
             }
         }
@@ -324,7 +384,7 @@ private fun AlbumList(
     albums: List<Album>,
     bottomPadding: Dp,
     onClick: (String) -> Unit,
-    onPlay: (String) -> Unit,
+    onActions: (Album) -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
@@ -336,7 +396,7 @@ private fun AlbumList(
                     .fillMaxWidth()
                     .combinedClickable(
                         onClick = { onClick(album.id) },
-                        onLongClick = { onPlay(album.id) },
+                        onLongClick = { onActions(album) },
                     )
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -429,7 +489,7 @@ private fun SongList(
     songs: List<Song>,
     bottomPadding: Dp,
     onPlayAt: (Int) -> Unit,
-    onDownload: (Song) -> Unit,
+    onActions: (Song) -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
     LazyColumn(
@@ -437,13 +497,12 @@ private fun SongList(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
-            var menu by remember { mutableStateOf(false) }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .combinedClickable(
                         onClick = { onPlayAt(index) },
-                        onLongClick = { menu = true },
+                        onLongClick = { onActions(song) },
                     )
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -478,18 +537,8 @@ private fun SongList(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                IconButton(onClick = { menu = true }) {
+                IconButton(onClick = { onActions(song) }) {
                     Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
-                }
-                GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    ContextMenuItem(
-                        "Reproducir", Icons.Default.PlayArrow,
-                        onClick = { menu = false; onPlayAt(index) },
-                    )
-                    ContextMenuItem(
-                        "Descargar", Icons.Default.Download,
-                        onClick = { menu = false; onDownload(song) },
-                    )
                 }
             }
         }

@@ -8,9 +8,11 @@ import com.sofi.music.core.model.SortOrder
 import com.sofi.music.core.model.ViewMode
 import com.sofi.music.core.media.PlaybackController
 import com.sofi.music.core.model.PlaybackSource
+import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.ProviderManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +48,7 @@ data class LibraryUiState(
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val repository: LibraryRepository,
+    private val playlistRepository: PlaylistRepository,
     private val controller: PlaybackController,
     providerManager: ProviderManager,
 ) : ViewModel() {
@@ -65,6 +68,10 @@ class LibraryViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val genres = repository.observeGenres()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Targets for the "add to playlist" action sheet. */
+    val playlists: StateFlow<List<Playlist>> = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val uiState: StateFlow<LibraryUiState> = combine(
@@ -148,6 +155,20 @@ class LibraryViewModel @Inject constructor(
             controller.loadMedia(tracks, start, PlaybackSource.ALBUM)
             if (shuffle) controller.setShuffleEnabled(true)
         }
+    }
+
+    /** Context-menu actions shared by songs and albums. */
+    fun addToQueue(song: Song) = controller.addToQueue(listOf(song.toPlayable()))
+
+    fun addAlbumToQueue(albumId: String) {
+        viewModelScope.launch {
+            val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch
+            controller.addToQueue(pair.second.map { it.toPlayable() })
+        }
+    }
+
+    fun addToPlaylist(playlistId: String, songId: String) {
+        viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(songId)) }
     }
 
     fun dismissMessage() = uiStateInternal.update { it.copy(message = null) }

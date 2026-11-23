@@ -55,9 +55,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sofi.music.core.designsystem.components.ContextMenuItem
+import com.sofi.music.core.designsystem.components.ActionSheet
 import com.sofi.music.core.designsystem.components.GlassChip
-import com.sofi.music.core.designsystem.components.GlassDropdownMenu
+import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
@@ -89,6 +89,7 @@ fun PlaylistsScreen(
     var newName by remember { mutableStateOf("") }
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
     var renameName by remember { mutableStateOf("") }
+    var actionPlaylist by remember { mutableStateOf<Playlist?>(null) }
     val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(
@@ -169,11 +170,7 @@ fun PlaylistsScreen(
                         PlaylistRow(
                             playlist = playlist,
                             onClick = { onOpenPlaylist(playlist.id) },
-                            onPlay = { viewModel.play(playlist) },
-                            onShuffle = { viewModel.shuffle(playlist) },
-                            onDownload = { viewModel.download(playlist) },
-                            onRename = { renameName = playlist.name; renameTarget = playlist },
-                            onRemove = { viewModel.remove(playlist.id) },
+                            onActions = { actionPlaylist = playlist },
                         )
                     }
                     PlaylistTab.LOCAL.ordinal -> itemsIndexed(
@@ -183,11 +180,7 @@ fun PlaylistsScreen(
                         PlaylistRow(
                             playlist = playlist,
                             onClick = { onOpenPlaylist(playlist.id) },
-                            onPlay = { viewModel.play(playlist) },
-                            onShuffle = { viewModel.shuffle(playlist) },
-                            onDownload = { viewModel.download(playlist) },
-                            onRename = { renameName = playlist.name; renameTarget = playlist },
-                            onRemove = { viewModel.remove(playlist.id) },
+                            onActions = { actionPlaylist = playlist },
                         )
                     }
                     else -> itemsIndexed(smart, key = { _, item -> item.id }) { _, smart ->
@@ -256,6 +249,28 @@ fun PlaylistsScreen(
             dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancelar") } },
         )
     }
+
+    actionPlaylist?.let { playlist ->
+        ActionSheet(
+            visible = true,
+            title = playlist.name,
+            onDismissRequest = { actionPlaylist = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.play(playlist) },
+                SheetAction("Aleatorio", Icons.Default.Shuffle) { viewModel.shuffle(playlist) },
+                SheetAction(
+                    "Descargar para offline",
+                    Icons.Default.Download,
+                    enabled = playlist.songCount > 0,
+                ) { viewModel.download(playlist) },
+                SheetAction("Renombrar", Icons.Default.Edit) {
+                    renameName = playlist.name
+                    renameTarget = playlist
+                },
+                SheetAction("Eliminar", Icons.Default.Delete) { viewModel.remove(playlist.id) },
+            ),
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -263,79 +278,48 @@ fun PlaylistsScreen(
 private fun PlaylistRow(
     playlist: Playlist,
     onClick: () -> Unit,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-    onDownload: () -> Unit,
-    onRename: () -> Unit,
-    onRemove: () -> Unit,
+    onActions: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
-    var menu by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        GlassSurface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = { menu = true },
-                ),
+    GlassSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onActions,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.size(52.dp)) {
-                    CoverImage(
-                        url = playlist.coverArtUrl,
-                        contentDescription = playlist.name,
-                        modifier = Modifier.fillMaxSize(),
-                        cornerRadius = 12,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        playlist.name,
-                        color = colors.textPrimary,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "${playlist.songCount} song(s)",
-                        color = colors.textSecondary,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                SyncBadge(playlist.syncState)
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
-                }
+            Box(modifier = Modifier.size(52.dp)) {
+                CoverImage(
+                    url = playlist.coverArtUrl,
+                    contentDescription = playlist.name,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 12,
+                )
             }
-        }
-
-        GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            ContextMenuItem(
-                "Reproducir", Icons.Default.PlayArrow,
-                onClick = { menu = false; onPlay() },
-            )
-            ContextMenuItem(
-                "Aleatorio", Icons.Default.Shuffle,
-                onClick = { menu = false; onShuffle() },
-            )
-            ContextMenuItem(
-                "Descargar para offline", Icons.Default.Download,
-                enabled = playlist.songCount > 0,
-                onClick = { menu = false; onDownload() },
-            )
-            ContextMenuItem(
-                "Renombrar", Icons.Default.Edit,
-                onClick = { menu = false; onRename() },
-            )
-            ContextMenuItem(
-                "Eliminar", Icons.Default.Delete,
-                onClick = { menu = false; onRemove() },
-            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    playlist.name,
+                    color = colors.textPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${playlist.songCount} song(s)",
+                    color = colors.textSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            SyncBadge(playlist.syncState)
+            IconButton(onClick = onActions) {
+                Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
+            }
         }
     }
 }

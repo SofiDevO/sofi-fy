@@ -282,6 +282,19 @@ class PlayerHolder @Inject constructor(
         if (player.isPlaying) player.pause() else play()
     }
 
+    override fun addToQueue(tracks: List<PlayableTrack>) {
+        if (tracks.isEmpty()) return
+        // Nothing loaded yet: behave like a normal play instead of an invisible
+        // queue (the user pressed "add to queue" expecting sound eventually).
+        if (_queue.value.isEmpty()) {
+            loadMedia(tracks, 0, PlaybackSource.SONG_CLICK)
+            return
+        }
+        player.addMediaItems(tracks.map { it.toMediaItem() })
+        _queue.value = _queue.value + tracks
+        heavySave()
+    }
+
     override fun seekToNext() = player.seekToNext()
 
     override fun seekToPrevious() {

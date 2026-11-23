@@ -149,6 +149,24 @@ class HomeViewModel @Inject constructor(
 
     fun toggleShuffle(on: Boolean) = controller.setShuffleEnabled(on)
 
+    // ---------- Context-menu actions (R2-5) ----------
+
+    fun playSong(song: Song) =
+        controller.loadMedia(listOf(song.toPlayable()), 0, PlaybackSource.SONG_CLICK)
+
+    fun addToQueue(song: Song) = controller.addToQueue(listOf(song.toPlayable()))
+
+    fun addAlbumToQueue(albumId: String) {
+        viewModelScope.launch {
+            val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch
+            controller.addToQueue(pair.second.map { it.toPlayable() })
+        }
+    }
+
+    fun addToPlaylist(playlistId: String, songId: String) {
+        viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(songId)) }
+    }
+
     /**
      * User name for the greeting: derived from the first configured provider's
      * account. NEVER hardcode names — the app targets the general public.
