@@ -30,3 +30,6 @@ Thumbs.db
 # Signed keys
 *.jks
 *.keystore
+
+# Accidentally committed SDK dump (2026-11-23)
+/~
