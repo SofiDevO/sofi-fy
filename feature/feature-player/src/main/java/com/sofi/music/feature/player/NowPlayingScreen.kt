@@ -189,6 +189,7 @@ fun NowPlayingScreen(
             // R2-11: bigger square cover (~84% width on 360dp) with a small radius.
             // P1-5: tap → lyrics, long-press → actions, horizontal swipe → skip track.
             var swipeX by remember { mutableFloatStateOf(0f) }
+            var swipeTriggered by remember { mutableStateOf(false) }
             val skipThreshold = with(LocalDensity.current) { 72.dp.toPx() }
 
             Box(contentAlignment = Alignment.Center) {
@@ -224,15 +225,29 @@ fun NowPlayingScreen(
                         }
                         .pointerInput(current.trackId) {
                             detectHorizontalDragGestures(
+                                onDragStart = { swipeTriggered = false },
                                 onDragEnd = {
-                                    if (swipeX > skipThreshold) viewModel.next()
-                                    else if (swipeX < -skipThreshold) viewModel.previous()
+                                    if (!swipeTriggered) {
+                                        if (swipeX > skipThreshold) viewModel.nextTrack()
+                                        else if (swipeX < -skipThreshold) viewModel.previousTrack()
+                                    }
                                     swipeX = 0f
+                                    swipeTriggered = false
                                 },
-                                onDragCancel = { swipeX = 0f },
+                                onDragCancel = { swipeX = 0f; swipeTriggered = false },
                             ) { change, dragAmount ->
                                 change.consume()
                                 swipeX += dragAmount
+                                // P0-20: trigger once per gesture when threshold is crossed.
+                                if (!swipeTriggered) {
+                                    if (swipeX > skipThreshold) {
+                                        swipeTriggered = true
+                                        viewModel.nextTrack()
+                                    } else if (swipeX < -skipThreshold) {
+                                        swipeTriggered = true
+                                        viewModel.previousTrack()
+                                    }
+                                }
                             }
                         },
                 ) {

@@ -319,6 +319,10 @@ class PlayerHolder @Inject constructor(
     }
 
     override fun play() {
+        // P0-22: ensure the player is prepared before playing. After app
+        // restart, restoreIfIdle() loads items but the player may not be
+        // in a playable state yet.
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
         ensureServiceAlive()
     }
@@ -346,6 +350,16 @@ class PlayerHolder @Inject constructor(
 
     override fun seekToPrevious() {
         if (player.contentPosition > 3_000) player.seekTo(0) else player.seekToPrevious()
+    }
+
+    // P0-20: swipe gestures must ALWAYS change tracks, never restart the
+    // current one. seekToPrevious() restarts if >3s into the track.
+    override fun nextTrack() {
+        if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+    }
+
+    override fun previousTrack() {
+        if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
     }
 
     override fun seekToTimelineIndex(index: Int) {
@@ -383,6 +397,9 @@ class PlayerHolder @Inject constructor(
      * Cold-start restore (playback-position-persist-restore): snapshot FIRST,
      * then enqueue with RESTORE (no autoplay). Index must point at the saved
      * track or the whole queue shifts.
+     *
+     * P0-22: if the player can't be prepared (e.g. stream URLs expired),
+     * clear the state so the mini player hides instead of showing a dead track.
      */
     suspend fun restoreIfIdle() {
         if (player.mediaItemCount > 0) return
@@ -391,6 +408,12 @@ class PlayerHolder @Inject constructor(
             ?.let { id -> saved.tracks.indexOfFirst { it.trackId == id } }
             ?.takeIf { it >= 0 } ?: 0
         loadMedia(saved.tracks, index, PlaybackSource.RESTORE, saved.positionMs)
+        // P0-22: verify the player actually loaded media. If not, clear state.
+        if (player.mediaItemCount == 0) {
+            _nowPlaying.value = null
+            _queue.value = emptyList()
+            _currentIndex.value = -1
+        }
     }
 
     // ---------- Helpers ----------

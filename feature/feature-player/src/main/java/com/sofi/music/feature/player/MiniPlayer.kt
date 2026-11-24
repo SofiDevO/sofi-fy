@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +68,8 @@ fun MiniPlayer(
     // inside the glass surface and keeps working because drags are consumed here.
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
+    // P0-20: debounce flag to prevent multiple triggers from a single swipe.
+    var swipeTriggered by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -82,15 +85,29 @@ fun MiniPlayer(
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
+                    onDragStart = { swipeTriggered = false },
                     onDragEnd = {
-                        if (swipeOffset > swipeThreshold) viewModel.next()
-                        else if (swipeOffset < -swipeThreshold) viewModel.previous()
+                        if (!swipeTriggered) {
+                            if (swipeOffset > swipeThreshold) viewModel.nextTrack()
+                            else if (swipeOffset < -swipeThreshold) viewModel.previousTrack()
+                        }
                         swipeOffset = 0f
+                        swipeTriggered = false
                     },
-                    onDragCancel = { swipeOffset = 0f },
+                    onDragCancel = { swipeOffset = 0f; swipeTriggered = false },
                 ) { change, dragAmount ->
                     change.consume()
                     swipeOffset += dragAmount
+                    // P0-20: trigger once per gesture when threshold is crossed.
+                    if (!swipeTriggered) {
+                        if (swipeOffset > swipeThreshold) {
+                            swipeTriggered = true
+                            viewModel.nextTrack()
+                        } else if (swipeOffset < -swipeThreshold) {
+                            swipeTriggered = true
+                            viewModel.previousTrack()
+                        }
+                    }
                 }
             },
     ) {

@@ -103,8 +103,13 @@ fun MusicApp(
 
     val nowPlaying by holder.nowPlaying.collectAsStateWithLifecycle()
     val isPlaying by holder.isPlaying.collectAsStateWithLifecycle()
+    val queueSize by holder.queue.collectAsStateWithLifecycle()
     val onAuthScreen = currentDestination?.hierarchy?.any { it.route == Routes.AUTH } == true
     val onNowPlaying = currentDestination?.route == Routes.NOW_PLAYING
+
+    // P0-22: only show the mini player when there's an active playback session
+    // (media items loaded), not just a stale nowPlaying reference.
+    val hasActivePlayback = nowPlaying != null && queueSize.isNotEmpty()
 
     // POST_NOTIFICATIONS: contextual request on first real playback (API 33+)
     val context = LocalContext.current
@@ -122,7 +127,7 @@ fun MusicApp(
         }
     }
 
-    val hasMiniPlayer = nowPlaying != null && !onNowPlaying
+    val hasMiniPlayer = hasActivePlayback && !onNowPlaying
     // Keeps the last scroll item above the floating player/bottom bar overlay.
     val bottomPadding = when {
         hasMiniPlayer && showBottomBar -> 196.dp
@@ -307,7 +312,7 @@ fun MusicApp(
                     .windowInsetsPadding(WindowInsets.navigationBars),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (nowPlaying != null && !onNowPlaying) {
+                    if (hasActivePlayback && !onNowPlaying) {
                         MiniPlayer(
                             onExpand = { navController.navigate(Routes.NOW_PLAYING) },
                             modifier = Modifier.padding(bottom = 8.dp),

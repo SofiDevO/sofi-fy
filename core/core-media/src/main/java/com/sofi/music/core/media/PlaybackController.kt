@@ -48,6 +48,10 @@ interface PlaybackController {
     fun addToQueue(tracks: List<PlayableTrack>)
     fun seekToNext()
     fun seekToPrevious()
+
+    /** P0-20: always change track (for swipe gestures). Never restarts current. */
+    fun nextTrack()
+    fun previousTrack()
     fun seekToTimelineIndex(index: Int)
     fun seekTo(positionMs: Long)
     fun removeAt(index: Int)

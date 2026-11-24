@@ -58,6 +58,9 @@ class PlayerViewModel @Inject constructor(
     fun togglePlayPause() = controller.togglePlayPause()
     fun next() = controller.seekToNext()
     fun previous() = controller.seekToPrevious()
+    // P0-20: swipe gestures use these — always change track, never restart.
+    fun nextTrack() = controller.nextTrack()
+    fun previousTrack() = controller.previousTrack()
     fun seekTo(positionMs: Long) = controller.seekTo(positionMs)
     fun toggleShuffle() = controller.setShuffleEnabled(!shuffleEnabled.value)
     fun cycleRepeat() = controller.cycleRepeatMode()
