@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -56,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -405,27 +408,40 @@ fun PlaylistDetailScreen(
             contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
         ) {
             item(key = "head") {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    GlassIconButton(
-                        icon = Icons.Default.PlayArrow,
-                        contentDescription = "Reproducir playlist",
-                        onClick = { viewModel.play(current) },
-                        size = 44,
-                        filled = true,
+                    // P0-35: server cover, or a mosaic built from the songs' artwork.
+                    PlaylistCover(
+                        playlist = current,
+                        modifier = Modifier
+                            .size(180.dp)
+                            .clip(RoundedCornerShape(14.dp)),
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        "${current.songCount} canciones",
-                        color = colors.textSecondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    SyncBadge(current.syncState)
+                    Spacer(Modifier.size(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlassIconButton(
+                            icon = Icons.Default.PlayArrow,
+                            contentDescription = "Reproducir playlist",
+                            onClick = { viewModel.play(current) },
+                            size = 44,
+                            filled = true,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "${current.songCount} canciones",
+                            color = colors.textSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        SyncBadge(current.syncState)
+                    }
                 }
             }
 
@@ -621,5 +637,65 @@ fun PlaylistDetailScreen(
             },
             dismissButton = { TextButton(onClick = { rename = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+/**
+ * P0-35: playlist artwork.
+ *  - Uses the server-provided cover when available.
+ *  - Otherwise builds a 2×2 mosaic from the songs' artwork (up to 4 distinct).
+ *  - Falls back to a glass placeholder with a playlist icon when no art exists.
+ */
+@Composable
+private fun PlaylistCover(playlist: Playlist, modifier: Modifier = Modifier) {
+    val serverCover = playlist.coverArtUrl?.takeIf { it.isNotBlank() }
+    if (serverCover != null) {
+        CoverImage(
+            url = serverCover,
+            contentDescription = playlist.name,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val covers = remember(playlist.songs) {
+        playlist.songs.mapNotNull { it.coverArtUrl }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(4)
+    }
+
+    when {
+        covers.isEmpty() -> GlassSurface(modifier = modifier) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                    contentDescription = null,
+                    tint = LocalBaseThemeColors.current.textSecondary,
+                    modifier = Modifier.size(48.dp),
+                )
+            }
+        }
+
+        covers.size == 1 -> CoverImage(
+            url = covers.first(),
+            contentDescription = playlist.name,
+            modifier = modifier,
+        )
+
+        else -> {
+            // Repeat the available covers to fill all 4 mosaic cells.
+            val cells = List(4) { index -> covers[index % covers.size] }
+            Column(modifier = modifier) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    CoverImage(cells[0], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
+                    CoverImage(cells[1], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
+                }
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    CoverImage(cells[2], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
+                    CoverImage(cells[3], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
+                }
+            }
+        }
     }
 }
