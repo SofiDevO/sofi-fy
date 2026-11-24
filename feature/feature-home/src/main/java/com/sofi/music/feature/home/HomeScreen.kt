@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
@@ -106,6 +107,8 @@ fun HomeScreen(
     var actionSong by remember { mutableStateOf<Song?>(null) }
     var actionPlaylist by remember { mutableStateOf<Playlist?>(null) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
 
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
@@ -347,7 +350,11 @@ fun HomeScreen(
             visible = true,
             title = "Agregar a playlist",
             onDismissRequest = { addSongTarget = null },
-            actions = if (playlists.isEmpty()) {
+            actions = listOf(
+                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                    showCreatePlaylist = true
+                }
+            ) + if (playlists.isEmpty()) {
                 listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
             } else {
                 playlists.map { playlist ->
@@ -355,6 +362,40 @@ fun HomeScreen(
                         viewModel.addToPlaylist(playlist.id, song.id)
                     }
                 }
+            },
+        )
+    }
+
+    // P0-13: dialog to create a new playlist and add the song to it.
+    if (showCreatePlaylist && addSongTarget != null) {
+        val song = addSongTarget!!
+        val dialogAccent = LocalAccent.current
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCreatePlaylist = false },
+            title = { Text("Crear playlist nueva") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Nombre de la playlist") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    if (newPlaylistName.isNotBlank()) {
+                        viewModel.createPlaylistWithSong(newPlaylistName.trim(), song.id)
+                        newPlaylistName = ""
+                        showCreatePlaylist = false
+                        addSongTarget = null
+                    }
+                }) { Text("Crear", color = dialogAccent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showCreatePlaylist = false
+                    newPlaylistName = ""
+                }) { Text("Cancelar") }
             },
         )
     }

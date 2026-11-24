@@ -181,5 +181,13 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(songId)) }
     }
 
+    /** P0-13: create a new playlist and add a song to it in one step. */
+    fun createPlaylistWithSong(name: String, songId: String) {
+        viewModelScope.launch {
+            val playlist = playlistRepository.createPlaylist(name)
+            playlistRepository.addSongs(playlist.id, listOf(songId))
+        }
+    }
+
     fun dismissMessage() = uiStateInternal.update { it.copy(message = null) }
 }

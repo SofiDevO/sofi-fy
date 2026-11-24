@@ -214,6 +214,14 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(songId)) }
     }
 
+    /** P0-13: create a new playlist and add a song to it in one step. */
+    fun createPlaylistWithSong(name: String, songId: String) {
+        viewModelScope.launch {
+            val playlist = playlistRepository.createPlaylist(name)
+            playlistRepository.addSongs(playlist.id, listOf(songId))
+        }
+    }
+
     /**
      * User name for the greeting: derived from the first configured provider's
      * account. NEVER hardcode names — the app targets the general public.
