@@ -116,8 +116,16 @@ class HomeViewModel @Inject constructor(
 
     fun moveSection(index: Int, delta: Int) = persist(_homeConfig.value.move(index, delta))
 
-    fun toggleSection(type: HomeSectionType) =
-        persist(_homeConfig.value.update(type) { it.copy(enabled = !it.enabled) })
+    /**
+     * P1-1: the Home can never be left with zero visible sections — ignore the
+     * toggle when this is the last enabled one.
+     */
+    fun toggleSection(type: HomeSectionType) {
+        val current = _homeConfig.value
+        val target = current.sections.firstOrNull { it.type == type } ?: return
+        if (target.enabled && current.sections.count { it.enabled } <= 1) return
+        persist(current.update(type) { it.copy(enabled = !it.enabled) })
+    }
 
     fun setSectionStyle(type: HomeSectionType, style: HomeSectionStyle) =
         persist(_homeConfig.value.update(type) { it.copy(style = style) })
