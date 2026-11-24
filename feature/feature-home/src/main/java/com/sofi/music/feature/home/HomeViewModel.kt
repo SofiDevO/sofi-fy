@@ -122,6 +122,9 @@ class HomeViewModel @Inject constructor(
     fun setSectionStyle(type: HomeSectionType, style: HomeSectionStyle) =
         persist(_homeConfig.value.update(type) { it.copy(style = style) })
 
+    fun setSectionSize(type: HomeSectionType, size: com.sofi.music.core.model.HomeSectionSize) =
+        persist(_homeConfig.value.update(type) { it.copy(size = size) })
+
     fun resetLayout() = persist(HomeSectionConfig.defaults)
 
     private fun persist(config: HomeSectionConfig) {

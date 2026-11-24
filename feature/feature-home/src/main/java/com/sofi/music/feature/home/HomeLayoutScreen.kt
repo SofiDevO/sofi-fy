@@ -104,6 +104,7 @@ fun HomeLayoutScreen(
                     onMoveDown = { viewModel.moveSection(index, +1) },
                     onToggle = { viewModel.toggleSection(section.type) },
                     onStyle = { viewModel.setSectionStyle(section.type, it) },
+                    onSize = { viewModel.setSectionSize(section.type, it) },
                 )
             }
 
@@ -126,6 +127,7 @@ private fun SectionEditor(
     onMoveDown: () -> Unit,
     onToggle: () -> Unit,
     onStyle: (com.sofi.music.core.model.HomeSectionStyle) -> Unit,
+    onSize: (com.sofi.music.core.model.HomeSectionSize) -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
     GlassSurface(modifier = Modifier.fillMaxWidth()) {
@@ -177,6 +179,21 @@ private fun SectionEditor(
                             label = style.label,
                             selected = section.style == style,
                             onClick = { onStyle(style) },
+                        )
+                    }
+                }
+
+                // P1-4: density/size per section.
+                Spacer(Modifier.size(8.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    com.sofi.music.core.model.HomeSectionSize.entries.forEach { size ->
+                        GlassChip(
+                            label = size.label,
+                            selected = section.size == size,
+                            onClick = { onSize(size) },
                         )
                     }
                 }

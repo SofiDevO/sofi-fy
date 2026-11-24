@@ -42,10 +42,26 @@ enum class HomeSectionStyle(val label: String) {
     LIST("Lista"),
 }
 
+/** Density/size of a section's cards (P1-4). */
+enum class HomeSectionSize(
+    val label: String,
+    /** Grid columns. */
+    val gridColumns: Int,
+    /** Card width for carousel/banner lists, in dp. */
+    val cardWidthDp: Int,
+    /** Diameter of circular artist bubbles, in dp. */
+    val circleDp: Int,
+) {
+    COMPACT("Compacto", gridColumns = 3, cardWidthDp = 120, circleDp = 84),
+    REGULAR("Normal", gridColumns = 2, cardWidthDp = 150, circleDp = 104),
+    LARGE("Grande", gridColumns = 1, cardWidthDp = 190, circleDp = 124),
+}
+
 data class HomeSection(
     val type: HomeSectionType,
     val style: HomeSectionStyle,
     val enabled: Boolean = true,
+    val size: HomeSectionSize = HomeSectionSize.REGULAR,
 )
 
 data class HomeSectionConfig(val sections: List<HomeSection>) {
@@ -64,9 +80,12 @@ data class HomeSectionConfig(val sections: List<HomeSection>) {
     fun update(type: HomeSectionType, transform: (HomeSection) -> HomeSection): HomeSectionConfig =
         copy(sections = sections.map { if (it.type == type) transform(it) else it })
 
-    /** Dependency-free codec: "TYPE,STYLE,0|1;..." — keeps DataStore simple. */
+    /**
+     * Dependency-free codec: "TYPE,STYLE,0|1,SIZE;..." — keeps DataStore simple.
+     * Older 3-field strings (pre-size) still decode with the default size.
+     */
     fun encode(): String = sections.joinToString(";") { section ->
-        "${section.type.name},${section.style.name},${if (section.enabled) 1 else 0}"
+        "${section.type.name},${section.style.name},${if (section.enabled) 1 else 0},${section.size.name}"
     }
 
     companion object {
@@ -94,7 +113,11 @@ data class HomeSectionConfig(val sections: List<HomeSection>) {
                     ?: return@mapNotNull null
                 val style = HomeSectionStyle.entries.firstOrNull { it.name == pieces[1].trim() }
                     ?: return@mapNotNull null
-                HomeSection(type, style, pieces[2].trim() == "1")
+                // Optional 4th field keeps configs saved before P1-4 working.
+                val size = pieces.getOrNull(3)
+                    ?.let { rawSize -> HomeSectionSize.entries.firstOrNull { it.name == rawSize.trim() } }
+                    ?: HomeSectionSize.REGULAR
+                HomeSection(type, style, pieces[2].trim() == "1", size)
             }
             if (parsed.isEmpty()) return defaults
             // Append sections introduced by a newer app version without a migration.

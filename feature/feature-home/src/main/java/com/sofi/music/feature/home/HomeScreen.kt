@@ -145,6 +145,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             songs = rememberContinue(recentlyPlayed),
                             onPlayAt = viewModel::playRecentlyPlayedAt,
                             onAlbumClick = onAlbumClick,
@@ -156,6 +157,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             artists = favoriteArtists,
                             onArtistClick = onArtistClick,
                             onPlay = { id -> viewModel.playArtist(id) },
@@ -167,6 +169,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             artists = randomArtists,
                             onArtistClick = onArtistClick,
                             onPlay = { id -> viewModel.playArtist(id) },
@@ -178,6 +181,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             albums = recentlyAdded,
                             onAlbumClick = onAlbumClick,
                             onPlay = { id -> viewModel.playAlbum(id) },
@@ -190,6 +194,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             albums = favoriteAlbums,
                             onAlbumClick = onAlbumClick,
                             onPlay = { id -> viewModel.playAlbum(id) },
@@ -202,6 +207,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             songs = recentlyPlayed,
                             onPlayAt = viewModel::playRecentlyPlayedAt,
                             onAlbumClick = onAlbumClick,
@@ -213,6 +219,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             songs = topSongs,
                             onPlayAt = viewModel::playTopAt,
                             onAlbumClick = onAlbumClick,
@@ -224,6 +231,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             playlists = playlists,
                             onPlaylistClick = onPlaylistClick,
                             onPlay = { viewModel.playPlaylist(it) },
@@ -390,6 +398,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
     key: String,
     title: String,
     style: HomeSectionStyle,
+    size: com.sofi.music.core.model.HomeSectionSize,
     albums: List<Album>,
     onAlbumClick: (String) -> Unit,
     onPlay: (String) -> Unit,
@@ -418,7 +427,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                         items(rest, key = { it.id }) { album ->
                             AlbumCard(
                                 album = album,
-                                modifier = Modifier.width(150.dp),
+                                modifier = Modifier.width(size.cardWidthDp.dp),
                                 onClick = { onAlbumClick(album.id) },
                                 onPlay = { onPlay(album.id) },
                                 onActions = { onAlbumActions(album) },
@@ -439,7 +448,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                     items(albums, key = { it.id }) { album ->
                         AlbumCard(
                             album = album,
-                            modifier = Modifier.width(150.dp),
+                            modifier = Modifier.width(size.cardWidthDp.dp),
                             onClick = { onAlbumClick(album.id) },
                             onPlay = { onPlay(album.id) },
                             onActions = { onAlbumActions(album) },
@@ -456,7 +465,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    albums.take(6).chunked(2).forEach { row ->
+                    albums.take(6).chunked(size.gridColumns).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             row.forEach { album ->
                                 AlbumCard(
@@ -467,7 +476,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                                     onActions = { onAlbumActions(album) },
                                 )
                             }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                            repeat(size.gridColumns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -494,6 +503,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
     key: String,
     title: String,
     style: HomeSectionStyle,
+    size: com.sofi.music.core.model.HomeSectionSize,
     artists: List<Artist>,
     onArtistClick: (String) -> Unit,
     onPlay: (String) -> Unit,
@@ -513,6 +523,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
                         onClick = { onArtistClick(artist.id) },
                         onPlay = { onPlay(artist.id) },
                         onActions = { onArtistActions(artist) },
+                        bubbleSizeDp = size.circleDp,
                     )
                 }
             }
@@ -551,6 +562,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     key: String,
     title: String,
     style: HomeSectionStyle,
+    size: com.sofi.music.core.model.HomeSectionSize,
     songs: List<Song>,
     onPlayAt: (Int) -> Unit,
     onAlbumClick: (String) -> Unit,
@@ -590,6 +602,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
     key: String,
     title: String,
     style: HomeSectionStyle,
+    size: com.sofi.music.core.model.HomeSectionSize,
     playlists: List<Playlist>,
     onPlaylistClick: (String) -> Unit,
     onPlay: (Playlist) -> Unit,
@@ -821,11 +834,12 @@ private fun ArtistCircleCard(
     onClick: () -> Unit,
     onPlay: () -> Unit,
     onActions: () -> Unit,
+    bubbleSizeDp: Int = 104,
 ) {
     val colors = LocalBaseThemeColors.current
     Column(
         modifier = Modifier
-            .width(104.dp)
+            .width(bubbleSizeDp.dp)
             .combinedClickable(onClick = onClick, onLongClick = onActions),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -833,7 +847,7 @@ private fun ArtistCircleCard(
             url = artist.coverArtUrl ?: artist.imageUrl,
             contentDescription = artist.name,
             modifier = Modifier
-                .size(96.dp)
+                .size((bubbleSizeDp - 8).dp)
                 .clip(CircleShape),
         )
         Spacer(Modifier.height(8.dp))
