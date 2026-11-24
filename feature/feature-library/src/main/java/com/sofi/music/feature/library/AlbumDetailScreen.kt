@@ -199,43 +199,43 @@ fun AlbumDetailScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Action row
+                    // Action row — P0-30: smaller, minimalist sizing (play 40 / secondary 36).
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         GlassIconButton(
                             icon = Icons.Default.PlayArrow,
                             contentDescription = "Play all",
                             onClick = { viewModel.playAt(0) },
-                            size = 48,
+                            size = 40,
                             filled = true,
                         )
                         GlassIconButton(
                             icon = Icons.Default.Shuffle,
                             contentDescription = "Shuffle",
                             onClick = { viewModel.shufflePlay() },
-                            size = 44,
+                            size = 36,
                         )
                         GlassIconButton(
                             icon = Icons.Default.Download,
                             contentDescription = "Download album",
                             onClick = onDownloadAlbum,
-                            size = 44,
+                            size = 36,
                         )
                         GlassIconButton(
                             icon = if (album.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Favorite",
                             onClick = { viewModel.toggleFavorite() },
-                            size = 44,
+                            size = 36,
                             filled = album.isFavorite,
                         )
                         GlassIconButton(
                             icon = Icons.Default.MoreVert,
                             contentDescription = "More",
-                            onClick = { viewModel.toggleFavorite() },
-                            size = 44,
+                            onClick = { showCoverMenu = true },
+                            size = 36,
                         )
                     }
 
