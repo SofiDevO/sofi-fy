@@ -107,42 +107,35 @@ fun AlbumDetailScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
         ) {
-            // ---- Header: back row ----
-            item(key = "header-bar") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = 38)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        album.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = LocalBaseThemeColors.current.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
+            // P0-29: no duplicate title at the top; the back button floats over
+            // the cover (absolute top-left) to save vertical space.
             // ---- Cover ----
             item(key = "cover") {
-                // P0-27: square, max 8dp radius, object-fit contain (no crop) + long-press menu.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .padding(horizontal = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .combinedClickable(onLongClick = { showCoverMenu = true }) {},
-                ) {
-                    CoverImage(
-                        url = album.coverArtUrl,
-                        contentDescription = album.name,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // P0-27: square, max 8dp radius, object-fit contain (no crop) + long-press menu.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .padding(horizontal = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .combinedClickable(onLongClick = { showCoverMenu = true }) {},
+                    ) {
+                        CoverImage(
+                            url = album.coverArtUrl,
+                            contentDescription = album.name,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Volver",
+                        onClick = onBack,
+                        size = 38,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp),
                     )
                 }
             }
