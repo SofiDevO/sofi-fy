@@ -460,20 +460,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
     onAlbumActions: (Album) -> Unit,
     onSeeAll: (() -> Unit)? = null,
 ) {
-    // P0-6: always render the section header, even when the list is empty
-    // (during initial sync). The content renders below when data arrives.
-    if (albums.isEmpty()) {
-        sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
-        sectionItem(key = "$key-empty") {
-            Text(
-                text = "Cargando álbumes…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalBaseThemeColors.current.textSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-        }
-        return
-    }
+    // P0-14: hide empty sections completely (product decision).
+    // Only show when there's data; user-enabled state is checked by the caller.
+    if (albums.isEmpty()) return
     when (style) {
         HomeSectionStyle.BANNER -> {
             // First album as a wide banner, the rest as a carousel.
@@ -577,19 +566,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
     onPlay: (String) -> Unit,
     onArtistActions: (Artist) -> Unit,
 ) {
-    // P0-6: always render the section header, even when the list is empty.
-    if (artists.isEmpty()) {
-        sectionItem(key) { SectionHeader(title = title) }
-        sectionItem(key = "$key-empty") {
-            Text(
-                text = "Cargando artistas…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalBaseThemeColors.current.textSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-        }
-        return
-    }
+    // P0-14: hide empty sections completely.
+    if (artists.isEmpty()) return
     sectionItem(key) { SectionHeader(title = title) }
     when (style) {
         HomeSectionStyle.ROUND -> sectionItem(key = "$key-round") {
@@ -648,19 +626,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     onAlbumClick: (String) -> Unit,
     onSongActions: (Song) -> Unit,
 ) {
-    // P0-6: always render the section header, even when the list is empty.
-    if (songs.isEmpty()) {
-        sectionItem(key) { SectionHeader(title = title) }
-        sectionItem(key = "$key-empty") {
-            Text(
-                text = "Cargando canciones…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalBaseThemeColors.current.textSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-        }
-        return
-    }
+    // P0-14: hide empty sections completely.
+    if (songs.isEmpty()) return
     sectionItem(key) { SectionHeader(title = title) }
     if (style == HomeSectionStyle.CAROUSEL) {
         sectionItem(key = "$key-row") {
@@ -701,19 +668,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
     onPlaylistActions: (Playlist) -> Unit,
     onSeeAll: (() -> Unit)? = null,
 ) {
-    // P0-6: always render the section header, even when the list is empty.
-    if (playlists.isEmpty()) {
-        sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
-        sectionItem(key = "$key-empty") {
-            Text(
-                text = "Cargando playlists…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalBaseThemeColors.current.textSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-        }
-        return
-    }
+    // P0-14: hide empty sections completely.
+    if (playlists.isEmpty()) return
     sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
     when (style) {
         HomeSectionStyle.GRID -> sectionItem(key = "$key-grid") {
@@ -774,19 +730,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
     style: HomeSectionStyle,
     genres: List<Genre>,
 ) {
-    // P0-6: always render the section header, even when the list is empty.
-    if (genres.isEmpty()) {
-        sectionItem(key) { SectionHeader(title = title) }
-        sectionItem(key = "$key-empty") {
-            Text(
-                text = "Cargando géneros…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalBaseThemeColors.current.textSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-        }
-        return
-    }
+    // P0-14: hide empty sections completely.
+    if (genres.isEmpty()) return
     sectionItem(key) { SectionHeader(title = title) }
     when (style) {
         HomeSectionStyle.GRID -> sectionItem(key = "$key-grid") {
