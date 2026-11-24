@@ -94,31 +94,41 @@ class AuthViewModel @Inject constructor(
                 SelectedProvider.JELLYFIN -> ProviderType.JELLYFIN
                 SelectedProvider.LOCAL -> ProviderType.LOCAL
             }
-            when (val result = providerManager.connect(
-                type = type,
-                serverUrl = state.serverUrl.trim(),
-                username = if (state.useApiKey) null else state.username.ifBlank { null },
-                password = if (state.useApiKey) null else state.password.ifBlank { null },
-                apiKey = state.apiKey.takeIf { state.useApiKey }?.ifBlank { null },
-                displayName = state.providerName,
-            )) {
-                is Result.Success -> {
-                    // P0-5: show "Estamos importando tu biblioteca" while syncing.
-                    _uiState.update { it.copy(isLoading = false, isImporting = true, errorMessage = null) }
-                    viewModelScope.launch {
-                        try {
-                            libraryRepository.syncAll()
-                        } finally {
-                            _uiState.update {
-                                it.copy(isImporting = false, connectedProvider = result.data, errorMessage = null)
+            try {
+                when (val result = providerManager.connect(
+                    type = type,
+                    serverUrl = state.serverUrl.trim(),
+                    username = if (state.useApiKey) null else state.username.ifBlank { null },
+                    password = if (state.useApiKey) null else state.password.ifBlank { null },
+                    apiKey = state.apiKey.takeIf { state.useApiKey }?.ifBlank { null },
+                    displayName = state.providerName,
+                )) {
+                    is Result.Success -> {
+                        // P0-5: show "Estamos importando tu biblioteca" while syncing.
+                        _uiState.update { it.copy(isLoading = false, isImporting = true, errorMessage = null) }
+                        viewModelScope.launch {
+                            try {
+                                libraryRepository.syncAll()
+                            } catch (e: Exception) {
+                                // Sync failure is non-fatal: the provider is connected.
+                                _uiState.update { it.copy(errorMessage = "Sync warning: ${e.message}") }
+                            } finally {
+                                _uiState.update {
+                                    it.copy(isImporting = false, connectedProvider = result.data, errorMessage = null)
+                                }
                             }
                         }
                     }
+                    is Result.Error -> _uiState.update {
+                        it.copy(isLoading = false, errorMessage = "Connection failed: ${result.exception.message}")
+                    }
+                    Result.Loading -> Unit
                 }
-                is Result.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "Connection failed: ${result.exception.message}")
+            } catch (e: Exception) {
+                // P0-12: catch ALL exceptions so the button never silently fails.
+                _uiState.update {
+                    it.copy(isLoading = false, errorMessage = "Connection error: ${e.message ?: "unknown"}")
                 }
-                Result.Loading -> Unit
             }
         }
     }

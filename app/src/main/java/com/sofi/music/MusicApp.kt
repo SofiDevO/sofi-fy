@@ -152,8 +152,9 @@ fun MusicApp(
                             nullable = true
                         },
                     ),
-                ) {
-                    val providerType = backStackEntry?.arguments?.getString("providerType")
+                ) { navBackStackEntry ->
+                    // Use the route's own NavBackStackEntry, not the global one.
+                    val providerType = navBackStackEntry.arguments?.getString("providerType")
                     AuthRoute(
                         onConnected = {
                             navController.navigate(Routes.HOME) {
