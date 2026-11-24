@@ -67,12 +67,26 @@ import kotlinx.coroutines.launch
 @Composable
 fun AuthScreen(
     onConnected: () -> Unit,
+    providerType: String? = null,
     viewModel: AuthViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
+
+    // P0-8: preselect the provider chip when arriving from AddMusicScreen.
+    LaunchedEffect(providerType) {
+        if (providerType != null) {
+            val selected = when (providerType) {
+                "NAVIDROME" -> SelectedProvider.NAVIDROME
+                "JELLYFIN" -> SelectedProvider.JELLYFIN
+                "LOCAL" -> SelectedProvider.LOCAL
+                else -> null
+            }
+            selected?.let { viewModel.selectProvider(it) }
+        }
+    }
 
     LaunchedEffect(uiState.connectedProvider) {
         if (uiState.connectedProvider != null) onConnected()

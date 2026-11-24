@@ -8,6 +8,6 @@ import androidx.compose.runtime.Composable
  * when a provider was saved on a previous run).
  */
 @Composable
-fun AuthRoute(onConnected: () -> Unit) {
-    AuthScreen(onConnected = onConnected)
+fun AuthRoute(onConnected: () -> Unit, providerType: String? = null) {
+    AuthScreen(onConnected = onConnected, providerType = providerType)
 }

@@ -224,6 +224,9 @@ class HomeViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Exposed for the "Add music +" empty state (P0-8). */
+    val providers = providerManager.providers
+
     val greeting: String
         get() {
             val hour = java.time.LocalTime.now(java.time.ZoneId.systemDefault()).hour

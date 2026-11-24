@@ -10,7 +10,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 
 object Routes {
-    const val AUTH = "auth"
+    const val AUTH = "auth?providerType={providerType}"
+    const val ADD_MUSIC = "add_music"
     const val HOME = "home"
     const val HOME_LAYOUT = "home_layout"
     const val LIBRARY = "library"
@@ -28,6 +29,7 @@ object Routes {
     fun album(albumId: String) = "album/$albumId"
     fun artist(artistId: String) = "artist/$artistId"
     fun playlist(playlistId: String) = "playlist/$playlistId"
+    fun auth(providerType: String) = "auth?providerType=$providerType"
 
     /** R2-6: every "Ver más ›" opens the dedicated full list for its section. */
     fun seeAll(sectionType: com.sofi.music.core.model.HomeSectionType): String =

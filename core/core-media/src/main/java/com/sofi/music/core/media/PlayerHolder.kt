@@ -2,6 +2,7 @@ package com.sofi.music.core.media
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -363,7 +364,15 @@ class PlayerHolder @Inject constructor(
 
     private fun ensureServiceAlive() {
         runCatching {
-            appContext.startService(Intent(appContext, MusicPlaybackService::class.java))
+            // On Android 8+, foreground services must be started with
+            // startForegroundService() and the service must call startForeground()
+            // within 5 seconds, otherwise the system kills it and playback stops.
+            val intent = Intent(appContext, MusicPlaybackService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                appContext.startForegroundService(intent)
+            } else {
+                appContext.startService(intent)
+            }
         }
     }
 }

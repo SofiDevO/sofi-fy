@@ -2,6 +2,7 @@ package com.sofi.music.feature.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Icon
@@ -81,6 +83,7 @@ fun HomeScreen(
     onPlaylistClick: (String) -> Unit = {},
     onDownloadSong: (Song) -> Unit = {},
     onDownloadAlbum: (String) -> Unit = {},
+    onAddMusic: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -96,6 +99,8 @@ fun HomeScreen(
     val config by viewModel.homeConfig.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
+    val providers by viewModel.providers.collectAsStateWithLifecycle()
+    val noProviders = providers.isEmpty()
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
     var actionArtist by remember { mutableStateOf<Artist?>(null) }
     var actionSong by remember { mutableStateOf<Song?>(null) }
@@ -122,6 +127,15 @@ fun HomeScreen(
                     userName = userName,
                     onSearch = onSearch,
                 )
+            }
+
+            // P0-8: when no providers configured, show prominent "Add music +" card
+            if (noProviders) {
+                item(key = "add_music") {
+                    AddMusicCard(
+                        onClick = onAddMusic,
+                    )
+                }
             }
 
             config.enabledSections.forEach { section ->
@@ -1248,4 +1262,55 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItem(
     content: @Composable () -> Unit,
 ) {
     item(key = key) { content() }
+}
+
+/** P0-8: "Add music +" card shown when no providers are configured. */
+@Composable
+private fun AddMusicCard(
+    onClick: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+            .background(
+                Color.White.copy(alpha = 0.06f),
+                androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            )
+            .border(
+                1.dp,
+                Color.White.copy(alpha = 0.12f),
+                androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(40.dp),
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Agregar música +",
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.textPrimary,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Conecta un servidor o tu biblioteca local para comenzar.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+        }
+    }
 }

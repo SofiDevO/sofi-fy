@@ -57,6 +57,7 @@ import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import com.sofi.music.core.media.PlayerHolder
+import com.sofi.music.feature.auth.AddMusicScreen
 import com.sofi.music.feature.auth.AuthRoute
 import com.sofi.music.feature.downloads.DownloadSheet
 import com.sofi.music.feature.downloads.DownloadSheetViewModel
@@ -83,8 +84,9 @@ fun MusicApp(
     holder: PlayerHolder,
     authenticated: Boolean = false,
 ) {
-    // Captured once: the graph must not rebuild if the flag changes later.
-    val startDestination = remember { if (authenticated) Routes.HOME else Routes.AUTH }
+    // P0-8: first screen is always Home. When no providers are configured,
+    // Home shows an "Add music +" button that opens AddMusicScreen.
+    val startDestination = remember { Routes.HOME }
     val navController = rememberNavController()
     // Real backdrop blur source (Haze): the nav content is blurred behind the
     // floating mini player and bottom bar.
@@ -142,12 +144,39 @@ fun MusicApp(
                     .fillMaxSize()
                     .hazeSource(hazeState),
             ) {
-                composable(Routes.AUTH) {
-                    AuthRoute(onConnected = {
-                        navController.navigate(Routes.HOME) {
-                            popUpTo(Routes.AUTH) { inclusive = true }
-                        }
-                    })
+                composable(
+                    route = Routes.AUTH,
+                    arguments = listOf(
+                        androidx.navigation.navArgument("providerType") {
+                            type = androidx.navigation.NavType.StringType
+                            nullable = true
+                        },
+                    ),
+                ) {
+                    val providerType = backStackEntry?.arguments?.getString("providerType")
+                    AuthRoute(
+                        onConnected = {
+                            navController.navigate(Routes.HOME) {
+                                popUpTo(Routes.AUTH) { inclusive = true }
+                            }
+                        },
+                        providerType = providerType,
+                    )
+                }
+
+                composable(Routes.ADD_MUSIC) {
+                    AddMusicScreen(
+                        onAddServer = { type ->
+                            navController.navigate(Routes.auth(type.name)) {
+                                popUpTo(Routes.ADD_MUSIC) { inclusive = true }
+                            }
+                        },
+                        onSkip = {
+                            navController.navigate(Routes.HOME) {
+                                popUpTo(Routes.ADD_MUSIC) { inclusive = true }
+                            }
+                        },
+                    )
                 }
 
                 composable(Routes.HOME) {
@@ -159,6 +188,7 @@ fun MusicApp(
                         onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
                         onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
                         onDownloadAlbum = { albumId -> downloadSheetVm.openAlbum(albumId, "", "") },
+                        onAddMusic = { navController.navigate(Routes.ADD_MUSIC) },
                     )
                 }
 

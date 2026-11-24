@@ -1,8 +1,14 @@
 package com.sofi.music.core.media
 
 import android.app.PendingIntent
+import android.app.Service
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaNotification
@@ -38,12 +44,33 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Create the notification channel (mandatory on Android 8+). Without it,
+        // startForeground() fails silently and the service is killed by the system
+        // when the app leaves the foreground, stopping playback.
+        createNotificationChannel()
         // Track-completion side effects (play count + server scrobble) are
         // wired once, at the service boundary — the only consumer.
         serviceScope.launch {
             holder.trackEnded.collect { songId ->
                 runCatching { statsSink.get().onTrackPlayed(songId) }
             }
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.playback_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Playback controls and current track info"
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                enableVibration(false)
+                enableLights(false)
+            }
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.createNotificationChannel(channel)
         }
     }
 
