@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -117,6 +118,11 @@ fun NowPlayingScreen(
     var showShare by remember { mutableStateOf(false) }
     val shareSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showArtworkActions by remember { mutableStateOf(false) }
+    // P0-19: playlist picker opened from the artwork action sheet.
+    var addSongTarget by remember { mutableStateOf<PlayableTrack?>(null) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
 
     val current = track ?: run { onBack(); return }
 
@@ -418,7 +424,80 @@ fun NowPlayingScreen(
                     "Compartir",
                     Icons.Default.Share,
                 ) { showShare = true },
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    "Agregar a playlist",
+                    Icons.AutoMirrored.Filled.QueueMusic,
+                ) {
+                    showArtworkActions = false
+                    addSongTarget = current
+                },
             ),
+        )
+    }
+
+    // P0-19: playlist picker — same flow as Home (P0-13).
+    addSongTarget?.let { song ->
+        com.sofi.music.core.designsystem.components.ActionSheet(
+            visible = true,
+            title = "Agregar a playlist",
+            onDismissRequest = { addSongTarget = null },
+            actions = listOf(
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    "Crear playlist nueva",
+                    Icons.Default.Add,
+                ) { showCreatePlaylist = true },
+            ) + if (playlists.isEmpty()) {
+                listOf(
+                    com.sofi.music.core.designsystem.components.SheetAction(
+                        "No hay playlists",
+                        Icons.AutoMirrored.Filled.QueueMusic,
+                        enabled = false,
+                    ) {},
+                )
+            } else {
+                playlists.map { playlist ->
+                    com.sofi.music.core.designsystem.components.SheetAction(
+                        playlist.name,
+                        Icons.AutoMirrored.Filled.QueueMusic,
+                    ) {
+                        viewModel.addToPlaylist(playlist.id, song.trackId)
+                        addSongTarget = null
+                    }
+                }
+            },
+        )
+    }
+
+    // P0-19: dialog to create a new playlist and add the current track.
+    if (showCreatePlaylist && addSongTarget != null) {
+        val song = addSongTarget!!
+        val dialogAccent = LocalAccent.current
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCreatePlaylist = false },
+            title = { Text("Crear playlist nueva") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Nombre de la playlist") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    if (newPlaylistName.isNotBlank()) {
+                        viewModel.createPlaylistWithSong(newPlaylistName.trim(), song.trackId)
+                        newPlaylistName = ""
+                        showCreatePlaylist = false
+                        addSongTarget = null
+                    }
+                }) { Text("Crear", color = dialogAccent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showCreatePlaylist = false
+                }) { Text("Cancelar", color = dialogAccent) }
+            },
         )
     }
 }

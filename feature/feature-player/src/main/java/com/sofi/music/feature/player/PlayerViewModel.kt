@@ -22,6 +22,7 @@ import javax.inject.Inject
 class PlayerViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val libraryRepository: com.sofi.music.core.providers.LibraryRepository,
+    private val playlistRepository: com.sofi.music.core.providers.PlaylistRepository,
     private val extractor: ArtworkColorExtractor,
     private val accentState: DynamicAccentState,
 ) : ViewModel() {
@@ -67,6 +68,24 @@ class PlayerViewModel @Inject constructor(
     fun playQueueIndex(index: Int) =
         controller.loadMedia(queue.value, index, com.sofi.music.core.model.PlaybackSource.QUEUE_TAP)
     fun removeFromQueue(index: Int) = controller.removeAt(index)
+
+    // ---------- P0-19: playlists from the NowPlaying action sheet ----------
+
+    val playlists: StateFlow<List<com.sofi.music.core.model.Playlist>> =
+        playlistRepository.observePlaylists()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addToPlaylist(playlistId: String, trackId: String) {
+        viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(trackId)) }
+    }
+
+    /** P0-19: create a new playlist and add the current track in one step. */
+    fun createPlaylistWithSong(name: String, trackId: String) {
+        viewModelScope.launch {
+            val playlist = playlistRepository.createPlaylist(name)
+            playlistRepository.addSongs(playlist.id, listOf(trackId))
+        }
+    }
 
     /** Optimistic favorite against the Room cache + provider sync (UC-06). */
     suspend fun isFavorite(trackId: String): Boolean =
