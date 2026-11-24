@@ -254,8 +254,8 @@ private fun LyricsList(
                         scaleX = scale
                         scaleY = scale
                         this.alpha = alpha
-                        // GPU layer for transform/opacity (avoids layout reflows).
-                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                        // P0-17: removed CompositingStrategy.Offscreen — it adds
+                        // GPU overhead per line without visual benefit here.
                     }
                     .then(
                         if (targetBlur > 0f) Modifier.blur(targetBlur.dp)

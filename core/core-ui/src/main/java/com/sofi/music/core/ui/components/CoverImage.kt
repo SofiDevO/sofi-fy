@@ -25,6 +25,8 @@ fun CoverImage(
     modifier: Modifier = Modifier,
     cornerRadius: Int = 12,
     contentScale: ContentScale = ContentScale.Crop,
+    // P0-17: request a size hint so Coil downsamples large images for small views.
+    sizeHint: Int = 0,
 ) {
     val context = LocalContext.current
     AsyncImage(
@@ -33,6 +35,11 @@ fun CoverImage(
             // Stable cache key: the artwork id (not the full URL with random salt).
             .memoryCacheKey(stableCacheKey(url))
             .diskCacheKey(stableCacheKey(url))
+            .apply {
+                if (sizeHint > 0) {
+                    size(sizeHint, sizeHint)
+                }
+            }
             .build(),
         contentDescription = contentDescription,
         modifier = modifier.clip(RoundedCornerShape(cornerRadius.dp)),

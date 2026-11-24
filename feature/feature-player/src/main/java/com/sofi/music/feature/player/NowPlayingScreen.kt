@@ -645,16 +645,22 @@ private fun MarqueeText(
     val overflowPx = (textWidth - boxWidth).coerceAtLeast(0)
     val needsScroll = overflowPx > 0 && boxWidth > 0
 
+    // P0-17: only run the marquee animation when text actually overflows.
+    // Running it unconditionally wastes GPU/CPU on every title.
     val transition = rememberInfiniteTransition(label = "marquee")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "offset",
-    )
+    val progress by if (needsScroll) {
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "offset",
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
 
     Box(
         modifier = modifier

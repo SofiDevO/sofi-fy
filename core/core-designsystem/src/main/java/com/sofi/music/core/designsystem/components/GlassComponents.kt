@@ -95,7 +95,9 @@ fun GlassSurface(
                         base.glassTint.copy(alpha = (0.22f * boost).coerceIn(0f, 0.85f)),
                     ),
                 ),
-                blurRadius = (26 * boost).dp,
+                // P0-17: reduce blur from 26dp to 16dp — significant GPU savings
+                // with minimal visual difference on glass surfaces.
+                blurRadius = (16 * boost).dp,
                 fallbackTint = HazeTint(
                     base.surfaceBase.copy(alpha = 0.86f),
                 ),

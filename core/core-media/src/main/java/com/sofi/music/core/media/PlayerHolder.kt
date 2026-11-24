@@ -255,10 +255,12 @@ class PlayerHolder @Inject constructor(
         progressJob = scope.launch {
             var sinceSaveMs = 0L
             while (isActive) {
-                delay(100)
+                // P0-17: 200ms (5Hz) instead of 100ms (10Hz) — half the
+                // recompositions with no perceptible UI difference.
+                delay(200)
                 _position.value = player.contentPosition
                 publishDuration(player.contentDuration)
-                sinceSaveMs += 100
+                sinceSaveMs += 200
                 if (sinceSaveMs >= 5_000L) {
                     sinceSaveMs = 0
                     val id = player.currentMediaItem?.mediaId
