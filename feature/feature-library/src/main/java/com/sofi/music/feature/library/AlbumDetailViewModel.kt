@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -40,6 +41,16 @@ class AlbumDetailViewModel @Inject constructor(
     val songs: StateFlow<List<Song>> = repository
         .observeAlbumWithSongs(albumId)
         .map { it?.second ?: emptyList() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** P1-14: other albums from the same artist (for "More from artist"). */
+    val moreAlbums: StateFlow<List<Album>> = repository
+        .observeAlbumWithSongs(albumId)
+        .map { pair ->
+            val artistId = pair?.first?.artistId ?: return@map emptyList()
+            repository.observeAlbumsOfArtist(artistId).first()
+                .filter { it.id != albumId }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
@@ -72,6 +83,33 @@ class AlbumDetailViewModel @Inject constructor(
             startIndex = index,
             source = com.sofi.music.core.model.PlaybackSource.ALBUM,
         )
+    }
+
+    /** P1-14: shuffle the album (random start + shuffle mode on). */
+    fun shufflePlay() {
+        val songs = songs.value
+        if (songs.isEmpty()) return
+        val start = songs.indices.random()
+        controller.loadMedia(
+            tracks = songs.map { it.toPlayable() },
+            startIndex = start,
+            source = com.sofi.music.core.model.PlaybackSource.ALBUM,
+        )
+        controller.setShuffleEnabled(true)
+    }
+
+    /** P1-14: play a single song (from the track action sheet). */
+    fun playSong(song: Song) {
+        controller.loadMedia(
+            tracks = listOf(song.toPlayable()),
+            startIndex = 0,
+            source = com.sofi.music.core.model.PlaybackSource.SONG_CLICK,
+        )
+    }
+
+    /** P1-14: append a song to the current queue. */
+    fun addToQueue(song: Song) {
+        controller.addToQueue(listOf(song.toPlayable()))
     }
 
     fun toggleFavorite() {
