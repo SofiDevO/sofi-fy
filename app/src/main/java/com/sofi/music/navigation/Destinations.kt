@@ -28,6 +28,21 @@ object Routes {
     fun album(albumId: String) = "album/$albumId"
     fun artist(artistId: String) = "artist/$artistId"
     fun playlist(playlistId: String) = "playlist/$playlistId"
+
+    /** R2-6: every "Ver más ›" opens the dedicated full list for its section. */
+    fun seeAll(sectionType: com.sofi.music.core.model.HomeSectionType): String =
+        when (sectionType) {
+            com.sofi.music.core.model.HomeSectionType.FAVORITE_ALBUMS,
+            com.sofi.music.core.model.HomeSectionType.FEATURED,
+            -> "see_all/albums"
+            com.sofi.music.core.model.HomeSectionType.RECENTLY_ADDED -> "see_all/recently_added"
+            com.sofi.music.core.model.HomeSectionType.FAVORITE_ARTISTS -> "see_all/artists"
+            com.sofi.music.core.model.HomeSectionType.RANDOM_ARTISTS -> "see_all/random_artists"
+            com.sofi.music.core.model.HomeSectionType.PLAYLISTS -> "see_all/playlists"
+            com.sofi.music.core.model.HomeSectionType.TOP_SONGS -> "see_all/top_songs"
+            com.sofi.music.core.model.HomeSectionType.RECENTLY_PLAYED -> "see_all/recently_played"
+            else -> "see_all/albums"
+        }
 }
 
 enum class TopLevelDestination(

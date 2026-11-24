@@ -76,9 +76,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 fun HomeScreen(
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit,
-    onSeeAllAlbums: () -> Unit,
+    onSearch: () -> Unit = {},
+    onSeeAll: (com.sofi.music.core.model.HomeSectionType) -> Unit,
     onPlaylistClick: (String) -> Unit = {},
-    onSeeAllPlaylists: () -> Unit = {},
     onDownloadSong: (Song) -> Unit = {},
     onDownloadAlbum: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -120,7 +120,7 @@ fun HomeScreen(
                 HomeHeader(
                     greeting = viewModel.greeting,
                     userName = userName,
-                    onSearch = onSeeAllAlbums,
+                    onSearch = onSearch,
                 )
             }
 
@@ -129,7 +129,7 @@ fun HomeScreen(
                 when (section.type) {
                     com.sofi.music.core.model.HomeSectionType.FEATURED -> {
                         featured?.let { album ->
-                            item(key = "h-$key") { SectionHeader(title = section.type.title, onSeeAll = onSeeAllAlbums) }
+                            item(key = "h-$key") { SectionHeader(title = section.type.title, onSeeAll = { onSeeAll(section.type) }) }
                             item(key = "c-$key") {
                                 AlbumBanner(
                                     album = album,
@@ -182,7 +182,7 @@ fun HomeScreen(
                             onAlbumClick = onAlbumClick,
                             onPlay = { id -> viewModel.playAlbum(id) },
                             onAlbumActions = { actionAlbum = it },
-                            onSeeAll = onSeeAllAlbums,
+                            onSeeAll = { onSeeAll(section.type) },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_ALBUMS ->
@@ -194,7 +194,7 @@ fun HomeScreen(
                             onAlbumClick = onAlbumClick,
                             onPlay = { id -> viewModel.playAlbum(id) },
                             onAlbumActions = { actionAlbum = it },
-                            onSeeAll = onSeeAllAlbums,
+                            onSeeAll = { onSeeAll(section.type) },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.RECENTLY_PLAYED ->
@@ -228,7 +228,7 @@ fun HomeScreen(
                             onPlaylistClick = onPlaylistClick,
                             onPlay = { viewModel.playPlaylist(it) },
                             onPlaylistActions = { actionPlaylist = it },
-                            onSeeAll = onSeeAllPlaylists,
+                            onSeeAll = { onSeeAll(section.type) },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.GENRES ->

@@ -65,7 +65,6 @@ import com.sofi.music.feature.favorites.FavoritesScreen
 import com.sofi.music.feature.home.HomeLayoutScreen
 import com.sofi.music.feature.home.HomeScreen
 import com.sofi.music.feature.home.SeeAllScreen
-import com.sofi.music.core.model.HomeSectionType
 import com.sofi.music.feature.library.AlbumDetailScreen
 import com.sofi.music.feature.library.ArtistDetailScreen
 import com.sofi.music.feature.library.LibraryScreen
@@ -155,9 +154,9 @@ fun MusicApp(
                     HomeScreen(
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
-                        onSeeAllAlbums = { navController.navigate("see_all/albums") },
+                        onSearch = { navController.navigate(Routes.SEARCH) },
+                        onSeeAll = { type -> navController.navigate(Routes.seeAll(type)) },
                         onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
-                        onSeeAllPlaylists = { navController.navigate("see_all/playlists") },
                         onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
                         onDownloadAlbum = { albumId -> downloadSheetVm.openAlbum(albumId, "", "") },
                     )
@@ -228,11 +227,16 @@ fun MusicApp(
                     )
                 }
 
-                composable(
-                    route = Routes.SEE_ALL,
-                ) {
-                    val type = backStackEntry?.arguments?.getString("type") ?: HomeSectionType.FAVORITE_ALBUMS.toString()
-                    SeeAllScreen(navController = navController, entry = backStackEntry)
+                composable(route = Routes.SEE_ALL) {
+                    SeeAllScreen(
+                        navController = navController,
+                        entry = backStackEntry,
+                        onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
+                        onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
+                        onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
+                        onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
+                        onDownloadAlbum = { albumId -> downloadSheetVm.openAlbum(albumId, "", "") },
+                    )
                 }
 
                 composable(Routes.PLAYLISTS) {
