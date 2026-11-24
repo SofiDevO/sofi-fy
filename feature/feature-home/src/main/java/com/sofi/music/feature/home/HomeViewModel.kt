@@ -49,9 +49,21 @@ class HomeViewModel @Inject constructor(
     val favoriteArtists = repository.observeFavoriteArtists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Rotating selection keeps the row fresh between sessions. */
-    val randomArtists = repository.observeArtists()
-        .map { artists -> artists.shuffled().take(12) }
+    /**
+     * Increments on every pull-to-refresh so `RANDOM_ARTISTS` and `FEATURED`
+     * reshuffle even when the underlying Room flows emit nothing new.
+     */
+    private val _refreshTick = MutableStateFlow(0)
+    val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    /** Rotating selection: reshuffles on subscription and on every refresh. */
+    val randomArtists = kotlinx.coroutines.flow.combine(
+        repository.observeArtists(),
+        _refreshTick,
+    ) { artists, _ -> artists.shuffled().take(12) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val playlists = playlistRepository.observePlaylists()
@@ -60,10 +72,34 @@ class HomeViewModel @Inject constructor(
     val genres = repository.observeGenres()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Featured card: the most recently added album. */
-    val featuredAlbum = repository.observeRecentlyAdded(limit = 1)
-        .map { it.firstOrNull() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /**
+     * Featured card: pool = recientes + favoritos; rotates on every refresh
+     * (see R2-8). Falls back to the most recent album if the pool is empty.
+     */
+    val featuredAlbum = kotlinx.coroutines.flow.combine(
+        repository.observeRecentlyAdded(limit = 20),
+        repository.observeFavoriteAlbums(),
+        refreshTick,
+    ) { recent, favorite, _ ->
+        val pool = (recent + favorite).distinctBy { it.id }
+        if (pool.isEmpty()) null else pool.randomOrNull()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Pull-to-refresh: resync providers and reroll the rotating sections. */
+    fun refresh() {
+        if (_isRefreshing.value) return
+        _isRefreshing.value = true
+        viewModelScope.launch {
+            try {
+                repository.syncAll()
+            } finally {
+                // Give Room a beat to emit the refreshed rows before rerolling.
+                kotlinx.coroutines.delay(400)
+                _refreshTick.value += 1
+                _isRefreshing.value = false
+            }
+        }
+    }
 
     // ---------- Home layout (Fase 7) ----------
 

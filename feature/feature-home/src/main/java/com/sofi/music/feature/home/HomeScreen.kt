@@ -37,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +70,9 @@ import com.sofi.music.core.model.HomeSectionStyle
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.CoverImage
+import androidx.compose.material3.ExperimentalMaterial3Api
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onAlbumClick: (String) -> Unit,
@@ -101,11 +104,17 @@ fun HomeScreen(
     var actionPlaylist by remember { mutableStateOf<Playlist?>(null) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
 
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+
     Scaffold(modifier = modifier) { padding ->
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { viewModel.refresh() },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+                .fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + 24.dp),
         ) {
@@ -234,6 +243,7 @@ fun HomeScreen(
                         )
                 }
             }
+        }
         }
     }
 
