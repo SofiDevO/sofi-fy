@@ -107,7 +107,7 @@ fun NowPlayingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // ---- top bar ----
@@ -149,16 +149,18 @@ fun NowPlayingScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // ---- artwork with accent glow (aurora pattern from mockups) ----
+            // R2-11: bigger square cover (~84% width on 360dp) with a small radius.
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
-                        .size(340.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
                         .background(
                             androidx.compose.ui.graphics.Brush.radialGradient(
-                                radius = 340f,
+                                radius = 520f,
                                 colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
                             ),
                         ),
@@ -169,12 +171,12 @@ fun NowPlayingScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .padding(24.dp),
-                    cornerRadius = 24,
+                        .padding(horizontal = 12.dp),
+                    cornerRadius = 12,
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // ---- title / artist / album / favorite (R2-10: navigable metadata) ----
             Row(

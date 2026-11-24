@@ -1,6 +1,7 @@
 package com.sofi.music.feature.player
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +23,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -53,12 +60,35 @@ fun MiniPlayer(
 
     val current = track ?: return
 
-    GlassSurface(
-        style = GlassPresets.Pill,
-        blurBackdrop = true,
+    // R2-12: horizontal swipe → previous/next. The tap-to-expand clickable lives
+    // inside the glass surface and keeps working because drags are consumed here.
+    var swipeOffset by remember { mutableFloatStateOf(0f) }
+    val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
+            .graphicsLayer { translationX = swipeOffset * 0.35f }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (swipeOffset > swipeThreshold) viewModel.next()
+                        else if (swipeOffset < -swipeThreshold) viewModel.previous()
+                        swipeOffset = 0f
+                    },
+                    onDragCancel = { swipeOffset = 0f },
+                ) { change, dragAmount ->
+                    change.consume()
+                    swipeOffset += dragAmount
+                }
+            },
+    ) {
+    GlassSurface(
+        style = GlassPresets.Pill,
+        blurBackdrop = true,
+        modifier = Modifier
+            .fillMaxWidth()
             .clickable(onClick = onExpand),
     ) {
         Column {
@@ -100,6 +130,7 @@ fun MiniPlayer(
             }
             MiniProgressBar(viewModel = viewModel, accent = accent)
         }
+    }
     }
 }
 
