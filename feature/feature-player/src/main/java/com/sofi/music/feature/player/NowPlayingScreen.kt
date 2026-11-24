@@ -44,13 +44,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,8 +60,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -125,28 +131,26 @@ fun NowPlayingScreen(
                         tint = colors.textPrimary,
                     )
                 }
-                Text(
-                    "Now Playing",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.textSecondary,
-                )
-                IconButton(onClick = { showQueue = true }) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = "Queue",
-                        tint = colors.textPrimary,
+                // P1-8: the "Now Playing" caption was removed; only chevron and actions stay.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showQueue = true }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.QueueMusic,
+                            contentDescription = "Queue",
+                            tint = colors.textPrimary,
+                        )
+                    }
+                    IconButton(onClick = { showLyrics = true }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.MenuBook,
+                            contentDescription = "Lyrics",
+                            tint = colors.textPrimary,
+                        )
+                    }
+                    ShareButton(
+                        onClick = { showShare = true },
                     )
                 }
-                IconButton(onClick = { showLyrics = true }) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.MenuBook,
-                        contentDescription = "Lyrics",
-                        tint = colors.textPrimary,
-                    )
-                }
-                ShareButton(
-                    onClick = { showShare = true },
-                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -364,7 +368,11 @@ private fun RatingControl(viewModel: PlayerViewModel) {
     )
 }
 
-/** Leaf-scoped slider: 10 Hz position recomposes only this row. */
+/**
+ * P1-10: thin (3 dp) rounded seek bar with a small thumb. A hand-rolled bar is
+ * used instead of the Material slider because M3's track height isn't exposed.
+ * The 28 dp tall box keeps the touch target comfortable.
+ */
 @Composable
 private fun SeekRow(viewModel: PlayerViewModel) {
     val position by viewModel.position.collectAsStateWithLifecycle()
@@ -372,18 +380,66 @@ private fun SeekRow(viewModel: PlayerViewModel) {
     val accent = LocalAccent.current
     val colors = LocalBaseThemeColors.current
 
+    val fraction = if (duration > 0) (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+    var barWidthPx by remember { mutableIntStateOf(0) }
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        Slider(
-            value = if (duration > 0) (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f,
-            onValueChange = { fraction ->
-                if (duration > 0) viewModel.seekTo((fraction * duration).toLong())
-            },
-            colors = SliderDefaults.colors(
-                thumbColor = accent,
-                activeTrackColor = accent,
-                inactiveTrackColor = Color.White.copy(alpha = 0.12f),
-            ),
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .onSizeChanged { barWidthPx = it.width }
+                .pointerInput(duration) {
+                    detectTapGestures { offset ->
+                        if (barWidthPx > 0 && duration > 0) {
+                            val f = (offset.x / barWidthPx).coerceIn(0f, 1f)
+                            viewModel.seekTo((f * duration).toLong())
+                        }
+                    }
+                }
+                .pointerInput(duration) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            dragging = true
+                            if (barWidthPx > 0) dragFraction = (offset.x / barWidthPx).coerceIn(0f, 1f)
+                        },
+                        onDragEnd = {
+                            if (duration > 0) viewModel.seekTo((dragFraction * duration).toLong())
+                            dragging = false
+                        },
+                        onDragCancel = { dragging = false },
+                    ) { change, _ ->
+                        change.consume()
+                        if (barWidthPx > 0) dragFraction = (change.position.x / barWidthPx).coerceIn(0f, 1f)
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            val active = if (dragging) dragFraction else fraction
+            Canvas(modifier = Modifier.fillMaxWidth().height(3.dp)) {
+                val radius = size.height / 2
+                val corners = CornerRadius(radius, radius)
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.12f),
+                    cornerRadius = corners,
+                    size = size,
+                )
+                if (active > 0f) {
+                    drawRoundRect(
+                        color = accent,
+                        cornerRadius = corners,
+                        size = Size(width = size.width * active, height = size.height),
+                    )
+                }
+                drawCircle(
+                    color = accent,
+                    radius = 5.dp.toPx(),
+                    center = Offset(x = size.width * active, y = size.height / 2),
+                )
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
