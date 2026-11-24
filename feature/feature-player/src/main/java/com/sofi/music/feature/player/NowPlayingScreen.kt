@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -115,7 +116,26 @@ fun NowPlayingScreen(
 
     val current = track ?: run { onBack(); return }
 
-    Scaffold(modifier = modifier.fillMaxSize()) { padding ->
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+    ) { padding ->
+      // P1-9: vertical gradient from the dark base toward the artwork accent,
+      // plus a subtle glass panel behind the transport controls.
+      Box(
+          modifier = Modifier
+              .fillMaxSize()
+              .background(
+                  Brush.verticalGradient(
+                      colors = listOf(
+                          colors.surfaceBase,
+                          Color.Black.copy(alpha = 0.55f),
+                          accent.copy(alpha = 0.28f),
+                      ),
+                  ),
+              )
+              .padding(padding),
+      ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -261,61 +281,65 @@ fun NowPlayingScreen(
             // ---- seek bar (leaf-scoped state) ----
             SeekRow(viewModel)
 
-            // ---- transport ----
-            Row(
+            // ---- transport + rating on a subtle glass panel (P1-9) ----
+            GlassSurface(
+                style = GlassPresets.Pill,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                IconButton(onClick = viewModel::toggleShuffle) {
-                    Icon(
-                        Icons.Default.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = if (shuffle) accent else colors.textSecondary,
-                    )
-                }
-                GlassIconButton(
-                    icon = Icons.Default.SkipPrevious,
-                    contentDescription = "Previous",
-                    onClick = viewModel::previous,
-                    size = 56,
-                )
-                GlassIconButton(
-                    icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                    onClick = viewModel::togglePlayPause,
-                    size = 76,
-                    filled = true,
-                )
-                GlassIconButton(
-                    icon = Icons.Default.SkipNext,
-                    contentDescription = "Next",
-                    onClick = viewModel::next,
-                    size = 56,
-                )
-                IconButton(onClick = viewModel::cycleRepeat) {
-                    Icon(
-                        imageVector = if (repeat == com.sofi.music.core.media.RepeatModeUi.ONE)
-                            Icons.Default.RepeatOne else Icons.Default.Repeat,
-                        contentDescription = "Repeat: ${repeat.name.lowercase()}",
-                        tint = if (repeat == com.sofi.music.core.media.RepeatModeUi.OFF)
-                            colors.textSecondary else accent,
-                    )
-                }
-            }
+                Column(
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        IconButton(onClick = viewModel::toggleShuffle) {
+                            Icon(
+                                Icons.Default.Shuffle,
+                                contentDescription = "Shuffle",
+                                tint = if (shuffle) accent else colors.textSecondary,
+                            )
+                        }
+                        GlassIconButton(
+                            icon = Icons.Default.SkipPrevious,
+                            contentDescription = "Previous",
+                            onClick = viewModel::previous,
+                            size = 56,
+                        )
+                        GlassIconButton(
+                            icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            onClick = viewModel::togglePlayPause,
+                            size = 76,
+                            filled = true,
+                        )
+                        GlassIconButton(
+                            icon = Icons.Default.SkipNext,
+                            contentDescription = "Next",
+                            onClick = viewModel::next,
+                            size = 56,
+                        )
+                        IconButton(onClick = viewModel::cycleRepeat) {
+                            Icon(
+                                imageVector = if (repeat == com.sofi.music.core.media.RepeatModeUi.ONE)
+                                    Icons.Default.RepeatOne else Icons.Default.Repeat,
+                                contentDescription = "Repeat: ${repeat.name.lowercase()}",
+                                tint = if (repeat == com.sofi.music.core.media.RepeatModeUi.OFF)
+                                    colors.textSecondary else accent,
+                            )
+                        }
+                    }
 
-            // Symfonium-style centered rating pill under the transport.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                RatingControl(viewModel)
+                    // Symfonium-style centered rating pill under the transport.
+                    RatingControl(viewModel)
+                }
             }
         }
+      }
     }
 
     if (showQueue) {
