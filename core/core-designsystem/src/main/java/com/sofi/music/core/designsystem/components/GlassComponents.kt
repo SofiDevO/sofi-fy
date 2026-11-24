@@ -44,7 +44,8 @@ data class GlassStyle(
 )
 
 object GlassPresets {
-    val Card = GlassStyle(cornerRadius = 24, tintOpacity = 0.06f, borderOpacity = 0.12f)
+    // P2: unified radii — artwork 8–12dp, container cards 20dp, sheets/pills 28dp.
+    val Card = GlassStyle(cornerRadius = 20, tintOpacity = 0.06f, borderOpacity = 0.12f)
     val Sheet = GlassStyle(cornerRadius = 28, tintOpacity = 0.09f, borderOpacity = 0.14f)
     val Pill = GlassStyle(cornerRadius = 28, tintOpacity = 0.08f, borderOpacity = 0.10f)
     val Chip = GlassStyle(cornerRadius = 14, tintOpacity = 0.05f, borderOpacity = 0.12f)

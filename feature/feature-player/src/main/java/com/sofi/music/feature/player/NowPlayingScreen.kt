@@ -74,6 +74,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -210,6 +213,15 @@ fun NowPlayingScreen(
                             onClick = { showLyrics = true },
                             onLongClick = { showArtworkActions = true },
                         )
+                        // TalkBack: expose the swipe and long-press actions explicitly.
+                        .semantics {
+                            customActions = listOf(
+                                CustomAccessibilityAction("Siguiente canción") { viewModel.next(); true },
+                                CustomAccessibilityAction("Canción anterior") { viewModel.previous(); true },
+                                CustomAccessibilityAction("Abrir letras") { showLyrics = true; true },
+                                CustomAccessibilityAction("Más acciones") { showArtworkActions = true; true },
+                            )
+                        }
                         .pointerInput(current.trackId) {
                             detectHorizontalDragGestures(
                                 onDragEnd = {

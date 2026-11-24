@@ -103,7 +103,7 @@ fun AlbumDetailScreen(
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .padding(horizontal = 48.dp)
-                    .clip(RoundedCornerShape(24.dp)),
+                    .clip(RoundedCornerShape(12.dp)),
             )
 
             Spacer(modifier = Modifier.height(20.dp))

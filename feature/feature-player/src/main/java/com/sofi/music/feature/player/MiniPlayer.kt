@@ -32,6 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -70,6 +73,13 @@ fun MiniPlayer(
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .graphicsLayer { translationX = swipeOffset * 0.35f }
+            // TalkBack: the horizontal swipe is exposed as explicit actions.
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Siguiente canción") { viewModel.next(); true },
+                    CustomAccessibilityAction("Canción anterior") { viewModel.previous(); true },
+                )
+            }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
@@ -89,7 +99,7 @@ fun MiniPlayer(
         blurBackdrop = true,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onExpand),
+            .clickable(onClickLabel = "Abrir reproductor", onClick = onExpand),
     ) {
         Column {
             Row(

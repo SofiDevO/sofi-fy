@@ -768,7 +768,7 @@ private fun AlbumBanner(
             contentDescription = album.name,
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(24.dp)),
+                .clip(RoundedCornerShape(20.dp)),
         )
         Box(
             modifier = Modifier
