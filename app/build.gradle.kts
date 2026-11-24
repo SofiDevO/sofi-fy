@@ -49,6 +49,12 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Known lint-tool crashes on Compose sources; see root build.gradle.kts.
+    lint {
+        disable += "SuspiciousModifierThen"
+        disable += "NullSafeMutableLiveData"
+    }
 }
 
 dependencies {

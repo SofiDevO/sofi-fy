@@ -156,7 +156,6 @@ fun MusicApp(
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                         onSeeAllAlbums = { navController.navigate("see_all/albums") },
-                        onOpenLayout = { navController.navigate(Routes.HOME_LAYOUT) },
                         onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
                         onSeeAllPlaylists = { navController.navigate("see_all/playlists") },
                         onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
@@ -251,7 +250,10 @@ fun MusicApp(
                 }
 
                 composable(Routes.SETTINGS) {
-                    SettingsScreen(onBack = { navController.popBackStack() })
+                    SettingsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenHomeLayout = { navController.navigate(Routes.HOME_LAYOUT) },
+                    )
                 }
             }
 

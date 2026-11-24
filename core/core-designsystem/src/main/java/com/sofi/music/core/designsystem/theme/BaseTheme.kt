@@ -20,7 +20,9 @@ enum class BaseTheme(
         surfaceBase = Color(0xFF161B22),
         glassTint = Color(0xFF21262D),
         textPrimary = Color(0xFFE6EDF3),
-        textSecondary = Color(0xFF8B949E),
+        // Elevated so secondary text keeps ≥4.5:1 even over a high-contrast
+        // glass chip (white wash @0.12), not just over the plain surface.
+        textSecondary = Color(0xFF9EA6B0),
     ),
     Obsidian(
         "Obsidian",
@@ -36,7 +38,7 @@ enum class BaseTheme(
         surfaceBase = Color(0xFF232329),
         glassTint = Color(0xFF2C2C34),
         textPrimary = Color(0xFFEAEAEA),
-        textSecondary = Color(0xFFA0A0A8),
+        textSecondary = Color(0xFFACACB4),
     ),
     Navy(
         "Navy",
@@ -68,7 +70,8 @@ enum class BaseTheme(
         surfaceBase = Color(0xFF161B22),
         glassTint = Color(0xFF21262D),
         textPrimary = Color(0xFFE6EDF3),
-        textSecondary = Color(0xFF8B949E),
+        // Same accessibility floor as Midnight (see comment above).
+        textSecondary = Color(0xFF9EA6B0),
     ),
 }
 

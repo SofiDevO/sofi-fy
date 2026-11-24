@@ -14,10 +14,12 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    // `NullSafeMutableLiveData` crashes (NoClassDefFoundError) while analyzing
-    // the glass components: known lifecycle-lint tool bug, not our code.
+    // `NullSafeMutableLiveData` and `SuspiciousModifierThen` crash
+    // (NoClassDefFoundError) while analyzing the glass components: known
+    // lifecycle/compose-lint tool bugs, not our code.
     lint {
         disable += "NullSafeMutableLiveData"
+        disable += "SuspiciousModifierThen"
     }
 }
 

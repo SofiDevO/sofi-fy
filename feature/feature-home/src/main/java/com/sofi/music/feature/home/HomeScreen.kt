@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -78,7 +77,6 @@ fun HomeScreen(
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit,
     onSeeAllAlbums: () -> Unit,
-    onOpenLayout: () -> Unit = {},
     onPlaylistClick: (String) -> Unit = {},
     onSeeAllPlaylists: () -> Unit = {},
     onDownloadSong: (Song) -> Unit = {},
@@ -122,7 +120,6 @@ fun HomeScreen(
                 HomeHeader(
                     greeting = viewModel.greeting,
                     userName = userName,
-                    onOpenLayout = onOpenLayout,
                     onSearch = onSeeAllAlbums,
                 )
             }
@@ -352,7 +349,6 @@ private fun rememberContinue(songs: List<Song>): List<Song> =
 private fun HomeHeader(
     greeting: String,
     userName: String?,
-    onOpenLayout: () -> Unit,
     onSearch: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
@@ -376,13 +372,7 @@ private fun HomeHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        GlassIconButton(
-            icon = Icons.Default.Tune,
-            contentDescription = "Personalizar inicio",
-            onClick = onOpenLayout,
-            size = 42,
-        )
-        Spacer(Modifier.width(8.dp))
+        // Editor moved to Settings → "Página de inicio" (R2-9).
         GlassIconButton(
             icon = Icons.Default.Search,
             contentDescription = "Search",

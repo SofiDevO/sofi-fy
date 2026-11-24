@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BlurOn
@@ -64,6 +65,7 @@ import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onOpenHomeLayout: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -102,6 +104,28 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
         ) {
+            item {
+                Section(title = "Inicio", icon = Icons.AutoMirrored.Filled.QueueMusic) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenHomeLayout)
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Página de inicio", color = colors.textPrimary)
+                            Text(
+                                "Activar, ocultar y reordenar secciones del Home",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Text("›", color = accent, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
+
             item {
                 Section(title = "Appearance", icon = Icons.Default.Palette) {
                     Text(
