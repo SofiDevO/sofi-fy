@@ -18,6 +18,7 @@ object Routes {
     const val SEE_ALL = "see_all/{type}"
     const val ALBUM_DETAIL = "album/{albumId}"
     const val ARTIST_DETAIL = "artist/{artistId}"
+    const val GENRE_DETAIL = "genre/{genreName}"
     const val SEARCH = "search"
     const val NOW_PLAYING = "now_playing"
     const val DOWNLOADS = "downloads"
@@ -28,6 +29,7 @@ object Routes {
 
     fun album(albumId: String) = "album/$albumId"
     fun artist(artistId: String) = "artist/$artistId"
+    fun genre(genreName: String) = "genre/" + android.net.Uri.encode(genreName)
     fun playlist(playlistId: String) = "playlist/$playlistId"
     fun auth(providerType: String) = "auth?providerType=$providerType"
 

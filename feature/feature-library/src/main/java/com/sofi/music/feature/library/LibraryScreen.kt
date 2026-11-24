@@ -94,6 +94,7 @@ fun LibraryScreen(
     onPlaylistsClick: () -> Unit = {},
     onDownloadSong: (Song) -> Unit = {},
     onDownloadAlbum: (String) -> Unit = {},
+    onGenreClick: (String) -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -256,6 +257,7 @@ fun LibraryScreen(
                         LibraryCategory.GENRES -> GenreList(
                             genres = genres,
                             bottomPadding = bottomPadding,
+                            onGenreClick = { genre -> onGenreClick(genre.name) }
                         )
                         LibraryCategory.PLAYLISTS -> {
                             // Navigate to dedicated playlists screen instead of inline content
@@ -819,7 +821,10 @@ private fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPaddi
                     .fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp).clickable(onClick = { onGenreClick(genre) }),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp)
+                        .clickable(onClick = { onGenreClick(genre) }),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(

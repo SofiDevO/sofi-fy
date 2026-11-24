@@ -68,6 +68,7 @@ import com.sofi.music.feature.home.HomeScreen
 import com.sofi.music.feature.home.SeeAllScreen
 import com.sofi.music.feature.library.AlbumDetailScreen
 import com.sofi.music.feature.library.ArtistDetailScreen
+import com.sofi.music.feature.library.GenreDetailScreen
 import com.sofi.music.feature.library.LibraryScreen
 import com.sofi.music.feature.library.SearchScreen
 import com.sofi.music.feature.player.MiniPlayer
@@ -194,7 +195,7 @@ fun MusicApp(
                         onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
                         onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
                         onDownloadAlbum = { albumId -> downloadSheetVm.openAlbum(albumId, "", "") },
-                        onGenreClick = { genre -> navController.navigate(Routes.LIBRARY) },
+                        onGenreClick = { genre -> navController.navigate(Routes.genre(genre.name)) },
                         onAddMusic = { navController.navigate(Routes.ADD_MUSIC) },
                     )
                 }
@@ -212,6 +213,7 @@ fun MusicApp(
                         onPlaylistsClick = { navController.navigate(Routes.PLAYLISTS) },
                         onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
                         onDownloadAlbum = { albumId -> downloadSheetVm.openAlbum(albumId, "", "") },
+                        onGenreClick = { genreName -> navController.navigate(Routes.genre(genreName)) },
                     )
                 }
 
@@ -243,6 +245,18 @@ fun MusicApp(
                         onDownloadSong = downloadSheetVm::openSong,
                         onAlbumClick = { id -> navController.navigate(Routes.album(id)) },
                         onArtistClick = { id -> navController.navigate(Routes.artist(id)) },
+                    )
+                }
+
+                composable(
+                    route = Routes.GENRE_DETAIL,
+                    arguments = listOf(navArgument("genreName") { nullable = false }),
+                ) {
+                    GenreDetailScreen(
+                        onBack = { navController.popBackStack() },
+                        onAlbumClick = { id -> navController.navigate(Routes.album(id)) },
+                        onArtistClick = { id -> navController.navigate(Routes.artist(id)) },
+                        onDownloadSong = downloadSheetVm::openSong,
                     )
                 }
 
