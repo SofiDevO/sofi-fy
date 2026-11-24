@@ -76,6 +76,20 @@ class PlaylistsViewModel @Inject constructor(
         repository.addSongs(id, songIds)
     }
 
+    /** P0-34: queue/ favourite helpers used by the playlist song menu. */
+    fun addToQueue(song: Song) = controller.addToQueue(listOf(song.toPlayable()))
+
+    fun toggleFavorite(song: Song) {
+        viewModelScope.launch { libraryRepository.toggleFavorite(song.id, !song.isFavorite) }
+    }
+
+    fun createPlaylistWithSong(name: String, songId: String) {
+        viewModelScope.launch {
+            val playlist = repository.createPlaylist(name)
+            repository.addSongs(playlist.id, listOf(songId))
+        }
+    }
+
     fun removeSong(id: String, songId: String) = viewModelScope.launch {
         repository.removeSongs(id, setOf(songId))
     }

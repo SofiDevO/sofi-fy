@@ -18,14 +18,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
@@ -64,6 +69,7 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
 import com.sofi.music.core.ui.components.CoverImage
 
@@ -335,22 +341,31 @@ private fun SyncBadge(state: SyncState) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistDetailScreen(
     playlistId: String,
     onBack: () -> Unit,
+    onDownloadSong: (String) -> Unit = {},
+    onAlbumClick: (String) -> Unit = {},
+    onArtistClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val flow = remember(playlistId) { viewModel.playlist(playlistId) }
     val playlist by flow.collectAsStateWithLifecycle(null)
+    val allPlaylists by viewModel.playlists.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     val bottomPadding = LocalPlayerBottomPadding.current
     var rename by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var showPicker by remember { mutableStateOf(false) }
+    var actionSong by remember { mutableStateOf<Song?>(null) }
+    var actionIndex by remember { mutableIntStateOf(-1) }
+    var addSongTarget by remember { mutableStateOf<Song?>(null) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -359,7 +374,7 @@ fun PlaylistDetailScreen(
                 title = { Text(playlist?.name ?: "Playlist", color = colors.textPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colors.textPrimary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = colors.textPrimary)
                     }
                 },
                 actions = {
@@ -370,10 +385,10 @@ fun PlaylistDetailScreen(
                         Icon(Icons.Default.Download, "Descargar offline", tint = colors.textPrimary)
                     }
                     IconButton(onClick = { showPicker = true }) {
-                        Icon(Icons.Default.Add, "Add songs", tint = colors.textPrimary)
+                        Icon(Icons.Default.Add, "Añadir canciones", tint = colors.textPrimary)
                     }
                     IconButton(onClick = { newName = playlist?.name.orEmpty(); rename = true }) {
-                        Icon(Icons.Default.Edit, "Rename", tint = colors.textPrimary)
+                        Icon(Icons.Default.Edit, "Renombrar", tint = colors.textPrimary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -381,63 +396,195 @@ fun PlaylistDetailScreen(
         },
     ) { padding ->
         val current = playlist ?: return@Scaffold
-        Column(
+
+        // P0-34: same visual language as GenreDetailScreen.
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 20.dp),
+                .padding(padding),
+            contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GlassIconButton(
-                    icon = Icons.Default.PlayArrow,
-                    contentDescription = "Play playlist",
-                    onClick = { viewModel.play(current) },
-                    filled = true,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "${current.songCount} song(s)",
-                    color = colors.textSecondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.weight(1f))
-                SyncBadge(current.syncState)
+            item(key = "head") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassIconButton(
+                        icon = Icons.Default.PlayArrow,
+                        contentDescription = "Reproducir playlist",
+                        onClick = { viewModel.play(current) },
+                        size = 44,
+                        filled = true,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "${current.songCount} canciones",
+                        color = colors.textSecondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    SyncBadge(current.syncState)
+                }
             }
-            Spacer(Modifier.size(12.dp))
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
-            ) {
-                itemsIndexed(current.songs, key = { index, song -> song.id + index }) { index, song ->
-                    GlassSurface(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "${index + 1}.",
-                                color = colors.textSecondary,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(song.title, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(song.artist, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                            }
-                            IconButton(onClick = { viewModel.moveSong(current, index, index - 1) }) {
-                                Icon(Icons.Default.ArrowUpward, "Move up", tint = colors.textSecondary)
-                            }
-                            IconButton(onClick = { viewModel.moveSong(current, index, index + 1) }) {
-                                Icon(Icons.Default.ArrowDownward, "Move down", tint = colors.textSecondary)
-                            }
-                            IconButton(onClick = { viewModel.removeSong(current.id, song.id) }) {
-                                Icon(Icons.Default.Delete, "Remove song", tint = colors.textSecondary)
-                            }
-                        }
+
+            itemsIndexed(current.songs, key = { index, song -> song.id + index }) { index, song ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClick = { viewModel.play(current, startIndex = index) },
+                            onLongClick = { actionSong = song; actionIndex = index },
+                        )
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "${index + 1}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textSecondary,
+                        modifier = Modifier.width(26.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            song.artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
+                    GlassIconButton(
+                        icon = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = "Favorito",
+                        onClick = { viewModel.toggleFavorite(song) },
+                        size = 34,
+                    )
+                    GlassIconButton(
+                        icon = Icons.Default.MoreVert,
+                        contentDescription = "Más acciones",
+                        onClick = { actionSong = song; actionIndex = index },
+                        size = 34,
+                    )
                 }
             }
         }
+    }
+
+    // ---- Song context menu (P0-34: same sheet style as genre page) ----
+    actionSong?.let { song ->
+        val count = playlist?.songs?.size ?: 0
+        ActionSheet(
+            visible = true,
+            title = song.title,
+            onDismissRequest = { actionSong = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) {
+                    playlist?.let { viewModel.play(it, startIndex = actionIndex.coerceAtLeast(0)) }
+                    actionSong = null
+                },
+                SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
+                    viewModel.addToQueue(song)
+                },
+                SheetAction("Agregar a playlist", Icons.AutoMirrored.Filled.QueueMusic) {
+                    addSongTarget = song
+                    actionSong = null
+                },
+                SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song.id) },
+                SheetAction(
+                    "Mover arriba",
+                    Icons.Default.ArrowUpward,
+                    enabled = actionIndex > 0,
+                ) {
+                    playlist?.let { viewModel.moveSong(it, actionIndex, actionIndex - 1) }
+                },
+                SheetAction(
+                    "Mover abajo",
+                    Icons.Default.ArrowDownward,
+                    enabled = actionIndex in 0 until (count - 1),
+                ) {
+                    playlist?.let { viewModel.moveSong(it, actionIndex, actionIndex + 1) }
+                },
+                SheetAction(
+                    "Eliminar de la playlist",
+                    Icons.Default.Delete,
+                ) { viewModel.removeSong(playlistId, song.id) },
+                SheetAction(
+                    "Ir al álbum",
+                    Icons.Default.Album,
+                    enabled = song.albumId != null,
+                ) { song.albumId?.let(onAlbumClick) },
+                SheetAction(
+                    "Ir al artista",
+                    Icons.Default.Person,
+                    enabled = song.artistId != null,
+                ) { song.artistId?.let(onArtistClick) },
+            ),
+        )
+    }
+
+    // ---- Add to another playlist picker ----
+    addSongTarget?.let { song ->
+        ActionSheet(
+            visible = true,
+            title = "Agregar a playlist",
+            onDismissRequest = { addSongTarget = null },
+            actions = listOf(
+                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                    showCreatePlaylist = true
+                },
+            ) + if (allPlaylists.isEmpty()) {
+                listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
+            } else {
+                allPlaylists.map { target ->
+                    SheetAction(target.name, Icons.AutoMirrored.Filled.QueueMusic) {
+                        viewModel.addToPlaylist(target.id, listOf(song.id))
+                        addSongTarget = null
+                    }
+                }
+            },
+        )
+    }
+
+    if (showCreatePlaylist && addSongTarget != null) {
+        val song = addSongTarget!!
+        AlertDialog(
+            onDismissRequest = { showCreatePlaylist = false },
+            title = { Text("Crear playlist nueva", color = colors.textPrimary) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Nombre de la playlist") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newPlaylistName.isNotBlank()) {
+                        viewModel.createPlaylistWithSong(newPlaylistName.trim(), song.id)
+                        newPlaylistName = ""
+                        showCreatePlaylist = false
+                        addSongTarget = null
+                    }
+                }) { Text("Crear", color = accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCreatePlaylist = false
+                    newPlaylistName = ""
+                }) { Text("Cancelar") }
+            },
+        )
     }
 
     if (showPicker) {
@@ -457,12 +604,12 @@ fun PlaylistDetailScreen(
     if (rename) {
         AlertDialog(
             onDismissRequest = { rename = false },
-            title = { Text("Rename playlist", color = colors.textPrimary) },
+            title = { Text("Renombrar playlist", color = colors.textPrimary) },
             text = {
                 androidx.compose.material3.OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
-                    label = { Text("Name") },
+                    label = { Text("Nombre") },
                     singleLine = true,
                 )
             },
@@ -470,9 +617,9 @@ fun PlaylistDetailScreen(
                 TextButton(onClick = {
                     if (newName.isNotBlank()) viewModel.rename(playlistId, newName.trim())
                     rename = false
-                }) { Text("Save", color = accent) }
+                }) { Text("Guardar", color = accent) }
             },
-            dismissButton = { TextButton(onClick = { rename = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { rename = false }) { Text("Cancelar") } },
         )
     }
 }
