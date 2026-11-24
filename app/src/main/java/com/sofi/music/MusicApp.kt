@@ -194,6 +194,7 @@ fun MusicApp(
                         onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
                         onDownloadSong = { song -> downloadSheetVm.openSong(song.id) },
                         onDownloadAlbum = { albumId -> downloadSheetVm.openAlbum(albumId, "", "") },
+                        onGenreClick = { genre -> navController.navigate(Routes.LIBRARY) },
                         onAddMusic = { navController.navigate(Routes.ADD_MUSIC) },
                     )
                 }
