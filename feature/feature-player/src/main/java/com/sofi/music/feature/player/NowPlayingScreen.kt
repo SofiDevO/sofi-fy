@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,6 +102,7 @@ fun NowPlayingScreen(
     onBack: () -> Unit,
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
+    onDownloadSong: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
@@ -424,6 +426,10 @@ fun NowPlayingScreen(
                     "Compartir",
                     Icons.Default.Share,
                 ) { showShare = true },
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    "Descargar",
+                    Icons.Default.Download,
+                ) { onDownloadSong(current.trackId) },
                 com.sofi.music.core.designsystem.components.SheetAction(
                     "Agregar a playlist",
                     Icons.AutoMirrored.Filled.QueueMusic,

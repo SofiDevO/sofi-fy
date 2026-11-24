@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
@@ -54,6 +55,7 @@ import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Song
@@ -79,6 +81,13 @@ fun AlbumDetailScreen(
     val moreAlbums by viewModel.moreAlbums.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
     var actionSong by remember { mutableStateOf<Song?>(null) }
+    // P0-27: playlist pickers + cover long-press menu.
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    var showCoverMenu by remember { mutableStateOf(false) }
+    var addSongTarget by remember { mutableStateOf<Song?>(null) }
+    var addAlbumTarget by remember { mutableStateOf(false) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
 
     Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
         if (state.album == null) {
@@ -117,15 +126,22 @@ fun AlbumDetailScreen(
 
             // ---- Cover ----
             item(key = "cover") {
-                CoverImage(
-                    url = album.coverArtUrl,
-                    contentDescription = album.name,
+                // P0-27: square, max 8dp radius, object-fit contain (no crop) + long-press menu.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .padding(horizontal = 48.dp)
-                        .clip(RoundedCornerShape(12.dp)),
-                )
+                        .clip(RoundedCornerShape(8.dp))
+                        .combinedClickable(onLongClick = { showCoverMenu = true }) {},
+                ) {
+                    CoverImage(
+                        url = album.coverArtUrl,
+                        contentDescription = album.name,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
 
             // ---- Title + metadata + actions ----
@@ -354,6 +370,10 @@ fun AlbumDetailScreen(
                 SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
                     viewModel.addToQueue(song)
                 },
+                SheetAction("Agregar a playlist", Icons.AutoMirrored.Filled.QueueMusic) {
+                    addSongTarget = song
+                    actionSong = null
+                },
                 SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song.id) },
                 SheetAction(
                     "Ir al artista",
@@ -361,6 +381,110 @@ fun AlbumDetailScreen(
                     enabled = song.artistId != null,
                 ) { song.artistId?.let(onArtistClick) },
             ),
+        )
+    }
+
+    // ---- P0-27: album cover long-press menu ----
+    if (showCoverMenu) {
+        ActionSheet(
+            visible = true,
+            title = state.album?.name ?: "",
+            onDismissRequest = { showCoverMenu = false },
+            actions = listOf(
+                SheetAction("Descargar álbum", Icons.Default.Download) {
+                    showCoverMenu = false
+                    onDownloadAlbum()
+                },
+                SheetAction("Agregar a playlist", Icons.AutoMirrored.Filled.QueueMusic) {
+                    showCoverMenu = false
+                    addAlbumTarget = true
+                },
+            ),
+        )
+    }
+
+    // ---- P0-27: pick playlist for a single song ----
+    addSongTarget?.let { song ->
+        ActionSheet(
+            visible = true,
+            title = "Agregar a playlist",
+            onDismissRequest = { addSongTarget = null },
+            actions = listOf(
+                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                    showCreatePlaylist = true
+                },
+            ) + if (playlists.isEmpty()) {
+                listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
+            } else {
+                playlists.map { playlist ->
+                    SheetAction(playlist.name, Icons.AutoMirrored.Filled.QueueMusic) {
+                        viewModel.addToPlaylist(playlist.id, song.id)
+                        addSongTarget = null
+                    }
+                }
+            },
+        )
+    }
+
+    // ---- P0-27: pick playlist for the whole album ----
+    if (addAlbumTarget) {
+        ActionSheet(
+            visible = true,
+            title = "Agregar álbum a playlist",
+            onDismissRequest = { addAlbumTarget = false },
+            actions = listOf(
+                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                    showCreatePlaylist = true
+                },
+            ) + if (playlists.isEmpty()) {
+                listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
+            } else {
+                playlists.map { playlist ->
+                    SheetAction(playlist.name, Icons.AutoMirrored.Filled.QueueMusic) {
+                        viewModel.addAlbumToPlaylist(playlist.id)
+                        addAlbumTarget = false
+                    }
+                }
+            },
+        )
+    }
+
+    // ---- P0-27: create playlist dialog (song or album target) ----
+    if (showCreatePlaylist && (addSongTarget != null || addAlbumTarget)) {
+        val dialogAccent = LocalAccent.current
+        val isAlbum = addAlbumTarget
+        val songTarget = addSongTarget
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCreatePlaylist = false },
+            title = { Text(if (isAlbum) "Nueva playlist con el álbum" else "Crear playlist nueva") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Nombre de la playlist") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    if (newPlaylistName.isNotBlank()) {
+                        if (isAlbum) {
+                            viewModel.createPlaylistWithAlbum(newPlaylistName.trim())
+                        } else {
+                            songTarget?.let { viewModel.createPlaylistWithSong(newPlaylistName.trim(), it.id) }
+                        }
+                        newPlaylistName = ""
+                        showCreatePlaylist = false
+                        addSongTarget = null
+                        addAlbumTarget = false
+                    }
+                }) { Text("Crear", color = dialogAccent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showCreatePlaylist = false
+                }) { Text("Cancelar", color = dialogAccent) }
+            },
         )
     }
 }

@@ -106,6 +106,7 @@ fun LibraryScreen(
     var actionSong by remember { mutableStateOf<Song?>(null) }
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
+    var addAlbumTarget by remember { mutableStateOf<Album?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
 
@@ -333,6 +334,9 @@ fun LibraryScreen(
                 SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
                     viewModel.addAlbumToQueue(album.id)
                 },
+                SheetAction("Agregar a playlist", Icons.AutoMirrored.Filled.QueueMusic) {
+                    addAlbumTarget = album
+                },
                 SheetAction("Descargar", Icons.Default.Download) { onDownloadAlbum(album.id) },
                 SheetAction(
                     "Ir al artista",
@@ -364,13 +368,37 @@ fun LibraryScreen(
         )
     }
 
-    // P0-13: dialog to create a new playlist and add the song to it.
-    if (showCreatePlaylist && addSongTarget != null) {
-        val song = addSongTarget!!
+    // P0-27: pick playlist for a whole album.
+    addAlbumTarget?.let { album ->
+        ActionSheet(
+            visible = true,
+            title = "Agregar álbum a playlist",
+            onDismissRequest = { addAlbumTarget = null },
+            actions = listOf(
+                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                    showCreatePlaylist = true
+                }
+            ) + if (playlists.isEmpty()) {
+                listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
+            } else {
+                playlists.map { playlist ->
+                    SheetAction(playlist.name, Icons.AutoMirrored.Filled.QueueMusic) {
+                        viewModel.addAlbumToPlaylist(playlist.id, album.id)
+                        addAlbumTarget = null
+                    }
+                }
+            },
+        )
+    }
+
+    // P0-13 / P0-27: dialog to create a new playlist and add the song/album to it.
+    if (showCreatePlaylist && (addSongTarget != null || addAlbumTarget != null)) {
+        val song = addSongTarget
+        val album = addAlbumTarget
         val dialogAccent = LocalAccent.current
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showCreatePlaylist = false },
-            title = { Text("Crear playlist nueva") },
+            title = { Text(if (album != null) "Nueva playlist con el álbum" else "Crear playlist nueva") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
                     value = newPlaylistName,
@@ -382,10 +410,16 @@ fun LibraryScreen(
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     if (newPlaylistName.isNotBlank()) {
-                        viewModel.createPlaylistWithSong(newPlaylistName.trim(), song.id)
+                        val name = newPlaylistName.trim()
+                        if (album != null) {
+                            viewModel.createPlaylistWithAlbum(name, album.id)
+                            addAlbumTarget = null
+                        } else {
+                            song?.let { viewModel.createPlaylistWithSong(name, it.id) }
+                            addSongTarget = null
+                        }
                         newPlaylistName = ""
                         showCreatePlaylist = false
-                        addSongTarget = null
                     }
                 }) { Text("Crear", color = dialogAccent) }
             },

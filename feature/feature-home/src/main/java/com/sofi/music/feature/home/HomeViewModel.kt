@@ -222,6 +222,23 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** P0-27: add every track of an album to an existing playlist. */
+    fun addAlbumToPlaylist(playlistId: String, albumId: String) {
+        viewModelScope.launch {
+            val tracks = repository.observeAlbumWithSongs(albumId).first()?.second.orEmpty()
+            if (tracks.isNotEmpty()) playlistRepository.addSongs(playlistId, tracks.map { it.id })
+        }
+    }
+
+    /** P0-27: create a playlist containing all tracks of an album. */
+    fun createPlaylistWithAlbum(name: String, albumId: String) {
+        viewModelScope.launch {
+            val tracks = repository.observeAlbumWithSongs(albumId).first()?.second.orEmpty()
+            val playlist = playlistRepository.createPlaylist(name)
+            if (tracks.isNotEmpty()) playlistRepository.addSongs(playlist.id, tracks.map { it.id })
+        }
+    }
+
     /**
      * User name for the greeting: derived from the first configured provider's
      * account. NEVER hardcode names — the app targets the general public.

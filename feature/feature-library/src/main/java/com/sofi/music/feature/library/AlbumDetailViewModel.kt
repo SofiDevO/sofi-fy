@@ -28,6 +28,7 @@ data class AlbumDetailState(
 class AlbumDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: LibraryRepository,
+    private val playlistRepository: com.sofi.music.core.providers.PlaylistRepository,
     private val controller: com.sofi.music.core.media.PlaybackController,
     private val extractor: ArtworkColorExtractor,
     private val accentState: DynamicAccentState,
@@ -128,5 +129,43 @@ class AlbumDetailViewModel @Inject constructor(
 
     fun setAlbumRating(rating: Int?) {
         viewModelScope.launch { repository.setAlbumRating(albumId, rating) }
+    }
+
+    // ---------- P0-27: playlists from action sheets ----------
+
+    val playlists: StateFlow<List<com.sofi.music.core.model.Playlist>> =
+        playlistRepository.observePlaylists()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addToPlaylist(playlistId: String, trackId: String) {
+        viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(trackId)) }
+    }
+
+    fun createPlaylistWithSong(name: String, trackId: String) {
+        viewModelScope.launch {
+            val playlist = playlistRepository.createPlaylist(name)
+            playlistRepository.addSongs(playlist.id, listOf(trackId))
+        }
+    }
+
+    /** P0-27: add EVERY track of this album to an existing playlist. */
+    fun addAlbumToPlaylist(playlistId: String, targetAlbumId: String = albumId) {
+        viewModelScope.launch {
+            val tracks = repository.observeAlbumWithSongs(targetAlbumId).first()?.second.orEmpty()
+            if (tracks.isNotEmpty()) {
+                playlistRepository.addSongs(playlistId, tracks.map { it.id })
+            }
+        }
+    }
+
+    /** P0-27: create a new playlist containing all tracks of this album. */
+    fun createPlaylistWithAlbum(name: String, targetAlbumId: String = albumId) {
+        viewModelScope.launch {
+            val tracks = repository.observeAlbumWithSongs(targetAlbumId).first()?.second.orEmpty()
+            val playlist = playlistRepository.createPlaylist(name)
+            if (tracks.isNotEmpty()) {
+                playlistRepository.addSongs(playlist.id, tracks.map { it.id })
+            }
+        }
     }
 }

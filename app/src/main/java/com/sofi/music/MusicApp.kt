@@ -227,6 +227,7 @@ fun MusicApp(
                         onBack = { navController.popBackStack() },
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
+                        onDownloadSong = { trackId -> downloadSheetVm.openSong(trackId) },
                     )
                 }
 
