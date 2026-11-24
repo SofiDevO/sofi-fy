@@ -1,14 +1,13 @@
 package com.sofi.music.core.media
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.IBinder
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaNotification
@@ -44,10 +43,16 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        // Create the notification channel (mandatory on Android 8+). Without it,
-        // startForeground() fails silently and the service is killed by the system
-        // when the app leaves the foreground, stopping playback.
+        // Create the notification channel (mandatory on Android 8+).
         createNotificationChannel()
+        // P0-10: call startForeground() IMMEDIATELY with a placeholder notification.
+        // When using startForegroundService(), Android requires startForeground()
+        // within 5 seconds. If no controller connects in time, the system kills
+        // the service with ForegroundServiceDidNotStartInTimeException.
+        // DefaultMediaNotificationProvider will replace this when playback starts.
+        startForeground(NOTIFICATION_ID, buildPlaceholderNotification())
+        // Create the MediaSession eagerly so onGetSession() can return it immediately.
+        ensureMediaSession()
         // Track-completion side effects (play count + server scrobble) are
         // wired once, at the service boundary — the only consumer.
         serviceScope.launch {
@@ -65,7 +70,7 @@ class MusicPlaybackService : MediaSessionService() {
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Playback controls and current track info"
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 enableVibration(false)
                 enableLights(false)
             }
@@ -74,7 +79,33 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+    /** Placeholder notification to satisfy startForeground() immediately. */
+    private fun buildPlaceholderNotification(): Notification {
+        val sessionActivity = PendingIntent.getActivity(
+            this,
+            SESSION_ACTIVITY_CODE,
+            Intent().setComponent(ComponentName(packageName, MAIN_ACTIVITY)),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle(getString(R.string.playback_channel_name))
+                .setContentIntent(sessionActivity)
+                .setOngoing(true)
+                .build()
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle(getString(R.string.playback_channel_name))
+                .setContentIntent(sessionActivity)
+                .setOngoing(true)
+                .build()
+        }
+    }
+
+    private fun ensureMediaSession() {
         if (mediaSession == null) {
             val notificationProvider: MediaNotification.Provider =
                 DefaultMediaNotificationProvider.Builder(this)
@@ -94,6 +125,10 @@ class MusicPlaybackService : MediaSessionService() {
                 .setSessionActivity(sessionActivity)
                 .build()
         }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        ensureMediaSession()
         return mediaSession
     }
 
@@ -118,6 +153,7 @@ class MusicPlaybackService : MediaSessionService() {
 
     companion object {
         const val CHANNEL_ID = "sofi_fy_playback"
+        private const val NOTIFICATION_ID = 1001
         private const val SESSION_ACTIVITY_CODE = 1
         private const val MAIN_ACTIVITY = "com.sofi.music.MainActivity"
     }

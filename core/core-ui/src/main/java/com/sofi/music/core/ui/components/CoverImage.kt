@@ -12,6 +12,11 @@ import coil3.request.ImageRequest
 
 /**
  * Album artwork loaded with Coil; rounded per [cornerRadius].
+ *
+ * P0-11: Subsonic cover-art URLs include a random salt+token when using
+ * password auth, so the URL changes on every call and Coil's cache never
+ * hits. We derive a stable cache key from the `id` query parameter so the
+ * same artwork is served from disk/memory instantly.
  */
 @Composable
 fun CoverImage(
@@ -25,9 +30,30 @@ fun CoverImage(
     AsyncImage(
         model = ImageRequest.Builder(context)
             .data(url)
+            // Stable cache key: the artwork id (not the full URL with random salt).
+            .memoryCacheKey(stableCacheKey(url))
+            .diskCacheKey(stableCacheKey(url))
             .build(),
         contentDescription = contentDescription,
         modifier = modifier.clip(RoundedCornerShape(cornerRadius.dp)),
         contentScale = contentScale,
     )
+}
+
+/**
+ * Extracts a stable cache key from a cover-art URL.
+ *
+ * Subsonic URLs look like:
+ *   https://host/rest/getCoverArt?u=user&v=1.16&c=sofi-fy&f=json&t=TOKEN&s=SALT&id=al-123
+ *
+ * The `id` parameter is stable across calls; the `t`/`s` (token/salt) are not.
+ * Falls back to the full URL when no `id` is found (e.g. Jellyfin, local, https).
+ */
+private fun stableCacheKey(url: String?): String {
+    if (url.isNullOrBlank()) return ""
+    // Try to extract ?id=... from the query string.
+    val idParam = url.substringAfter("?id=", "")
+        .takeIf { it.isNotEmpty() }
+        ?.substringBefore("&")
+    return idParam ?: url
 }

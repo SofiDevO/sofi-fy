@@ -3,12 +3,18 @@ package com.sofi.music
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.request.crossfade
+import okio.Path.Companion.toPath
 import com.sofi.music.core.providers.DownloadRepository
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class MusicApplication : Application(), Configuration.Provider {
+class MusicApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
@@ -25,5 +31,27 @@ class MusicApplication : Application(), Configuration.Provider {
         super.onCreate()
         // Daily LRU maintenance for the smart cache (UC-04).
         downloadRepository.scheduleCacheMaintenance()
+    }
+
+    /**
+     * P0-11: custom ImageLoader with generous disk cache for cover art.
+     * Default Coil disk cache is 250MB in cacheDir; we use 500MB and store
+     * in filesDir so Android's cache eviction doesn't wipe artwork.
+     */
+    override fun newImageLoader(context: coil3.PlatformContext): ImageLoader {
+        return ImageLoader.Builder(context)
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.25)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(context.filesDir.resolve("cover_art_cache").absolutePath.toPath())
+                    .maxSizeBytes(500L * 1024 * 1024) // 500 MB
+                    .build()
+            }
+            .crossfade(true)
+            .build()
     }
 }
