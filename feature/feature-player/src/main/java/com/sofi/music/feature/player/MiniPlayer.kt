@@ -1,5 +1,6 @@
 package com.sofi.music.feature.player
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +124,8 @@ fun MiniPlayer(
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        // P0-24: infinite marquee when the title overflows.
+                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     )
                     Text(
                         current.artist,

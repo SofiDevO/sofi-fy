@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -631,45 +632,16 @@ private fun MarqueeText(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    var textWidth by remember { mutableIntStateOf(0) }
-    var boxWidth by remember { mutableIntStateOf(0) }
-    val overflowPx = (textWidth - boxWidth).coerceAtLeast(0)
-    val needsScroll = overflowPx > 0 && boxWidth > 0
-
-    // P0-17: only run the marquee animation when text actually overflows.
-    // Running it unconditionally wastes GPU/CPU on every title.
-    val transition = rememberInfiniteTransition(label = "marquee")
-    val progress by if (needsScroll) {
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 14_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "offset",
-        )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
-
-    Box(
-        modifier = modifier
-            .onSizeChanged { boxWidth = it.width }
-            .clipToBounds(),
-    ) {
-        Text(
-            text = text,
-            style = style,
-            color = color,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-            modifier = Modifier
-                .onSizeChanged { textWidth = it.width }
-                .graphicsLayer {
-                    translationX = if (needsScroll) -progress * overflowPx else 0f
-                },
-        )
-    }
+    // P0-24: built-in Compose marquee — loops infinitely only when the text
+    // overflows the available width, static otherwise. Handles measurement,
+    // overflow detection and looping internally (replaces the broken manual
+    // implementation whose conditional animateFloat violated Compose rules).
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+        modifier = modifier.basicMarquee(iterations = Int.MAX_VALUE),
+    )
 }
