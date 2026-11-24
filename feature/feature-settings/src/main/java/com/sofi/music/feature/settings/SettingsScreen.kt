@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Remove
@@ -57,6 +58,7 @@ import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.BaseTheme
 import com.sofi.music.core.datastore.SettingsStore
+import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
@@ -66,6 +68,7 @@ import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenHomeLayout: () -> Unit = {},
+    onAddServer: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -78,6 +81,7 @@ fun SettingsScreen(
     val highContrast by viewModel.highContrast.collectAsStateWithLifecycle()
     val customColor by viewModel.customBaseColor.collectAsStateWithLifecycle()
     val usedBytes by viewModel.cacheUsedBytes.collectAsStateWithLifecycle()
+    val providers by viewModel.providers.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(
@@ -103,6 +107,57 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
         ) {
+            item {
+                Section(title = "Servidores", icon = Icons.Default.Dns) {
+                    if (providers.isEmpty()) {
+                        Text(
+                            "Sin servidores conectados.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    providers.forEach { registered ->
+                        val provider = registered.provider
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(provider.name, color = colors.textPrimary)
+                                Text(
+                                    buildString {
+                                        append(providerTypeLabel(provider.type))
+                                        provider.serverUrl?.let { url ->
+                                            append(" · ")
+                                            append(url)
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                            TextButton(onClick = { viewModel.removeProvider(provider.id) }) {
+                                Text("Desconectar", color = accent)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onAddServer)
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Agregar servidor", color = accent)
+                    }
+                }
+            }
+
             item {
                 Section(title = "Inicio", icon = Icons.AutoMirrored.Filled.QueueMusic) {
                     Row(
@@ -330,6 +385,13 @@ private fun Section(
 
 private const val STEP_MB = 512
 private const val MAX_MB = 8192
+
+/** P0-7: friendly label per provider type. */
+private fun providerTypeLabel(type: ProviderType): String = when (type) {
+    ProviderType.NAVIDROME -> "Subsonic / Navidrome"
+    ProviderType.JELLYFIN -> "Jellyfin"
+    ProviderType.LOCAL -> "Almacenamiento local"
+}
 
 /** Dark, app-safe backgrounds for the Custom theme (ARGB). */
 private val CustomBasePresets = listOf(

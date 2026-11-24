@@ -300,6 +300,7 @@ fun MusicApp(
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenHomeLayout = { navController.navigate(Routes.HOME_LAYOUT) },
+                        onAddServer = { navController.navigate(Routes.ADD_MUSIC) },
                     )
                 }
             }

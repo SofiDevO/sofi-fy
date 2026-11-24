@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.providers.DownloadRepository
+import com.sofi.music.core.providers.ProviderManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,20 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsStore,
     private val downloads: DownloadRepository,
+    private val providerManager: ProviderManager,
 ) : ViewModel() {
+
+    // ---------- P0-7: múltiples servidores ----------
+
+    /** Connected providers (Subsonic/Jellyfin/Local), shown in Settings. */
+    val providers: StateFlow<List<ProviderManager.RegisteredProvider>> =
+        providerManager.providers
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Disconnect a server: drops credentials + config, keeps the rest. */
+    fun removeProvider(providerId: String) = viewModelScope.launch {
+        providerManager.removeProvider(providerId)
+    }
 
     val themeName: StateFlow<String> = settings.observeBaseThemeName()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "Midnight")
