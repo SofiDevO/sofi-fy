@@ -186,7 +186,11 @@ fun MusicApp(
                 }
 
                 composable(Routes.NOW_PLAYING) {
-                    NowPlayingScreen(onBack = { navController.popBackStack() })
+                    NowPlayingScreen(
+                        onBack = { navController.popBackStack() },
+                        onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
+                        onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
+                    )
                 }
 
                 composable(

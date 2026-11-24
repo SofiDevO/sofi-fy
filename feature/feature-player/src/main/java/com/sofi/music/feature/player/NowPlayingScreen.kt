@@ -1,5 +1,11 @@
 package com.sofi.music.feature.player
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +51,16 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -71,6 +81,8 @@ import com.sofi.music.feature.share.ShareSheet
 @Composable
 fun NowPlayingScreen(
     onBack: () -> Unit,
+    onArtistClick: (String) -> Unit = {},
+    onAlbumClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
@@ -164,25 +176,42 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ---- title / artist / favorite ----
+            // ---- title / artist / album / favorite (R2-10: navigable metadata) ----
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        current.title,
+                    MarqueeText(
+                        text = current.title,
                         style = MaterialTheme.typography.headlineMedium,
                         color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
+                    // Artist line navigates to the artist detail (if known).
                     Text(
-                        "${current.artist} · ${current.album}",
+                        current.artist,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
+                        color = if (current.artistId != null) accent else colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = if (current.artistId != null) {
+                            Modifier.clickable { onArtistClick(current.artistId!!) }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    // Album line navigates to the album detail (if known).
+                    Text(
+                        current.album,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (current.albumId != null) accent else colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (current.albumId != null) {
+                            Modifier.clickable { onAlbumClick(current.albumId!!) }
+                        } else {
+                            Modifier
+                        },
                     )
                 }
                 FavoriteButton(viewModel)
@@ -436,4 +465,52 @@ fun formatTime(ms: Long): String {
     val m = totalSec / 60
     val s = totalSec % 60
     return "%d:%02d".format(m, s)
+}
+
+/**
+ * Single-line title that scrolls horizontally (marquee) only when the text is
+ * wider than its container; short titles stay put (P1-6 / R2-10).
+ */
+@Composable
+private fun MarqueeText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    var textWidth by remember { mutableIntStateOf(0) }
+    var boxWidth by remember { mutableIntStateOf(0) }
+    val overflowPx = (textWidth - boxWidth).coerceAtLeast(0)
+    val needsScroll = overflowPx > 0 && boxWidth > 0
+
+    val transition = rememberInfiniteTransition(label = "marquee")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 14_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "offset",
+    )
+
+    Box(
+        modifier = modifier
+            .onSizeChanged { boxWidth = it.width }
+            .clipToBounds(),
+    ) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            modifier = Modifier
+                .onSizeChanged { textWidth = it.width }
+                .graphicsLayer {
+                    translationX = if (needsScroll) -progress * overflowPx else 0f
+                },
+        )
+    }
 }
