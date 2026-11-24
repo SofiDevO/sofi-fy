@@ -81,6 +81,9 @@ fun AlbumDetailScreen(
     val moreAlbums by viewModel.moreAlbums.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
     var actionSong by remember { mutableStateOf<Song?>(null) }
+    // P0-28: album overview expansion state.
+    var descriptionExpanded by remember { mutableStateOf(false) }
+    var descriptionOverflows by remember { mutableStateOf(false) }
     // P0-27: playlist pickers + cover long-press menu.
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     var showCoverMenu by remember { mutableStateOf(false) }
@@ -172,6 +175,34 @@ fun AlbumDetailScreen(
                             enabled = album.artistId != null,
                         ) { album.artistId?.let(onArtistClick) },
                     )
+
+                    // P0-28: album overview — 3 lines + "mostrar más".
+                    val overview = album.description?.takeIf { it.isNotBlank() }
+                    if (overview != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            overview,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LocalBaseThemeColors.current.textSecondary,
+                            maxLines = if (descriptionExpanded) Int.MAX_VALUE else 3,
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { result ->
+                                if (!descriptionExpanded) {
+                                    descriptionOverflows = result.hasVisualOverflow
+                                }
+                            },
+                        )
+                        if (descriptionOverflows || descriptionExpanded) {
+                            Text(
+                                text = if (descriptionExpanded) "Mostrar menos" else "Mostrar más",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = LocalAccent.current,
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .clickable { descriptionExpanded = !descriptionExpanded },
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 

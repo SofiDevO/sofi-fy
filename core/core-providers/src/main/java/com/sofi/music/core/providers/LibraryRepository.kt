@@ -58,6 +58,23 @@ class LibraryRepository @Inject constructor(
     fun observeSongs(providerId: String? = null, genre: String? = null): Flow<List<Song>> =
         dao.observeSongsFiltered(providerId, genre).map { list -> list.map { it.toDomain() } }
 
+    // ---------- P0-28: on-demand album overview ----------
+
+    /**
+     * Fetches the album notes from its provider (Subsonic getAlbumInfo2 /
+     * Jellyfin Overview) and caches them in Room. No-op when already present.
+     */
+    suspend fun refreshAlbumDescription(albumId: String): String? = withContext(Dispatchers.IO) {
+        val entity = dao.getAlbum(albumId) ?: return@withContext null
+        if (!entity.description.isNullOrBlank()) return@withContext entity.description
+        val provider = providerManager.instanceFor(entity.providerId) ?: return@withContext null
+        val description = (provider.getAlbumDescription(entity.remoteId) as? Result.Success)?.data
+            ?.takeIf { it.isNotBlank() }
+            ?: return@withContext null
+        dao.setAlbumDescription(albumId, description)
+        description
+    }
+
     fun observeGenres(): Flow<List<Genre>> =
         dao.observeGenreStats().map { rows -> rows.map { Genre(it.name, it.songCount, it.albumCount) } }
 

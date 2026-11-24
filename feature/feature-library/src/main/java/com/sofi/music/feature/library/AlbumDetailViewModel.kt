@@ -57,6 +57,8 @@ class AlbumDetailViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             var lastCover: String? = null
+            // P0-28: fetch the overview at most once when the cache is empty.
+            var descriptionRequested = false
             repository.observeAlbumWithSongs(albumId).collect { pair ->
                 _state.value = AlbumDetailState(album = pair?.first)
                 // Dynamic color: extract only when the cover changes, not on
@@ -65,6 +67,10 @@ class AlbumDetailViewModel @Inject constructor(
                 if (url != lastCover) {
                     lastCover = url
                     accentState.set(extractor.extract(url))
+                }
+                if (!descriptionRequested && pair?.first?.description.isNullOrBlank()) {
+                    descriptionRequested = true
+                    repository.refreshAlbumDescription(albumId)
                 }
             }
         }

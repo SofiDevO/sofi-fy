@@ -67,6 +67,10 @@ class NavidromeProvider(
         client.getAlbum(remoteId(id))?.toDomain(providerId) ?: error("Album not found")
     }
 
+    /** P0-28: album notes via getAlbumInfo2 (OpenSubsonic). */
+    override suspend fun getAlbumDescription(albumId: String): Result<String?> =
+        resultOf { client.getAlbumInfo(remoteId(albumId)) }
+
     override suspend fun getArtist(id: String): Result<Artist> = resultOf {
         client.getArtist(remoteId(id))?.toDomain(providerId) ?: error("Artist not found")
     }

@@ -20,6 +20,8 @@ data class AlbumEntity(
     val year: Int?,
     val genre: String?,
     val coverArtUrl: String?,
+    /** P0-28: album overview/notes (Jellyfin Overview / Subsonic notes). */
+    val description: String? = null,
     val isFavorite: Boolean = false,
     val rating: Int? = null,
     val dateAdded: Long? = null,

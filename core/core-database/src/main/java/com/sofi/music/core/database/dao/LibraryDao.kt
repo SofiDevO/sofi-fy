@@ -171,6 +171,10 @@ interface LibraryDao {
     @Query("UPDATE albums SET rating = :rating WHERE id = :albumId")
     suspend fun setAlbumRating(albumId: String, rating: Int?)
 
+    /** P0-28: cache the album overview fetched on demand. */
+    @Query("UPDATE albums SET description = :description WHERE id = :albumId")
+    suspend fun setAlbumDescription(albumId: String, description: String?)
+
     @Query("SELECT * FROM songs WHERE isFavorite = 1 ORDER BY title")
     fun observeFavoriteSongs(): Flow<List<SongEntity>>
 

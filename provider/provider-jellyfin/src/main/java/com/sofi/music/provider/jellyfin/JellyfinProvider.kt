@@ -229,6 +229,7 @@ class JellyfinProvider(
         year = ProductionYear,
         genre = Genres?.firstOrNull(),
         coverArtUrl = client.imageUrl(Id, imageTags?.get("Primary")),
+        description = Overview, // P0-28
         isFavorite = UserData?.IsFavorite == true,
         rating = UserData?.Rating?.div(2.0)?.roundToInt()?.takeIf { it in 1..5 },
         dateAdded = DateCreated.toInstantOrNull(),

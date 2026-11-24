@@ -24,6 +24,7 @@ data class SubsonicResponseBody(
     val artists: SubsonicArtists? = null,
     val artist: SubsonicArtist? = null,
     val genres: SubsonicGenres? = null,
+    val albumInfo: SubsonicAlbumInfo? = null,
     @SerialName("lyricsList") val lyricsList: SubsonicLyricsList? = null,
 )
 
@@ -54,6 +55,14 @@ data class SubsonicLyricLine(
 data class SubsonicError(
     val code: Int,
     val message: String,
+)
+
+// P0-28: OpenSubsonic getAlbumInfo2 payload (album overview/notes).
+@Serializable
+data class SubsonicAlbumInfo(
+    val notes: String? = null,
+    val musicBrainzId: String? = null,
+    val lastFmUrl: String? = null,
 )
 
 // --- Albums ---

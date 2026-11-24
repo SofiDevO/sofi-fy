@@ -26,7 +26,7 @@ import com.sofi.music.core.database.entity.SyncQueueEntry
         SmartPlaylistEntity::class,
         SyncQueueEntry::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -102,6 +102,13 @@ abstract class LibraryDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_queue_status` ON `sync_queue` (`status`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_queue_operation` ON `sync_queue` (`operation`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_queue_priority_createdAt` ON `sync_queue` (`priority`, `createdAt`)")
+            }
+        }
+
+        /** P0-28: album overview/description column. */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `albums` ADD COLUMN `description` TEXT")
             }
         }
     }

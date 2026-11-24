@@ -52,6 +52,12 @@ interface MusicProvider {
      */
     suspend fun getLyrics(songId: String): Result<Lyrics> = Result.Error(NotImplementedError("getLyrics"))
 
+    /**
+     * P0-28: album overview/notes. Subsonic `getAlbumInfo2` / Jellyfin `Overview`.
+     * Providers that don't expose it keep the default (null).
+     */
+    suspend fun getAlbumDescription(albumId: String): Result<String?> = Result.Success(null)
+
     /** Fase 5 playlist CRUD. Defaults are no-op errors; server providers override. */
     suspend fun updatePlaylist(
         playlistId: String,

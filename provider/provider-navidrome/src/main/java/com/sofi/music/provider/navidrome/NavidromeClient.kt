@@ -107,6 +107,12 @@ class NavidromeClient(
         return response.subsonicResponse.album
     }
 
+    /** P0-28: album overview/notes via OpenSubsonic getAlbumInfo2. */
+    suspend fun getAlbumInfo(id: String): String? {
+        val response = request("getAlbumInfo2", mapOf("id" to id))
+        return response.subsonicResponse.albumInfo?.notes?.takeIf { it.isNotBlank() }
+    }
+
     suspend fun getArtists(): List<SubsonicArtist> {
         val response = request("getArtists")
         return response.subsonicResponse.artists?.index
