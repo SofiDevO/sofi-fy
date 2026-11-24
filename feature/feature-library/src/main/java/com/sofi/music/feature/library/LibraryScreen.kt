@@ -1,5 +1,6 @@
 package com.sofi.music.feature.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -28,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -74,6 +77,7 @@ import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
@@ -81,6 +85,7 @@ import com.sofi.music.core.ui.components.CoverImage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
+    onBack: () -> Unit,
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -101,6 +106,14 @@ fun LibraryScreen(
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
 
+    // P1-12: two-level navigation — categories landing (null) vs content of a category (non-null)
+    var selectedCategory by remember { mutableStateOf<LibraryCategory?>(null) }
+
+    // Intercept system back: return to categories instead of leaving the screen
+    BackHandler(enabled = selectedCategory != null) {
+        selectedCategory = null
+    }
+
     Scaffold(
         modifier = modifier,
         snackbarHost = {
@@ -109,129 +122,164 @@ fun LibraryScreen(
             }
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            // ---- Top bar: title + actions ----
-            Row(
+        if (selectedCategory == null) {
+            // ---- Level 1: Categories landing (P1-12) ----
+            LibraryCategories(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                onCategoryClick = { selectedCategory = it },
+                albumsCount = albums.size,
+                artistsCount = artists.size,
+                genresCount = genres.size,
+                songsCount = songs.size,
+                playlistsCount = playlists.size,
+            )
+        } else {
+            // ---- Level 2: Content of the selected category ----
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .fillMaxSize()
+                    .padding(padding),
             ) {
-                Text(
-                    text = "My Library",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = LocalBaseThemeColors.current.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                // Top bar: back + category title
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    GlassIconButton(
-                        icon = Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = "Playlists",
-                        onClick = onPlaylistsClick,
-                        size = 38,
+                    IconButton(onClick = { selectedCategory = null }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                    Text(
+                        text = selectedCategory!!.label,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = LocalBaseThemeColors.current.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    GlassIconButton(
-                        icon = Icons.Default.Download,
-                        contentDescription = "Downloads",
-                        onClick = onDownloadsClick,
-                        size = 38,
-                    )
-                    GlassIconButton(
-                        icon = if (uiState.viewMode == ViewMode.GRID) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
-                        contentDescription = "Toggle view",
-                        onClick = viewModel::toggleViewMode,
-                        size = 38,
-                    )
-                    GlassIconButton(
-                        icon = Icons.AutoMirrored.Filled.Sort,
-                        contentDescription = "Cycle sort (${uiState.sort.name})",
-                        onClick = viewModel::cycleSort,
-                        size = 38,
-                    )
-                    GlassIconButton(
-                        icon = Icons.Default.Refresh,
-                        contentDescription = "Sync",
-                        onClick = { viewModel.sync() },
-                        size = 38,
-                        filled = uiState.isSyncing,
-                    )
-                }
-            }
-
-            // ---- Source filter chips ----
-            if (uiState.providers.size > 1) {
-                val labels = listOf<Pair<String, String?>>("All" to null) +
-                    uiState.providers.map { it.name to it.id }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(labels, key = { it.second ?: "ALL" }) { (label, id) ->
-                        GlassChip(
-                            label = label,
-                            selected = id == uiState.activeProviderId,
-                            onClick = { viewModel.setProviderFilter(id) },
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        GlassIconButton(
+                            icon = Icons.Default.Download,
+                            contentDescription = "Downloads",
+                            onClick = onDownloadsClick,
+                            size = 38,
+                        )
+                        if (selectedCategory in listOf(
+                            LibraryCategory.ALBUMS,
+                            LibraryCategory.SONGS,
+                        )) {
+                            GlassIconButton(
+                                icon = if (uiState.viewMode == ViewMode.GRID) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                                contentDescription = "Toggle view",
+                                onClick = viewModel::toggleViewMode,
+                                size = 38,
+                            )
+                        }
+                        GlassIconButton(
+                            icon = Icons.AutoMirrored.Filled.Sort,
+                            contentDescription = "Cycle sort (${uiState.sort.name})",
+                            onClick = viewModel::cycleSort,
+                            size = 38,
+                        )
+                        GlassIconButton(
+                            icon = Icons.Default.Refresh,
+                            contentDescription = "Sync",
+                            onClick = { viewModel.sync() },
+                            size = 38,
+                            filled = uiState.isSyncing,
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
 
-            // ---- Tabs (scrollable: 4 chips overflow 360 dp otherwise) ----
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(LibraryTab.entries, key = { it.name }) { tab ->
-                    GlassChip(
-                        label = tab.label(),
-                        selected = uiState.tab == tab,
-                        onClick = { viewModel.selectTab(tab) },
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            PullToRefreshBox(
-                isRefreshing = uiState.isSyncing,
-                onRefresh = { viewModel.sync() },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                when (uiState.tab) {
-                    LibraryTab.ALBUMS -> when (uiState.viewMode) {
-                        ViewMode.GRID -> AlbumGrid(
-                            albums = albums,
-                            gridSize = uiState.gridSize,
-                            bottomPadding = bottomPadding,
-                            onClick = onAlbumClick,
-                            onActions = { actionAlbum = it },
-                        )
-                        ViewMode.LIST -> AlbumList(
-                            albums = albums,
-                            bottomPadding = bottomPadding,
-                            onClick = onAlbumClick,
-                            onActions = { actionAlbum = it },
-                        )
+                // Source filter chips
+                if (uiState.providers.size > 1) {
+                    val labels = listOf<Pair<String, String?>>("All" to null) +
+                        uiState.providers.map { it.name to it.id }
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(labels, key = { it.second ?: "ALL" }) { (label, id) ->
+                            GlassChip(
+                                label = label,
+                                selected = id == uiState.activeProviderId,
+                                onClick = { viewModel.setProviderFilter(id) },
+                            )
+                        }
                     }
-                    LibraryTab.ARTISTS -> ArtistList(artists, bottomPadding, onArtistClick)
-                    LibraryTab.SONGS -> SongList(
-                        songs = songs,
-                        bottomPadding = bottomPadding,
-                        onPlayAt = { index -> viewModel.playSongs(songs, index) },
-                        onActions = { actionSong = it },
-                    )
-                    LibraryTab.GENRES -> GenreList(genres, bottomPadding)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                PullToRefreshBox(
+                    isRefreshing = uiState.isSyncing,
+                    onRefresh = { viewModel.sync() },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    when (selectedCategory) {
+                        LibraryCategory.ALBUMS -> when (uiState.viewMode) {
+                            ViewMode.GRID -> AlbumGrid(
+                                albums = albums,
+                                gridSize = uiState.gridSize,
+                                bottomPadding = bottomPadding,
+                                onClick = onAlbumClick,
+                                onActions = { actionAlbum = it },
+                            )
+                            ViewMode.LIST -> AlbumList(
+                                albums = albums,
+                                bottomPadding = bottomPadding,
+                                onClick = onAlbumClick,
+                                onActions = { actionAlbum = it },
+                            )
+                        }
+                        LibraryCategory.ARTISTS -> ArtistList(
+                            artists = artists,
+                            bottomPadding = bottomPadding,
+                            onClick = onArtistClick,
+                        )
+                        LibraryCategory.SONGS -> SongList(
+                            songs = songs,
+                            bottomPadding = bottomPadding,
+                            onPlayAt = { index -> viewModel.playSongs(songs, index) },
+                            onActions = { actionSong = it },
+                        )
+                        LibraryCategory.GENRES -> GenreList(
+                            genres = genres,
+                            bottomPadding = bottomPadding,
+                        )
+                        LibraryCategory.PLAYLISTS -> {
+                            // Navigate to dedicated playlists screen instead of inline content
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = "Playlists",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = LocalBaseThemeColors.current.textSecondary,
+                                )
+                            }
+                        }
+                        LibraryCategory.FILES -> {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = "Archivos / Compositores",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = LocalBaseThemeColors.current.textSecondary,
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Próximamente",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LocalBaseThemeColors.current.textSecondary,
+                                )
+                            }
+                        }
+                        else -> Unit
+                    }
                 }
             }
         }
@@ -310,12 +358,148 @@ fun LibraryScreen(
     }
 }
 
-private fun LibraryTab.label(): String = when (this) {
-    LibraryTab.ALBUMS -> "Albums"
-    LibraryTab.ARTISTS -> "Artists"
-    LibraryTab.SONGS -> "Songs"
-    LibraryTab.GENRES -> "Genres"
+// ---------------------------------------------------------------------------
+// Level 1: Categories landing grid (P1-12)
+// ---------------------------------------------------------------------------
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LibraryCategories(
+    modifier: Modifier = Modifier,
+    onCategoryClick: (LibraryCategory) -> Unit,
+    albumsCount: Int,
+    artistsCount: Int,
+    genresCount: Int,
+    songsCount: Int,
+    playlistsCount: Int,
+) {
+    val colors = LocalBaseThemeColors.current
+
+    Column(modifier = modifier) {
+        Text(
+            text = "My Library",
+            style = MaterialTheme.typography.headlineMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(bottom = 24.dp),
+        )
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                CategoryCard(
+                    category = LibraryCategory.ALBUMS,
+                    label = LibraryCategory.ALBUMS.label,
+                    subtitle = "Álbumes · $albumsCount",
+                    onClick = { onCategoryClick(LibraryCategory.ALBUMS) },
+                )
+            }
+            item {
+                CategoryCard(
+                    category = LibraryCategory.ARTISTS,
+                    label = LibraryCategory.ARTISTS.label,
+                    subtitle = "Artistas · $artistsCount",
+                    onClick = { onCategoryClick(LibraryCategory.ARTISTS) },
+                )
+            }
+            item {
+                CategoryCard(
+                    category = LibraryCategory.GENRES,
+                    label = LibraryCategory.GENRES.label,
+                    subtitle = "Géneros · $genresCount",
+                    onClick = { onCategoryClick(LibraryCategory.GENRES) },
+                )
+            }
+            item {
+                CategoryCard(
+                    category = LibraryCategory.SONGS,
+                    label = LibraryCategory.SONGS.label,
+                    subtitle = "Pistas · $songsCount",
+                    onClick = { onCategoryClick(LibraryCategory.SONGS) },
+                )
+            }
+            item {
+                CategoryCard(
+                    category = LibraryCategory.PLAYLISTS,
+                    label = LibraryCategory.PLAYLISTS.label,
+                    subtitle = "Listas · $playlistsCount",
+                    onClick = { onCategoryClick(LibraryCategory.PLAYLISTS) },
+                )
+            }
+            item {
+                CategoryCard(
+                    category = LibraryCategory.FILES,
+                    label = LibraryCategory.FILES.label,
+                    subtitle = "Archivos / Compositores",
+                    onClick = { onCategoryClick(LibraryCategory.FILES) },
+                )
+            }
+        }
+    }
 }
+
+@Composable
+private fun CategoryCard(
+    category: LibraryCategory,
+    label: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    val icon = when (category) {
+        LibraryCategory.ALBUMS -> Icons.Default.Album
+        LibraryCategory.ARTISTS -> Icons.Default.Person
+        LibraryCategory.GENRES -> Icons.Default.Palette
+        LibraryCategory.SONGS -> Icons.Default.MusicNote
+        LibraryCategory.PLAYLISTS -> Icons.AutoMirrored.Filled.QueueMusic
+        LibraryCategory.FILES -> Icons.Default.Album
+    }
+    GlassSurface(
+        style = GlassPresets.Card,
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(0.85f)
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = LocalAccent.current,
+                modifier = Modifier.size(48.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Existing content components (unchanged)
+// ---------------------------------------------------------------------------
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -409,7 +593,7 @@ private fun AlbumList(
                         .clip(RoundedCornerShape(12.dp)),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(Modifier.weight(1f)) {
                     Text(
                         album.name,
                         style = MaterialTheme.typography.titleMedium,
@@ -581,4 +765,11 @@ private fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPaddi
             }
         }
     }
+}
+
+private fun LibraryTab.label(): String = when (this) {
+    LibraryTab.ALBUMS -> "Albums"
+    LibraryTab.ARTISTS -> "Artists"
+    LibraryTab.SONGS -> "Songs"
+    LibraryTab.GENRES -> "Genres"
 }

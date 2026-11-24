@@ -32,6 +32,16 @@ enum class LibraryTab {
     ALBUMS, ARTISTS, SONGS, GENRES
 }
 
+/** Top-level categories shown in the minimalist library landing (P1-12). */
+enum class LibraryCategory(val label: String) {
+    ALBUMS("Álbumes"),
+    ARTISTS("Artistas"),
+    GENRES("Géneros"),
+    SONGS("Pistas"),
+    PLAYLISTS("Listas"),
+    FILES("Archivos / Compositores"),
+}
+
 data class LibraryUiState(
     val tab: LibraryTab = LibraryTab.ALBUMS,
     val viewMode: ViewMode = ViewMode.GRID,

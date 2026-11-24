@@ -168,6 +168,7 @@ fun MusicApp(
 
                 composable(Routes.LIBRARY) {
                     LibraryScreen(
+                        onBack = { navController.popBackStack() },
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                         onDownloadsClick = { navController.navigate(Routes.DOWNLOADS) },
