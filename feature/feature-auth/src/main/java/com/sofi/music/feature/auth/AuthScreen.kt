@@ -89,7 +89,37 @@ fun AuthScreen(
     }
 
     LaunchedEffect(uiState.connectedProvider) {
-        if (uiState.connectedProvider != null) onConnected()
+        if (uiState.connectedProvider != null && !uiState.isImporting) onConnected()
+    }
+
+    // P0-5: overlay while importing library after connect.
+    if (uiState.isImporting) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background.copy(alpha = 0.92f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(48.dp),
+                    color = accent,
+                    strokeWidth = 4.dp,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "Estamos importando tu biblioteca",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Esto puede tardar unos minutos…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            }
+        }
     }
 
     LaunchedEffect(uiState.errorMessage) {

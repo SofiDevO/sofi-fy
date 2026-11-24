@@ -6,6 +6,7 @@ import com.sofi.music.core.common.Result
 import com.sofi.music.core.model.Provider
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.network.HttpClientFactory
+import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.ProviderManager
 import com.sofi.music.provider.jellyfin.JellyfinClient
 import com.sofi.music.provider.jellyfin.dto.QuickConnectResult
@@ -36,12 +37,15 @@ data class AuthUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val connectedProvider: Provider? = null,
+    /** P0-5: shows "Estamos importando tu biblioteca" while syncing after connect. */
+    val isImporting: Boolean = false,
 )
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val providerManager: ProviderManager,
     private val httpClientFactory: HttpClientFactory,
+    private val libraryRepository: LibraryRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -98,8 +102,18 @@ class AuthViewModel @Inject constructor(
                 apiKey = state.apiKey.takeIf { state.useApiKey }?.ifBlank { null },
                 displayName = state.providerName,
             )) {
-                is Result.Success -> _uiState.update {
-                    it.copy(isLoading = false, connectedProvider = result.data, errorMessage = null)
+                is Result.Success -> {
+                    // P0-5: show "Estamos importando tu biblioteca" while syncing.
+                    _uiState.update { it.copy(isLoading = false, isImporting = true, errorMessage = null) }
+                    viewModelScope.launch {
+                        try {
+                            libraryRepository.syncAll()
+                        } finally {
+                            _uiState.update {
+                                it.copy(isImporting = false, connectedProvider = result.data, errorMessage = null)
+                            }
+                        }
+                    }
                 }
                 is Result.Error -> _uiState.update {
                     it.copy(isLoading = false, errorMessage = "Connection failed: ${result.exception.message}")
