@@ -6,8 +6,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +39,10 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -83,7 +89,7 @@ import com.sofi.music.feature.lyrics.LyricsScreen
 import com.sofi.music.feature.share.ShareButton
 import com.sofi.music.feature.share.ShareSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun NowPlayingScreen(
     onBack: () -> Unit,
@@ -105,6 +111,7 @@ fun NowPlayingScreen(
     val lyricsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showShare by remember { mutableStateOf(false) }
     val shareSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showArtworkActions by remember { mutableStateOf(false) }
 
     val current = track ?: run { onBack(); return }
 
@@ -157,6 +164,10 @@ fun NowPlayingScreen(
 
             // ---- artwork with accent glow (aurora pattern from mockups) ----
             // R2-11: bigger square cover (~84% width on 360dp) with a small radius.
+            // P1-5: tap → lyrics, long-press → actions, horizontal swipe → skip track.
+            var swipeX by remember { mutableFloatStateOf(0f) }
+            val skipThreshold = with(LocalDensity.current) { 72.dp.toPx() }
+
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
@@ -169,15 +180,39 @@ fun NowPlayingScreen(
                             ),
                         ),
                 )
-                CoverImage(
-                    url = current.coverArtUrl,
-                    contentDescription = current.album,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .padding(horizontal = 12.dp),
-                    cornerRadius = 12,
-                )
+                        .padding(horizontal = 12.dp)
+                        .graphicsLayer { translationX = swipeX * 0.35f }
+                        .combinedClickable(
+                            onClick = { showLyrics = true },
+                            onLongClick = { showArtworkActions = true },
+                        )
+                        .pointerInput(current.trackId) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    if (swipeX > skipThreshold) viewModel.next()
+                                    else if (swipeX < -skipThreshold) viewModel.previous()
+                                    swipeX = 0f
+                                },
+                                onDragCancel = { swipeX = 0f },
+                            ) { change, dragAmount ->
+                                change.consume()
+                                swipeX += dragAmount
+                            }
+                        },
+                ) {
+                    CoverImage(
+                        url = current.coverArtUrl,
+                        contentDescription = current.album,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f),
+                        cornerRadius = 12,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -324,6 +359,39 @@ fun NowPlayingScreen(
                 onDismissRequest = { showShare = false },
             )
         }
+    }
+
+    if (showArtworkActions) {
+        var fav by remember(current.trackId) { mutableStateOf(false) }
+        LaunchedEffect(current.trackId) { fav = viewModel.isFavorite(current.trackId) }
+        com.sofi.music.core.designsystem.components.ActionSheet(
+            visible = true,
+            title = current.title,
+            onDismissRequest = { showArtworkActions = false },
+            actions = listOf(
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    if (fav) "Quitar de favoritos" else "Añadir a favoritos",
+                    if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                ) {
+                    fav = !fav
+                    viewModel.toggleFavorite(current.trackId, fav)
+                },
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    "Ir al artista",
+                    Icons.Default.Person,
+                    enabled = current.artistId != null,
+                ) { current.artistId?.let(onArtistClick) },
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    "Ir al álbum",
+                    Icons.Default.Album,
+                    enabled = current.albumId != null,
+                ) { current.albumId?.let(onAlbumClick) },
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    "Compartir",
+                    Icons.Default.Share,
+                ) { showShare = true },
+            ),
+        )
     }
 }
 
