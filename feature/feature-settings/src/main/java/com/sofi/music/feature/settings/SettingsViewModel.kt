@@ -35,9 +35,8 @@ class SettingsViewModel @Inject constructor(
 
     // ---------- Personalización (UC-09 / Fase 7) ----------
 
-    val glassIntensity: StateFlow<Float> = settings.observeGlassIntensity()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsStore.DEFAULT_GLASS_INTENSITY)
-
+    // Glass intensity is fixed by design (decisión #1); the stored preference is
+    // kept for compatibility but no longer exposed or applied.
     val highContrast: StateFlow<Boolean> = settings.observeHighContrast()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
@@ -67,10 +66,6 @@ class SettingsViewModel @Inject constructor(
     fun setCacheLimitMb(mb: Int) = viewModelScope.launch {
         downloads.setCacheLimitMb(mb)
         refreshCacheUsage()
-    }
-
-    fun setGlassIntensity(value: Float) = viewModelScope.launch {
-        settings.setGlassIntensity(value)
     }
 
     fun setHighContrast(enabled: Boolean) = viewModelScope.launch {

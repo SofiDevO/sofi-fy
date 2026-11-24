@@ -75,7 +75,6 @@ fun SettingsScreen(
     val normalize by viewModel.normalizeVolume.collectAsStateWithLifecycle()
     val cacheLimit by viewModel.cacheLimitMb.collectAsStateWithLifecycle()
     val format by viewModel.downloadFormat.collectAsStateWithLifecycle()
-    val glassIntensity by viewModel.glassIntensity.collectAsStateWithLifecycle()
     val highContrast by viewModel.highContrast.collectAsStateWithLifecycle()
     val customColor by viewModel.customBaseColor.collectAsStateWithLifecycle()
     val usedBytes by viewModel.cacheUsedBytes.collectAsStateWithLifecycle()
@@ -272,17 +271,9 @@ fun SettingsScreen(
             }
 
             item {
-                Section(title = "Glassmorphism", icon = Icons.Default.BlurOn) {
-                    Text(
-                        text = "Intensidad del cristal: ${(glassIntensity * 100).toInt()}%",
-                        color = colors.textPrimary,
-                    )
-                    Slider(
-                        value = glassIntensity,
-                        onValueChange = viewModel::setGlassIntensity,
-                        valueRange = 0f..SettingsStore.MAX_GLASS_INTENSITY,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                Section(title = "Accesibilidad", icon = Icons.Default.BlurOn) {
+                    // Ronda 2: glass intensity is fixed by design (decisión #1),
+                    // so only the high-contrast toggle remains here.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

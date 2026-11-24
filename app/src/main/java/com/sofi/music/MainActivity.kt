@@ -58,10 +58,8 @@ class MainActivity : ComponentActivity() {
             val baseTheme = remember(baseThemeName) {
                 runCatching { BaseTheme.valueOf(baseThemeName) }.getOrDefault(BaseTheme.Midnight)
             }
-            // Fase 7 (UC-09): glass intensity + high contrast are user-level and
-            // must be applied from the root theme, before any surface composes.
-            val glassIntensity by settingsStore.observeGlassIntensity()
-                .collectAsStateWithLifecycle(initialValue = SettingsStore.DEFAULT_GLASS_INTENSITY)
+            // Ronda 2 / decisión de producto: the glass strength is FIXED and no
+            // longer user-configurable; only high contrast stays adjustable.
             val highContrast by settingsStore.observeHighContrast()
                 .collectAsStateWithLifecycle(initialValue = false)
             // Custom base color (Fase 7): only applied while BaseTheme.Custom is active.
@@ -75,10 +73,7 @@ class MainActivity : ComponentActivity() {
                 baseTheme = baseTheme,
                 customBaseColor = if (baseTheme == BaseTheme.Custom) Color(customBaseColor.toInt()) else null,
                 accent = accent,
-                glassSettings = GlassSettings(
-                    intensity = glassIntensity,
-                    highContrast = highContrast,
-                ),
+                glassSettings = GlassSettings(highContrast = highContrast),
             ) {
                 when (startState) {
                     AppStartState.LOADING -> SplashScreen()
