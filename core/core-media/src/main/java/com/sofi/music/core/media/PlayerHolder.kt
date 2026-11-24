@@ -7,6 +7,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -90,6 +91,8 @@ class PlayerHolder @Inject constructor(
 
     private var progressJob: Job? = null
     private var lastTransitionMediaId: String? = null
+    private var retryCount = 0
+    private val maxRetries = 3
 
     // ---------- Player ----------
 
@@ -119,11 +122,12 @@ class PlayerHolder @Inject constructor(
         }
 
         // Playback buffer (Fase 3 criterion): generous buffers so brief network
-        // cuts never stall playback.
+        // cuts never stall playback. P0-16: larger buffers preload the next 2+
+        // tracks for gapless playback without interruptions.
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 15_000,
-                /* maxBufferMs = */ 90_000,
+                /* minBufferMs = */ 30_000,
+                /* maxBufferMs = */ 120_000,
                 /* bufferForPlaybackMs = */ 5_000,
                 /* bufferForPlaybackAfterRebufferMs = */ 10_000,
             )
@@ -174,6 +178,7 @@ class PlayerHolder @Inject constructor(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
             if (isPlaying) {
+                retryCount = 0  // P0-15: successful playback resets the retry counter.
                 startProgressLoop()
             } else {
                 stopProgressLoop()
@@ -197,6 +202,45 @@ class PlayerHolder @Inject constructor(
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             _shuffleEnabled.value = shuffleModeEnabled
         }
+
+        // P0-15: handle playback errors with automatic retry.
+        // Stream URLs expire (Subsonic random salt) or network drops mid-song;
+        // without this handler the player enters error state and never recovers.
+        override fun onPlayerError(error: PlaybackException) {
+            when (error.errorCode) {
+                // Transient errors: re-resolve URL and retry.
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+                PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE -> {
+                    if (retryCount < maxRetries) {
+                        retryCount++
+                        retryCurrentItem()
+                    } else {
+                        retryCount = 0
+                        // Out of retries: skip to next track to keep music playing.
+                        player.seekToNext()
+                    }
+                }
+                // Unrecoverable: skip to next track.
+                else -> {
+                    retryCount = 0
+                    player.seekToNext()
+                }
+            }
+        }
+    }
+
+    /** P0-15: re-resolve the stream URL and retry the current item. */
+    private fun retryCurrentItem() {
+        val index = player.currentMediaItemIndex
+        if (index < 0 || index >= _queue.value.size) return
+        val track = _queue.value[index]
+        val mediaItem = track.toMediaItem()
+        // replaceMediaItem triggers ResolvingDataSource to fetch a fresh URL.
+        player.replaceMediaItem(index, mediaItem)
+        player.prepare()
+        player.playWhenReady = true
     }
 
     /** Duration guard: engine may report C.TIME_UNSET while parsing containers. */
