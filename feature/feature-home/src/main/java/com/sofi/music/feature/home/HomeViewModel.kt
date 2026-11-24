@@ -37,10 +37,10 @@ class HomeViewModel @Inject constructor(
     val recentlyAdded = repository.observeRecentlyAdded(limit = 12)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val topSongs = repository.observeTopSongs(limit = 10)
+    val topSongs = repository.observeTopSongs(limit = 50)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val recentlyPlayed = repository.observeRecentlyPlayed(limit = 10)
+    val recentlyPlayed = repository.observeRecentlyPlayed(limit = 50)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val favoriteAlbums = repository.observeFavoriteAlbums()

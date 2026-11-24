@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -107,6 +108,8 @@ fun HomeScreen(
     var actionSong by remember { mutableStateOf<Song?>(null) }
     var actionPlaylist by remember { mutableStateOf<Playlist?>(null) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
+    // P0-25: per-section visible count for lazy "Ver más".
+    val visibleSongCounts = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
 
@@ -167,6 +170,8 @@ fun HomeScreen(
                             onPlayAt = viewModel::playRecentlyPlayedAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
+                            visibleCount = visibleSongCounts[key] ?: 5,
+                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_ARTISTS ->
@@ -229,6 +234,8 @@ fun HomeScreen(
                             onPlayAt = viewModel::playRecentlyPlayedAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
+                            visibleCount = visibleSongCounts[key] ?: 5,
+                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.TOP_SONGS ->
@@ -241,6 +248,8 @@ fun HomeScreen(
                             onPlayAt = viewModel::playTopAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
+                            visibleCount = visibleSongCounts[key] ?: 5,
+                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.PLAYLISTS ->
@@ -401,8 +410,7 @@ fun HomeScreen(
     }
 }
 
-private fun rememberContinue(songs: List<Song>): List<Song> =
-    songs.take(10)
+private fun rememberContinue(songs: List<Song>): List<Song> = songs
 
 // ---------------------------------------------------------------------------
 // Header
@@ -625,6 +633,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     onPlayAt: (Int) -> Unit,
     onAlbumClick: (String) -> Unit,
     onSongActions: (Song) -> Unit,
+    visibleCount: Int = 5,
+    onSeeMore: (() -> Unit)? = null,
 ) {
     // P0-14: hide empty sections completely.
     if (songs.isEmpty()) return
@@ -635,7 +645,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(songs.take(10), key = { it.id }) { song ->
+                items(songs.take(visibleCount), key = { it.id }) { song ->
                     SongCard(
                         song = song,
                         onPlay = { onPlayAt(songs.indexOf(song)) },
@@ -645,13 +655,39 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
             }
         }
     } else {
-        songs.take(8).forEach { song ->
+        songs.take(visibleCount).forEach { song ->
             sectionItem(key = "$key-${song.id}") {
                 SongRow(
                     song = song,
                     onPlay = { onPlayAt(songs.indexOf(song)) },
                     onActions = { onSongActions(song) },
                 )
+            }
+        }
+        // P0-25: small "Ver más" legend that lazily reveals more rows inline.
+        if (songs.size > visibleCount && onSeeMore != null) {
+            sectionItem(key = "$key-more") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSeeMore() }
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "Ver más",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = LocalAccent.current,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = LocalAccent.current,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }
