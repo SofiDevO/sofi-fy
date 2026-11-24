@@ -104,18 +104,18 @@ class AuthViewModel @Inject constructor(
                     displayName = state.providerName,
                 )) {
                     is Result.Success -> {
-                        // P0-5: show "Estamos importando tu biblioteca" while syncing.
-                        _uiState.update { it.copy(isLoading = false, isImporting = true, errorMessage = null) }
+                        // P0-12: navigate to Home IMMEDIATELY after auth succeeds.
+                        // Sync runs in the background (LibraryViewModel.init); don't
+                        // make the user wait on the login screen for it.
+                        _uiState.update {
+                            it.copy(isLoading = false, isImporting = false, connectedProvider = result.data, errorMessage = null)
+                        }
+                        // Kick off sync in the background (non-blocking).
                         viewModelScope.launch {
                             try {
                                 libraryRepository.syncAll()
-                            } catch (e: Exception) {
-                                // Sync failure is non-fatal: the provider is connected.
-                                _uiState.update { it.copy(errorMessage = "Sync warning: ${e.message}") }
-                            } finally {
-                                _uiState.update {
-                                    it.copy(isImporting = false, connectedProvider = result.data, errorMessage = null)
-                                }
+                            } catch (_: Exception) {
+                                // Sync failure is non-fatal: provider is connected.
                             }
                         }
                     }
