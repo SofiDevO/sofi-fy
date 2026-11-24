@@ -771,7 +771,7 @@ private fun SongList(
 }
 
 @Composable
-private fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPadding: Dp) {
+private fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPadding: Dp, onGenreClick: (com.sofi.music.core.model.Genre) -> Unit = {}) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 140.dp),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
@@ -785,7 +785,7 @@ private fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPaddi
                     .fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(14.dp).clickable(onClick = { onGenreClick(genre) }),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
