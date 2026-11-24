@@ -86,6 +86,7 @@ fun HomeScreen(
     onDownloadSong: (Song) -> Unit = {},
     onDownloadAlbum: (String) -> Unit = {},
     onAddMusic: () -> Unit = {},
+    onGenreClick: (com.sofi.music.core.model.Genre) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -271,6 +272,7 @@ fun HomeScreen(
                             title = section.type.title,
                             style = section.style,
                             genres = genres,
+                            onGenreClick = { onGenreClick(it) }
                         )
                 }
             }
@@ -765,6 +767,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
     title: String,
     style: HomeSectionStyle,
     genres: List<Genre>,
+    onGenreClick: (Genre) -> Unit = {},
 ) {
     // P0-14: hide empty sections completely.
     if (genres.isEmpty()) return
@@ -777,7 +780,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
             ) {
                 genres.take(8).chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { genre -> GenreTile(genre, Modifier.weight(1f)) }
+                        row.forEach { genre -> GenreTile(genre, Modifier.weight(1f), onGenreClick) }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
@@ -790,13 +793,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(genres, key = { it.name }) { genre ->
-                    GenreTile(genre, Modifier.width(160.dp))
+                    GenreTile(genre, Modifier.width(160.dp), onGenreClick)
                 }
             }
         }
 
         else -> genres.take(8).forEach { genre ->
-            sectionItem(key = "$key-${genre.name}") { GenreRow(genre) }
+            sectionItem(key = "$key-${genre.name}") { GenreRow(genre, onGenreClick) }
         }
     }
 }
@@ -1245,9 +1248,9 @@ private fun PlaylistRow(
 }
 
 @Composable
-private fun GenreTile(genre: Genre, modifier: Modifier = Modifier) {
+private fun GenreTile(genre: Genre, modifier: Modifier = Modifier, onClick: (Genre) -> Unit = {}) {
     val colors = LocalBaseThemeColors.current
-    GlassSurface(modifier = modifier) {
+    GlassSurface(modifier = modifier.clickable(onClick = { onClick(genre) })) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 genre.name,
@@ -1266,7 +1269,7 @@ private fun GenreTile(genre: Genre, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun GenreRow(genre: Genre) {
+private fun GenreRow(genre: Genre, onGenreClick: (Genre) -> Unit = {}) {
     val colors = LocalBaseThemeColors.current
     Row(
         modifier = Modifier
