@@ -14,6 +14,7 @@ object Routes {
     const val HOME = "home"
     const val HOME_LAYOUT = "home_layout"
     const val LIBRARY = "library"
+    const val SEE_ALL = "see_all/{type}"
     const val ALBUM_DETAIL = "album/{albumId}"
     const val ARTIST_DETAIL = "artist/{artistId}"
     const val SEARCH = "search"
