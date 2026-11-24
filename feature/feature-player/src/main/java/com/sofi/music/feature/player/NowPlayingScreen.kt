@@ -185,12 +185,10 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // ---- artwork with accent glow (aurora pattern from mockups) ----
-            // R2-11: bigger square cover (~84% width on 360dp) with a small radius.
-            // P1-5: tap → lyrics, long-press → actions, horizontal swipe → skip track.
-            var swipeX by remember { mutableFloatStateOf(0f) }
-            var swipeTriggered by remember { mutableStateOf(false) }
-            val skipThreshold = with(LocalDensity.current) { 72.dp.toPx() }
+            // ---- artwork (P0-23) ----
+            // Simple: horizontal swipe = same as the next/previous buttons.
+            var dragOffset by remember { mutableFloatStateOf(0f) }
+            val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
 
             Box(contentAlignment = Alignment.Center) {
                 Box(
@@ -198,7 +196,7 @@ fun NowPlayingScreen(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .background(
-                            androidx.compose.ui.graphics.Brush.radialGradient(
+                            Brush.radialGradient(
                                 radius = 520f,
                                 colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
                             ),
@@ -209,45 +207,23 @@ fun NowPlayingScreen(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .padding(horizontal = 12.dp)
-                        .graphicsLayer { translationX = swipeX * 0.35f }
+                        .graphicsLayer { translationX = dragOffset * 0.3f }
                         .combinedClickable(
                             onClick = { showLyrics = true },
                             onLongClick = { showArtworkActions = true },
                         )
-                        // TalkBack: expose the swipe and long-press actions explicitly.
-                        .semantics {
-                            customActions = listOf(
-                                CustomAccessibilityAction("Siguiente canción") { viewModel.next(); true },
-                                CustomAccessibilityAction("Canción anterior") { viewModel.previous(); true },
-                                CustomAccessibilityAction("Abrir letras") { showLyrics = true; true },
-                                CustomAccessibilityAction("Más acciones") { showArtworkActions = true; true },
-                            )
-                        }
                         .pointerInput(current.trackId) {
                             detectHorizontalDragGestures(
-                                onDragStart = { swipeTriggered = false },
                                 onDragEnd = {
-                                    if (!swipeTriggered) {
-                                        if (swipeX > skipThreshold) viewModel.nextTrack()
-                                        else if (swipeX < -skipThreshold) viewModel.previousTrack()
-                                    }
-                                    swipeX = 0f
-                                    swipeTriggered = false
+                                    // Swipe left → next, swipe right → previous.
+                                    if (dragOffset < -swipeThreshold) viewModel.next()
+                                    else if (dragOffset > swipeThreshold) viewModel.previous()
+                                    dragOffset = 0f
                                 },
-                                onDragCancel = { swipeX = 0f; swipeTriggered = false },
+                                onDragCancel = { dragOffset = 0f },
                             ) { change, dragAmount ->
                                 change.consume()
-                                swipeX += dragAmount
-                                // P0-20: trigger once per gesture when threshold is crossed.
-                                if (!swipeTriggered) {
-                                    if (swipeX > skipThreshold) {
-                                        swipeTriggered = true
-                                        viewModel.nextTrack()
-                                    } else if (swipeX < -skipThreshold) {
-                                        swipeTriggered = true
-                                        viewModel.previousTrack()
-                                    }
-                                }
+                                dragOffset += dragAmount
                             }
                         },
                 ) {

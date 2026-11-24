@@ -68,8 +68,6 @@ fun MiniPlayer(
     // inside the glass surface and keeps working because drags are consumed here.
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
-    // P0-20: debounce flag to prevent multiple triggers from a single swipe.
-    var swipeTriggered by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -85,29 +83,16 @@ fun MiniPlayer(
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragStart = { swipeTriggered = false },
                     onDragEnd = {
-                        if (!swipeTriggered) {
-                            if (swipeOffset > swipeThreshold) viewModel.nextTrack()
-                            else if (swipeOffset < -swipeThreshold) viewModel.previousTrack()
-                        }
+                        // Swipe left → next, swipe right → previous (same as buttons).
+                        if (swipeOffset < -swipeThreshold) viewModel.next()
+                        else if (swipeOffset > swipeThreshold) viewModel.previous()
                         swipeOffset = 0f
-                        swipeTriggered = false
                     },
-                    onDragCancel = { swipeOffset = 0f; swipeTriggered = false },
+                    onDragCancel = { swipeOffset = 0f },
                 ) { change, dragAmount ->
                     change.consume()
                     swipeOffset += dragAmount
-                    // P0-20: trigger once per gesture when threshold is crossed.
-                    if (!swipeTriggered) {
-                        if (swipeOffset > swipeThreshold) {
-                            swipeTriggered = true
-                            viewModel.nextTrack()
-                        } else if (swipeOffset < -swipeThreshold) {
-                            swipeTriggered = true
-                            viewModel.previousTrack()
-                        }
-                    }
                 }
             },
     ) {
