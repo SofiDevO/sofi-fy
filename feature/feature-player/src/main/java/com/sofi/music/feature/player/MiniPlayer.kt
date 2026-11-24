@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -74,7 +75,7 @@ fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
-            .graphicsLayer { translationX = swipeOffset * 0.35f }
+            // P0-26: the pill stays in place; only the inner title/artist slide.
             // TalkBack: the horizontal swipe is exposed as explicit actions.
             .semantics {
                 customActions = listOf(
@@ -108,7 +109,8 @@ fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clipToBounds(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CoverImage(
@@ -118,7 +120,16 @@ fun MiniPlayer(
                     cornerRadius = 10,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        // P0-26: only the title/artist slide during the swipe.
+                        .graphicsLayer {
+                            translationX = swipeOffset * 0.5f
+                            alpha = (1f - (kotlin.math.abs(swipeOffset) / (swipeThreshold * 2f))).coerceIn(0.4f, 1f)
+                        }
+                        .clipToBounds(),
+                ) {
                     Text(
                         current.title,
                         style = MaterialTheme.typography.titleMedium,
