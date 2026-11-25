@@ -60,6 +60,7 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Song
+import com.sofi.music.core.providers.stripHtmlTags
 import com.sofi.music.core.ui.components.CoverImage
 
 /**
@@ -119,7 +120,8 @@ fun AlbumDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .padding(horizontal = 48.dp)
+                            // P0-39: bigger cover now that the back button floats over it.
+                            .padding(horizontal = 20.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .combinedClickable(onLongClick = { showCoverMenu = true }) {},
                     ) {
@@ -145,7 +147,8 @@ fun AlbumDetailScreen(
             // ---- Title + metadata + actions ----
             item(key = "title") {
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    Spacer(modifier = Modifier.height(20.dp))
+                    // P0-39: tighter gap between the cover and the title.
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         album.name,
                         style = MaterialTheme.typography.headlineMedium,
@@ -172,7 +175,10 @@ fun AlbumDetailScreen(
                     )
 
                     // P0-28: album overview — 3 lines + "mostrar más".
-                    val overview = album.description?.takeIf { it.isNotBlank() }
+                    val overview = album.description
+                        ?.takeIf { it.isNotBlank() }
+                        ?.stripHtmlTags()
+                        ?.takeIf { it.isNotBlank() }
                     if (overview != null) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(

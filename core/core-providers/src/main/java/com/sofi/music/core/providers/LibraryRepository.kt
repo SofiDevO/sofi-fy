@@ -24,6 +24,21 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
+ * P0-39: providers (Subsonic getAlbumInfo2 / Jellyfin Overview) may return the
+ * album notes with HTML markup. Strip tags, turn <br> into line breaks and decode
+ * the basic entities so the UI never shows raw markup like `<i></i>`.
+ */
+fun String.stripHtmlTags(): String =
+    replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+        .replace(Regex("<[^>]*>"), "")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .trim()
+
+/**
  * Cache-first repository for the music library.
  *
  * Reads come from Room (instant + offline, database-first like Symfonium).
@@ -66,9 +81,12 @@ class LibraryRepository @Inject constructor(
      */
     suspend fun refreshAlbumDescription(albumId: String): String? = withContext(Dispatchers.IO) {
         val entity = dao.getAlbum(albumId) ?: return@withContext null
-        if (!entity.description.isNullOrBlank()) return@withContext entity.description
+        // P0-39: sanitize cached entries too (they may hold raw HTML from before).
+        val cached = entity.description
+        if (!cached.isNullOrBlank()) return@withContext cached.stripHtmlTags()
         val provider = providerManager.instanceFor(entity.providerId) ?: return@withContext null
         val description = (provider.getAlbumDescription(entity.remoteId) as? Result.Success)?.data
+            ?.stripHtmlTags()
             ?.takeIf { it.isNotBlank() }
             ?: return@withContext null
         dao.setAlbumDescription(albumId, description)
