@@ -382,20 +382,6 @@ fun PlaylistDetailScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = colors.textPrimary)
                     }
                 },
-                actions = {
-                    IconButton(onClick = { playlist?.let(viewModel::shuffle) }) {
-                        Icon(Icons.Default.Shuffle, "Aleatorio", tint = colors.textPrimary)
-                    }
-                    IconButton(onClick = { playlist?.let(viewModel::download) }) {
-                        Icon(Icons.Default.Download, "Descargar offline", tint = colors.textPrimary)
-                    }
-                    IconButton(onClick = { showPicker = true }) {
-                        Icon(Icons.Default.Add, "Añadir canciones", tint = colors.textPrimary)
-                    }
-                    IconButton(onClick = { newName = playlist?.name.orEmpty(); rename = true }) {
-                        Icon(Icons.Default.Edit, "Renombrar", tint = colors.textPrimary)
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         },
@@ -424,6 +410,8 @@ fun PlaylistDetailScreen(
                             .clip(RoundedCornerShape(14.dp)),
                     )
                     Spacer(Modifier.size(12.dp))
+                    // P0-38: actions moved out of the TopAppBar — they now sit
+                    // under the cover, grouped to the right of the play button.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -436,6 +424,39 @@ fun PlaylistDetailScreen(
                             filled = true,
                         )
                         Spacer(Modifier.width(10.dp))
+                        GlassIconButton(
+                            icon = Icons.Default.Shuffle,
+                            contentDescription = "Aleatorio",
+                            onClick = { viewModel.shuffle(current) },
+                            size = 36,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        GlassIconButton(
+                            icon = Icons.Default.Download,
+                            contentDescription = "Descargar offline",
+                            onClick = { viewModel.download(current) },
+                            size = 36,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        GlassIconButton(
+                            icon = Icons.Default.Add,
+                            contentDescription = "Añadir canciones",
+                            onClick = { showPicker = true },
+                            size = 36,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        GlassIconButton(
+                            icon = Icons.Default.Edit,
+                            contentDescription = "Renombrar",
+                            onClick = { newName = current.name; rename = true },
+                            size = 36,
+                        )
+                    }
+                    Spacer(Modifier.size(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             "${current.songCount} canciones",
                             color = colors.textSecondary,
