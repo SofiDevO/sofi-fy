@@ -1,21 +1,31 @@
 package com.sofi.music.core.designsystem.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import kotlin.math.roundToInt
 
-/**
- * 0–5 star rating (UC-11). Tapping the currently selected star clears it (0),
- * which maps to `null` locally and `rating=0` on Subsonic servers.
- */
+/** P0-32: 5-star rating with horizontal swipe support and half-star values. */
 @Composable
 fun RatingStars(
     rating: Int?,
@@ -23,16 +33,64 @@ fun RatingStars(
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalAccent.current
-    Row(modifier = modifier) {
-        (1..5).forEach { star ->
-            Icon(
-                imageVector = if (rating != null && star <= rating) Icons.Default.Star else Icons.Outlined.StarBorder,
-                contentDescription = if (rating != null && star <= rating) "$star stars" else "Rate $star stars",
-                tint = if (rating != null && star <= rating) accent else LocalAccent.current.copy(alpha = 0.45f),
+    var value by remember { mutableStateOf(rating?.toFloat() ?: 0f) }
+    var dragValue by remember { mutableStateOf<Float?>(null) }
+    var rowWidth by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(rating) {
+        value = rating?.toFloat() ?: 0f
+    }
+
+    fun commit(newValue: Float) {
+        val stars = newValue.roundToInt().coerceIn(0, 5)
+        onRate(if (stars > 0) stars else null)
+    }
+
+    fun valueFromPosition(x: Float): Float =
+        (x / rowWidth.coerceAtLeast(1f) * 5f).coerceIn(0f, 5f)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        dragValue?.let { commit(it) }
+                        dragValue = null
+                    },
+                    onDragCancel = { dragValue = null },
+                ) { change, dragAmount ->
+                    dragValue = valueFromPosition(change.position.x)
+                }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val newValue = valueFromPosition(offset.x)
+                    if (newValue == (rating?.toFloat() ?: 0f)) onRate(null) else commit(newValue)
+                }
+            }
+            .onGloballyPositioned { rowWidth = it.size.width.toFloat() },
+    ) {
+        for (index in 0 until 5) {
+            val star = index + 1
+            val v = dragValue ?: value
+            val filledFull = v >= star - 0.001f
+            val isHalf = !filledFull && v > (star - 1).toFloat() && v < star && (v - (star - 1).toFloat()) >= 0.5f
+            val showStar = filledFull || isHalf
+            val alpha = if (filledFull) 1f else if (isHalf) 0.5f else 0.35f
+            Box(
                 modifier = Modifier
-                    .clickable { onRate(if (rating == star) null else star) }
-                    .padding(4.dp),
-            )
+                    .weight(1f)
+                    .height(44.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (showStar) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                    contentDescription = "Rate $star stars",
+                    tint = accent.copy(alpha = alpha),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
