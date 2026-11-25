@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.model.Album
+import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
@@ -53,6 +54,9 @@ class AlbumDetailViewModel @Inject constructor(
                 .filter { it.id != albumId }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** P0-31: current track from the player, used for the active-row indicator. */
+    val nowPlaying: StateFlow<PlayableTrack?> = controller.nowPlaying
 
     init {
         viewModelScope.launch {

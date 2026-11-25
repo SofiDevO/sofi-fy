@@ -38,6 +38,9 @@ class GenreDetailViewModel @Inject constructor(
         playlistRepository.observePlaylists()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** P0-31: current track from the player, used for the active-row indicator. */
+    val nowPlaying: StateFlow<com.sofi.music.core.model.PlayableTrack?> = controller.nowPlaying
+
     /** Play the genre list from the tapped index (queue = whole genre). */
     fun playAt(index: Int) {
         val list = songs.value

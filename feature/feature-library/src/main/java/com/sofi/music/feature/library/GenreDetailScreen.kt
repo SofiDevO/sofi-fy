@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.ActionSheet
+import com.sofi.music.core.designsystem.components.EqualizerBars
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.theme.LocalAccent
@@ -69,6 +70,7 @@ fun GenreDetailScreen(
 ) {
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     val bottomPadding = LocalPlayerBottomPadding.current
@@ -131,6 +133,8 @@ fun GenreDetailScreen(
                 )
             }
             itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+                // P0-31: highlight the row of the track that is currently playing.
+                val isCurrentTrack = nowPlaying?.trackId == song.id
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -142,17 +146,26 @@ fun GenreDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        song.trackNumber?.toString() ?: "–",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.textSecondary,
-                        modifier = Modifier.width(26.dp),
-                    )
+                    if (isCurrentTrack) {
+                        // P0-31: Symfonium-style animated equalizer bars instead of the static number.
+                        EqualizerBars(
+                            modifier = Modifier,
+                            barCount = 3,
+                            color = LocalAccent.current,
+                        )
+                    } else {
+                        Text(
+                            song.trackNumber?.toString() ?: "–",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textSecondary,
+                            modifier = Modifier.width(26.dp),
+                        )
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             song.title,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = colors.textPrimary,
+                            color = if (isCurrentTrack) LocalAccent.current else colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

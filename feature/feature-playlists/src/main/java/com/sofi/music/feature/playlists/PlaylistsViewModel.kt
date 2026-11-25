@@ -131,6 +131,9 @@ class PlaylistsViewModel @Inject constructor(
         }
     }
 
+    /** P0-31: current track from the player, used for the active-row indicator. */
+    val nowPlaying: StateFlow<com.sofi.music.core.model.PlayableTrack?> = controller.nowPlaying
+
     fun refresh() = viewModelScope.launch { repository.refreshPlaylists() }
 
     fun retryFailed() = viewModelScope.launch { repository.retryFailed() }

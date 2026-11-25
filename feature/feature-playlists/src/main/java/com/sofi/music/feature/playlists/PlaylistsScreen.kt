@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.ActionSheet
+import com.sofi.music.core.designsystem.components.EqualizerBars
 import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.components.GlassIconButton
@@ -358,6 +359,7 @@ fun PlaylistDetailScreen(
     val flow = remember(playlistId) { viewModel.playlist(playlistId) }
     val playlist by flow.collectAsStateWithLifecycle(null)
     val allPlaylists by viewModel.playlists.collectAsStateWithLifecycle()
+    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     val bottomPadding = LocalPlayerBottomPadding.current
@@ -462,17 +464,26 @@ fun PlaylistDetailScreen(
                         contentDescription = song.title,
                         modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
                     )
-                    Column(modifier = Modifier.weight(1f)) {
+                    if (nowPlaying?.trackId == song.id) {
+                        // P0-31: Symfonium-style animated equalizer bars instead of the static number.
+                        EqualizerBars(
+                            modifier = Modifier,
+                            barCount = 3,
+                            color = accent,
+                        )
+                    } else {
                         Text(
                             "${index + 1}",
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.textSecondary,
                             modifier = Modifier.width(26.dp),
                         )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             song.title,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = colors.textPrimary,
+                            color = if (nowPlaying?.trackId == song.id) accent else colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
