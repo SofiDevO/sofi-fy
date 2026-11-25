@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandMore
@@ -67,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -84,16 +85,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.RatingStars
-import com.sofi.music.core.designsystem.components.GlassPresets
-import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.feature.lyrics.LyricsScreen
-import com.sofi.music.feature.share.ShareButton
 import com.sofi.music.feature.share.ShareSheet
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -170,26 +167,8 @@ fun NowPlayingScreen(
                         tint = colors.textPrimary,
                     )
                 }
-                // P1-8: the "Now Playing" caption was removed; only chevron and actions stay.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { showQueue = true }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.QueueMusic,
-                            contentDescription = "Queue",
-                            tint = colors.textPrimary,
-                        )
-                    }
-                    IconButton(onClick = { showLyrics = true }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = "Lyrics",
-                            tint = colors.textPrimary,
-                        )
-                    }
-                    ShareButton(
-                        onClick = { showShare = true },
-                    )
-                }
+                // P0-37: only the collapse chevron stays — queue / lyrics / share
+                // moved to the artwork context menu for a cleaner UI.
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -247,31 +226,41 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // P0-37: the star rating lives right under the cover art.
+            RatingControl(viewModel)
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             // ---- title / artist / album / favorite (R2-10: navigable metadata) ----
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    // P0-37: wider gap so each line is easy to tap separately.
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     MarqueeText(
                         text = current.title,
                         style = MaterialTheme.typography.headlineMedium,
                         color = colors.textPrimary,
                     )
                     // Artist line navigates to the artist detail (if known).
+                    // P0-37: full-width row = comfortable tap target.
                     Text(
                         current.artist,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (current.artistId != null) accent else colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (current.artistId != null) {
+                        modifier = (if (current.artistId != null) {
                             Modifier.clickable { onArtistClick(current.artistId!!) }
                         } else {
                             Modifier
-                        },
+                        }).fillMaxWidth(),
                     )
                     // Album line navigates to the album detail (if known).
                     Text(
@@ -280,11 +269,11 @@ fun NowPlayingScreen(
                         color = if (current.albumId != null) accent else colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (current.albumId != null) {
+                        modifier = (if (current.albumId != null) {
                             Modifier.clickable { onAlbumClick(current.albumId!!) }
                         } else {
                             Modifier
-                        },
+                        }).fillMaxWidth(),
                     )
                 }
                 FavoriteButton(viewModel)
@@ -293,61 +282,61 @@ fun NowPlayingScreen(
             // ---- seek bar (leaf-scoped state) ----
             SeekRow(viewModel)
 
-            // ---- transport + rating on a subtle glass panel (P1-9) ----
-            GlassSurface(
-                style = GlassPresets.Pill,
+            // ---- transport controls (P0-37: glass panel removed, compact buttons) ----
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                Column(
-                    modifier = Modifier.padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                IconButton(onClick = viewModel::toggleShuffle) {
+                    Icon(
+                        Icons.Default.Shuffle,
+                        contentDescription = "Shuffle",
+                        tint = if (shuffle) accent else colors.textSecondary,
+                    )
+                }
+                IconButton(onClick = viewModel::previous) {
+                    Icon(
+                        imageVector = Icons.Default.SkipPrevious,
+                        contentDescription = "Previous",
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+                // Play / pause keeps the accent fill but drops the glass chrome.
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                        .clickable { viewModel.togglePlayPause() },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        IconButton(onClick = viewModel::toggleShuffle) {
-                            Icon(
-                                Icons.Default.Shuffle,
-                                contentDescription = "Shuffle",
-                                tint = if (shuffle) accent else colors.textSecondary,
-                            )
-                        }
-                        GlassIconButton(
-                            icon = Icons.Default.SkipPrevious,
-                            contentDescription = "Previous",
-                            onClick = viewModel::previous,
-                            size = 56,
-                        )
-                        GlassIconButton(
-                            icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            onClick = viewModel::togglePlayPause,
-                            size = 76,
-                            filled = true,
-                        )
-                        GlassIconButton(
-                            icon = Icons.Default.SkipNext,
-                            contentDescription = "Next",
-                            onClick = viewModel::next,
-                            size = 56,
-                        )
-                        IconButton(onClick = viewModel::cycleRepeat) {
-                            Icon(
-                                imageVector = if (repeat == com.sofi.music.core.media.RepeatModeUi.ONE)
-                                    Icons.Default.RepeatOne else Icons.Default.Repeat,
-                                contentDescription = "Repeat: ${repeat.name.lowercase()}",
-                                tint = if (repeat == com.sofi.music.core.media.RepeatModeUi.OFF)
-                                    colors.textSecondary else accent,
-                            )
-                        }
-                    }
-
-                    // Symfonium-style centered rating pill under the transport.
-                    RatingControl(viewModel)
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+                IconButton(onClick = viewModel::next) {
+                    Icon(
+                        imageVector = Icons.Default.SkipNext,
+                        contentDescription = "Next",
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+                IconButton(onClick = viewModel::cycleRepeat) {
+                    Icon(
+                        imageVector = if (repeat == com.sofi.music.core.media.RepeatModeUi.ONE)
+                            Icons.Default.RepeatOne else Icons.Default.Repeat,
+                        contentDescription = "Repeat: ${repeat.name.lowercase()}",
+                        tint = if (repeat == com.sofi.music.core.media.RepeatModeUi.OFF)
+                            colors.textSecondary else accent,
+                    )
                 }
             }
         }
@@ -405,6 +394,21 @@ fun NowPlayingScreen(
             title = current.title,
             onDismissRequest = { showArtworkActions = false },
             actions = listOf(
+                // P0-37: these two replaced the top-bar buttons removed above.
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    "Ver cola",
+                    Icons.AutoMirrored.Filled.QueueMusic,
+                ) {
+                    showArtworkActions = false
+                    showQueue = true
+                },
+                com.sofi.music.core.designsystem.components.SheetAction(
+                    "Letra",
+                    Icons.AutoMirrored.Filled.MenuBook,
+                ) {
+                    showArtworkActions = false
+                    showLyrics = true
+                },
                 com.sofi.music.core.designsystem.components.SheetAction(
                     if (fav) "Quitar de favoritos" else "Añadir a favoritos",
                     if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
