@@ -57,6 +57,12 @@ interface PlaybackController {
     fun removeAt(index: Int)
     fun setShuffleEnabled(enabled: Boolean)
     fun cycleRepeatMode()
+
+    /**
+     * P0-44: publishes the current artwork accent (ARGB) for the media
+     * notification. Optional for non-PlayerHolder implementations.
+     */
+    fun setAccentArgb(argb: Int?) {}
 }
 
 enum class RepeatModeUi { OFF, ALL, ONE }

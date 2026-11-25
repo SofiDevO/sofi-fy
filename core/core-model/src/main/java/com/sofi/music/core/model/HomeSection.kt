@@ -55,10 +55,12 @@ enum class HomeSectionSize(
     val cardWidthDp: Int,
     /** Diameter of circular artist bubbles, in dp. */
     val circleDp: Int,
+    /** Cover/artwork size used by list rows, in dp. */
+    val rowCoverDp: Int,
 ) {
-    COMPACT("Compacto", gridColumns = 3, cardWidthDp = 120, circleDp = 84),
-    REGULAR("Normal", gridColumns = 2, cardWidthDp = 150, circleDp = 104),
-    LARGE("Grande", gridColumns = 1, cardWidthDp = 190, circleDp = 124),
+    COMPACT("Compacto", gridColumns = 3, cardWidthDp = 120, circleDp = 84, rowCoverDp = 40),
+    REGULAR("Normal", gridColumns = 2, cardWidthDp = 150, circleDp = 104, rowCoverDp = 52),
+    LARGE("Grande", gridColumns = 1, cardWidthDp = 190, circleDp = 124, rowCoverDp = 64),
 }
 
 data class HomeSection(

@@ -2,6 +2,7 @@ package com.sofi.music.feature.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.compose.ui.graphics.toArgb
 import com.sofi.music.core.media.PlaybackController
 import com.sofi.music.core.media.RepeatModeUi
 import com.sofi.music.core.model.PlayableTrack
@@ -45,7 +46,12 @@ class PlayerViewModel @Inject constructor(
                 val url = track?.coverArtUrl
                 if (url != lastCover) {
                     lastCover = url
-                    accentState.set(extractor.extract(url))
+                    val color = extractor.extract(url)
+                    // P0-46: store it as the playback accent so it survives
+                    // screen changes (reset falls back to it).
+                    accentState.setPlaybackAccent(color)
+                    // P0-44: the media notification uses the same accent.
+                    controller.setAccentArgb(color.toArgb())
                 }
             }
         }

@@ -599,41 +599,40 @@ private fun AlbumGrid(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(albums, key = { it.id }) { album ->
-            GlassSurface(
-                style = GlassPresets.Card,
+            // P0-45: same minimalist card language as the Home carousels —
+            // square cover with rounded corners + title/artist, no glass box.
+            Column(
                 modifier = Modifier
-                    .aspectRatio(0.85f)
+                    .fillMaxWidth()
                     .combinedClickable(
                         onClick = { onClick(album.id) },
                         onLongClick = { onActions(album) },
                     ),
             ) {
-                Column {
-                    CoverImage(
-                        url = album.coverArtUrl,
-                        contentDescription = album.name,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-                    )
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(
-                            album.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = LocalBaseThemeColors.current.textPrimary,
-                        )
-                        Text(
-                            album.artist,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = LocalBaseThemeColors.current.textSecondary,
-                        )
-                    }
-                }
+                CoverImage(
+                    url = album.coverArtUrl,
+                    contentDescription = album.name,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(18.dp)),
+                    cornerRadius = 18,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    album.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = LocalBaseThemeColors.current.textPrimary,
+                )
+                Text(
+                    album.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = LocalBaseThemeColors.current.textSecondary,
+                )
             }
         }
     }

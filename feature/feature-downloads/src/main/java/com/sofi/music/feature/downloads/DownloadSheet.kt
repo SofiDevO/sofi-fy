@@ -106,7 +106,7 @@ fun DownloadSheet(
                         enabled = enabled,
                         onClick = { if (enabled) viewModel.setKind(kind) },
                     )
-                    Column(modifier = Modifier.width(8.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             kind.label(),
                             style = MaterialTheme.typography.titleMedium,
@@ -128,7 +128,7 @@ fun DownloadSheet(
                         .clickableRow(enabled) { if (enabled) viewModel.setDestination(dest) },
                 ) {
                     RadioButton(selected = state.destination == dest, enabled = enabled, onClick = { if (enabled) viewModel.setDestination(dest) })
-                    Column(modifier = Modifier.width(8.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(dest.label(), style = MaterialTheme.typography.titleMedium, color = if (enabled) colors.textPrimary else colors.textSecondary.copy(alpha = 0.5f))
                         if (!enabled) Text("Disponible en v2 (servidor)", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                     }

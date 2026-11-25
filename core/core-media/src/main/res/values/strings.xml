@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="playback_channel_name">Playback</string>
+    <string name="notification_previous">Anterior</string>
+    <string name="notification_play">Reproducir</string>
+    <string name="notification_pause">Pausar</string>
+    <string name="notification_next">Siguiente</string>
+    <string name="notification_stop">Detener</string>
 </resources>

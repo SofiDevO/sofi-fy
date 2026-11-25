@@ -274,6 +274,7 @@ fun HomeScreen(
                             key = key,
                             title = section.type.title,
                             style = section.style,
+                            size = section.size,
                             genres = genres,
                             onGenreClick = { onGenreClick(it) }
                         )
@@ -622,6 +623,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                         onClick = { onAlbumClick(album.id) },
                         onPlay = { onPlay(album.id) },
                         onActions = { onAlbumActions(album) },
+                        coverSizeDp = size.rowCoverDp,
                     )
                 }
             }
@@ -683,6 +685,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
                     onClick = { onArtistClick(artist.id) },
                     onPlay = { onPlay(artist.id) },
                     onActions = { onArtistActions(artist) },
+                    coverSizeDp = size.rowCoverDp,
                 )
             }
         }
@@ -715,6 +718,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                         song = song,
                         onPlay = { onPlayAt(songs.indexOf(song)) },
                         onActions = { onSongActions(song) },
+                        widthDp = size.cardWidthDp,
                     )
                 }
             }
@@ -726,6 +730,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                     song = song,
                     onPlay = { onPlayAt(songs.indexOf(song)) },
                     onActions = { onSongActions(song) },
+                    coverSizeDp = size.rowCoverDp,
                 )
             }
         }
@@ -778,7 +783,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                playlists.take(6).chunked(2).forEach { row ->
+                playlists.take(6).chunked(size.gridColumns).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         row.forEach { playlist ->
                             PlaylistCard(
@@ -802,6 +807,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
                     onClick = { onPlaylistClick(playlist.id) },
                     onPlay = { onPlay(playlist) },
                     onActions = { onPlaylistActions(playlist) },
+                    coverSizeDp = size.rowCoverDp,
                 )
             }
         }
@@ -814,7 +820,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
                 items(playlists, key = { it.id }) { playlist ->
                     PlaylistCard(
                         playlist = playlist,
-                        modifier = Modifier.width(160.dp),
+                        modifier = Modifier.width(size.cardWidthDp.dp),
                         onClick = { onPlaylistClick(playlist.id) },
                         onPlay = { onPlay(playlist) },
                         onActions = { onPlaylistActions(playlist) },
@@ -829,6 +835,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
     key: String,
     title: String,
     style: HomeSectionStyle,
+    size: com.sofi.music.core.model.HomeSectionSize,
     genres: List<Genre>,
     onGenreClick: (Genre) -> Unit = {},
 ) {
@@ -841,7 +848,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                genres.take(8).chunked(2).forEach { row ->
+                genres.take(8).chunked(size.gridColumns).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { genre -> GenreTile(genre, Modifier.weight(1f), onGenreClick) }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -856,7 +863,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(genres, key = { it.name }) { genre ->
-                    GenreTile(genre, Modifier.width(160.dp), onGenreClick)
+                    GenreTile(genre, Modifier.width(size.cardWidthDp.dp), onGenreClick)
                 }
             }
         }
@@ -1075,6 +1082,7 @@ private fun AlbumRow(
     onClick: () -> Unit,
     onPlay: () -> Unit,
     onActions: () -> Unit,
+    coverSizeDp: Int = 52,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
@@ -1088,7 +1096,7 @@ private fun AlbumRow(
             url = album.coverArtUrl,
             contentDescription = album.name,
             modifier = Modifier
-                .size(52.dp)
+                .size(coverSizeDp.dp)
                 .clip(RoundedCornerShape(10.dp)),
         )
         Spacer(Modifier.width(12.dp))
@@ -1117,6 +1125,7 @@ private fun ArtistRow(
     onClick: () -> Unit,
     onPlay: () -> Unit,
     onActions: () -> Unit,
+    coverSizeDp: Int = 52,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
@@ -1130,7 +1139,7 @@ private fun ArtistRow(
             url = artist.coverArtUrl ?: artist.imageUrl,
             contentDescription = artist.name,
             modifier = Modifier
-                .size(52.dp)
+                .size(coverSizeDp.dp)
                 .clip(CircleShape),
             cornerRadius = 26,
         )
@@ -1158,6 +1167,7 @@ private fun SongRow(
     song: Song,
     onPlay: () -> Unit,
     onActions: () -> Unit,
+    coverSizeDp: Int = 48,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
@@ -1171,7 +1181,7 @@ private fun SongRow(
             url = song.coverArtUrl,
             contentDescription = null,
             modifier = Modifier
-                .size(48.dp)
+                .size(coverSizeDp.dp)
                 .clip(RoundedCornerShape(10.dp)),
         )
         Spacer(Modifier.width(12.dp))
@@ -1208,11 +1218,12 @@ private fun SongCard(
     song: Song,
     onPlay: () -> Unit,
     onActions: () -> Unit,
+    widthDp: Int = 150,
 ) {
     val colors = LocalBaseThemeColors.current
     Column(
         modifier = Modifier
-            .width(150.dp)
+            .width(widthDp.dp)
             .combinedClickable(onClick = onPlay, onLongClick = onActions),
     ) {
         ArtworkPlayable(coverUrl = song.coverArtUrl, title = song.title, onPlay = onPlay)
@@ -1273,6 +1284,7 @@ private fun PlaylistRow(
     onClick: () -> Unit,
     onPlay: () -> Unit,
     onActions: () -> Unit,
+    coverSizeDp: Int = 52,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
@@ -1286,7 +1298,7 @@ private fun PlaylistRow(
             url = playlist.coverArtUrl,
             contentDescription = playlist.name,
             modifier = Modifier
-                .size(52.dp)
+                .size(coverSizeDp.dp)
                 .clip(RoundedCornerShape(10.dp)),
         )
         Spacer(Modifier.width(12.dp))

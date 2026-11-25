@@ -89,6 +89,10 @@ class PlayerHolder @Inject constructor(
     private val _trackEnded = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val trackEnded: SharedFlow<String> = _trackEnded.asSharedFlow()
 
+    /** P0-44: artwork accent (ARGB) consumed by the media notification. */
+    private val _accentArgb = MutableStateFlow<Int?>(null)
+    val accentArgb: StateFlow<Int?> = _accentArgb.asStateFlow()
+
     private var progressJob: Job? = null
     private var lastTransitionMediaId: String? = null
     private var retryCount = 0
@@ -381,6 +385,28 @@ class PlayerHolder @Inject constructor(
 
     override fun setShuffleEnabled(enabled: Boolean) {
         player.shuffleModeEnabled = enabled
+    }
+
+    override fun setAccentArgb(argb: Int?) {
+        _accentArgb.value = argb
+    }
+
+    /**
+     * P0-44: full stop from the notification — halts playback, clears the queue
+     * and resets the exposed state so the in-app mini player hides too.
+     */
+    fun stopAndClear() {
+        stopProgressLoop()
+        player.stop()
+        player.clearMediaItems()
+        _queue.value = emptyList()
+        _nowPlaying.value = null
+        _isPlaying.value = false
+        _position.value = 0L
+        _duration.value = 0L
+        _currentIndex.value = -1
+        _accentArgb.value = null
+        lastTransitionMediaId = null
     }
 
     override fun cycleRepeatMode() {

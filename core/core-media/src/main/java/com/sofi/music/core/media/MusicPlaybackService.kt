@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.session.DefaultMediaNotificationProvider
-import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.sofi.music.core.media.R
@@ -107,12 +105,11 @@ class MusicPlaybackService : MediaSessionService() {
 
     private fun ensureMediaSession() {
         if (mediaSession == null) {
-            val notificationProvider: MediaNotification.Provider =
-                DefaultMediaNotificationProvider.Builder(this)
-                    .setChannelId(CHANNEL_ID)
-                    .setChannelName(R.string.playback_channel_name)
-                    .build()
-            setMediaNotificationProvider(notificationProvider)
+            // P0-44: custom MediaStyle notification (always visible while
+            // playing, accent-colored, stop action, lock-screen public).
+            setMediaNotificationProvider(
+                AccentMediaNotificationProvider(this) { holder.accentArgb.value },
+            )
 
             val sessionActivity = PendingIntent.getActivity(
                 this,
@@ -141,18 +138,34 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * P0-44: "Detener" from the notification halts playback and stops the
+     * foreground service so nothing is left running in the background.
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            holder.stopAndClear()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onDestroy() {
         mediaSession?.run {
             release()
             mediaSession = null
         }
         serviceScope.cancel()
+        androidx.core.app.NotificationManagerCompat.from(this)
+            .cancel(AccentMediaNotificationProvider.NOTIFICATION_ID)
         // Player is owned by PlayerHolder (app-scoped singleton) — not released here.
         super.onDestroy()
     }
 
     companion object {
         const val CHANNEL_ID = "sofi_fy_playback"
+        const val ACTION_STOP = "com.sofi.music.action.STOP_PLAYBACK"
         private const val NOTIFICATION_ID = 1001
         private const val SESSION_ACTIVITY_CODE = 1
         private const val MAIN_ACTIVITY = "com.sofi.music.MainActivity"

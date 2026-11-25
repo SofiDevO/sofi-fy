@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":core:core-common"))
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
+    implementation(libs.media.compat)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.okhttp)
     implementation(libs.datastore.preferences)
