@@ -457,13 +457,18 @@ fun PlaylistDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        "${index + 1}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.textSecondary,
-                        modifier = Modifier.width(26.dp),
+                    CoverImage(
+                        url = song.coverArtUrl,
+                        contentDescription = song.title,
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
                     )
                     Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "${index + 1}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textSecondary,
+                            modifier = Modifier.width(26.dp),
+                        )
                         Text(
                             song.title,
                             style = MaterialTheme.typography.bodyLarge,
