@@ -3,6 +3,7 @@ package com.sofi.music.feature.player
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -55,6 +57,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -131,6 +134,14 @@ fun NowPlayingScreen(
     ) { padding ->
       // P1-9: vertical gradient from the dark base toward the artwork accent,
       // plus a subtle glass panel behind the transport controls.
+      // P0-41: drag the whole screen down to minimize the player.
+      var minimizeDrag by remember { mutableFloatStateOf(0f) }
+      var minimizeDragging by remember { mutableStateOf(false) }
+      val minimizeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
+      val minimizeTranslation by animateFloatAsState(
+          targetValue = if (minimizeDragging) minimizeDrag.coerceAtLeast(0f) else 0f,
+          label = "minimizeTranslation",
+      )
       Box(
           modifier = Modifier
               .fillMaxSize()
@@ -143,7 +154,25 @@ fun NowPlayingScreen(
                       ),
                   ),
               )
-              .padding(padding),
+              .padding(padding)
+              .graphicsLayer { translationY = minimizeTranslation * 0.6f }
+              .pointerInput(Unit) {
+                  detectVerticalDragGestures(
+                      onDragEnd = {
+                          minimizeDragging = false
+                          if (minimizeDrag > minimizeThreshold) onBack()
+                          minimizeDrag = 0f
+                      },
+                      onDragCancel = {
+                          minimizeDragging = false
+                          minimizeDrag = 0f
+                      },
+                  ) { change, dragAmount ->
+                      change.consume()
+                      minimizeDrag = (minimizeDrag + dragAmount).coerceAtLeast(0f)
+                      minimizeDragging = true
+                  }
+              },
       ) {
         Column(
             modifier = Modifier
@@ -368,6 +397,8 @@ fun NowPlayingScreen(
             onDismissRequest = { showLyrics = false },
             sheetState = lyricsSheetState,
             containerColor = colors.surfaceBase,
+            // P0-41: keep the drag handle below the status bar.
+            modifier = Modifier.statusBarsPadding(),
         ) {
             LyricsScreen()
         }
