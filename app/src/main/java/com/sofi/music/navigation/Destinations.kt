@@ -45,6 +45,8 @@ object Routes {
             com.sofi.music.core.model.HomeSectionType.PLAYLISTS -> "see_all/playlists"
             com.sofi.music.core.model.HomeSectionType.TOP_SONGS -> "see_all/top_songs"
             com.sofi.music.core.model.HomeSectionType.RECENTLY_PLAYED -> "see_all/recently_played"
+            com.sofi.music.core.model.HomeSectionType.RANDOM_ALBUMS -> "see_all/random_albums"
+            com.sofi.music.core.model.HomeSectionType.FAVORITE_SONGS -> "see_all/favorite_songs"
             else -> "see_all/albums"
         }
 }

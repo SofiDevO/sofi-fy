@@ -18,6 +18,8 @@ enum class HomeSectionType(val title: String) {
     TOP_SONGS("Más reproducidas"),
     PLAYLISTS("Listas de reproducción"),
     GENRES("Géneros"),
+    RANDOM_ALBUMS("Álbumes aleatorios"),
+    FAVORITE_SONGS("Pistas favoritas"),
     ;
 
     /** Styles that make sense for this content type. */
@@ -31,6 +33,8 @@ enum class HomeSectionType(val title: String) {
         RECENTLY_PLAYED, TOP_SONGS -> listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL)
         PLAYLISTS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST)
         GENRES -> listOf(HomeSectionStyle.GRID, HomeSectionStyle.CAROUSEL, HomeSectionStyle.LIST)
+        RANDOM_ALBUMS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST)
+        FAVORITE_SONGS -> listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL)
     }
 }
 
@@ -101,6 +105,8 @@ data class HomeSectionConfig(val sections: List<HomeSection>) {
                 HomeSection(HomeSectionType.TOP_SONGS, HomeSectionStyle.LIST),
                 HomeSection(HomeSectionType.PLAYLISTS, HomeSectionStyle.CAROUSEL, enabled = false),
                 HomeSection(HomeSectionType.GENRES, HomeSectionStyle.GRID, enabled = false),
+                HomeSection(HomeSectionType.RANDOM_ALBUMS, HomeSectionStyle.CAROUSEL, enabled = false),
+                HomeSection(HomeSectionType.FAVORITE_SONGS, HomeSectionStyle.LIST, enabled = false),
             ),
         )
 

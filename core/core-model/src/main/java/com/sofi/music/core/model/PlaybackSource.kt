@@ -10,4 +10,5 @@ enum class PlaybackSource {
     RECENTS,         // top/recent rows on home
     QUEUE_TAP,       // tap inside the queue sheet (no re-seed)
     RESTORE,         // restored session — enqueue WITHOUT autoplay
+    FAVORITES,       // favorite songs list rows on home
 }

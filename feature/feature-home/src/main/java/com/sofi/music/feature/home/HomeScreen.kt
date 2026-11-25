@@ -96,6 +96,8 @@ fun HomeScreen(
     val favoriteAlbums by viewModel.favoriteAlbums.collectAsStateWithLifecycle()
     val favoriteArtists by viewModel.favoriteArtists.collectAsStateWithLifecycle()
     val randomArtists by viewModel.randomArtists.collectAsStateWithLifecycle()
+    val randomAlbums by viewModel.randomAlbums.collectAsStateWithLifecycle()
+    val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val featured by viewModel.featuredAlbum.collectAsStateWithLifecycle()
@@ -274,6 +276,33 @@ fun HomeScreen(
                             style = section.style,
                             genres = genres,
                             onGenreClick = { onGenreClick(it) }
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.RANDOM_ALBUMS ->
+                        SectionAlbums(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            size = section.size,
+                            albums = randomAlbums,
+                            onAlbumClick = onAlbumClick,
+                            onPlay = { id -> viewModel.playAlbum(id) },
+                            onAlbumActions = { actionAlbum = it },
+                            onSeeAll = { onSeeAll(section.type) },
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.FAVORITE_SONGS ->
+                        SectionSongs(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            size = section.size,
+                            songs = favoriteSongs,
+                            onPlayAt = viewModel::playFavoritesAt,
+                            onAlbumClick = onAlbumClick,
+                            onSongActions = { actionSong = it },
+                            visibleCount = visibleSongCounts[key] ?: 5,
+                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
                         )
                 }
             }

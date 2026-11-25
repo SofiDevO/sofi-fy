@@ -66,6 +66,16 @@ class HomeViewModel @Inject constructor(
     ) { artists, _ -> artists.shuffled().take(12) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** P0-33: rotating random albums, reshuffled on refresh. */
+    val randomAlbums = kotlinx.coroutines.flow.combine(
+        repository.observeAlbums(),
+        _refreshTick,
+    ) { albums, _ -> albums.shuffled().take(12) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val favoriteSongs = repository.observeFavoriteSongs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val playlists = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -146,6 +156,13 @@ class HomeViewModel @Inject constructor(
         val songs = topSongs.value
         if (songs.isEmpty()) return
         controller.loadMedia(songs.map { it.toPlayable() }, index, PlaybackSource.RECENTS)
+    }
+
+    /** P0-33: play an arbitrary favorite song from the Home FAVORITE_SONGS queue. */
+    fun playFavoritesAt(index: Int) {
+        val songs = favoriteSongs.value
+        if (songs.isEmpty()) return
+        controller.loadMedia(songs.map { it.toPlayable() }, index, PlaybackSource.FAVORITES)
     }
 
     fun playRecentlyPlayedAt(index: Int) {
