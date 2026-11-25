@@ -282,10 +282,10 @@ fun MusicApp(
                     )
                 }
 
-                composable(route = Routes.SEE_ALL) {
+                composable(route = Routes.SEE_ALL) { navBackStackEntry ->
                     SeeAllScreen(
                         navController = navController,
-                        entry = backStackEntry,
+                        entry = navBackStackEntry,
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                         onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },

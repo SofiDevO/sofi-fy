@@ -81,8 +81,10 @@ fun SeeAllScreen(
     onDownloadAlbum: (String) -> Unit = {},
     viewModel: SeeAllViewModel = hiltViewModel(),
 ) {
+    // P0-42: the destination route is the generic pattern see_all/{type};
+    // the real section comes from the navigation argument.
     val routePath = entry?.destination?.route
-    val type = resolveType(routePath)
+    val type = resolveType(entry?.arguments?.getString("type") ?: routePath)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -158,18 +160,24 @@ fun SeeAllScreen(
     }
 }
 
-private fun resolveType(routePath: String?): HomeSectionType = when {
-    routePath == null -> HomeSectionType.FAVORITE_ALBUMS
-    routePath.contains("/albums") -> HomeSectionType.FAVORITE_ALBUMS
-    routePath.contains("/artists") -> HomeSectionType.FAVORITE_ARTISTS
-    routePath.contains("/random_artists") -> HomeSectionType.RANDOM_ARTISTS
-    routePath.contains("/recently_added") -> HomeSectionType.RECENTLY_ADDED
-    routePath.contains("/playlists") -> HomeSectionType.PLAYLISTS
-    routePath.contains("/top_songs") -> HomeSectionType.TOP_SONGS
-    routePath.contains("/recently_played") -> HomeSectionType.RECENTLY_PLAYED
-    routePath.contains("/random_albums") -> HomeSectionType.RANDOM_ALBUMS
-    routePath.contains("/favorite_songs") -> HomeSectionType.FAVORITE_SONGS
-    else -> HomeSectionType.FAVORITE_ALBUMS
+/**
+ * P0-42: resolve the section from the `type` navigation argument (e.g.
+ * "recently_added"), falling back to the route pattern's last segment.
+ */
+private fun resolveType(raw: String?): HomeSectionType {
+    val segment = raw?.substringAfterLast('/')?.trim().orEmpty()
+    return when (segment) {
+        "albums" -> HomeSectionType.FAVORITE_ALBUMS
+        "artists" -> HomeSectionType.FAVORITE_ARTISTS
+        "random_artists" -> HomeSectionType.RANDOM_ARTISTS
+        "recently_added" -> HomeSectionType.RECENTLY_ADDED
+        "playlists" -> HomeSectionType.PLAYLISTS
+        "top_songs" -> HomeSectionType.TOP_SONGS
+        "recently_played" -> HomeSectionType.RECENTLY_PLAYED
+        "random_albums" -> HomeSectionType.RANDOM_ALBUMS
+        "favorite_songs" -> HomeSectionType.FAVORITE_SONGS
+        else -> HomeSectionType.FAVORITE_ALBUMS
+    }
 }
 
 // ---------------------------------------------------------------------------
