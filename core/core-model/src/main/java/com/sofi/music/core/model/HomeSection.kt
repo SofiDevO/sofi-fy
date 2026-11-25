@@ -24,17 +24,23 @@ enum class HomeSectionType(val title: String) {
 
     /** Styles that make sense for this content type. */
     fun allowedStyles(): List<HomeSectionStyle> = when (this) {
-        FEATURED -> listOf(HomeSectionStyle.BANNER, HomeSectionStyle.CAROUSEL)
-        CONTINUE_LISTENING -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.LIST)
+        FEATURED -> listOf(HomeSectionStyle.BANNER, HomeSectionStyle.CAROUSEL, HomeSectionStyle.WIDE)
+        CONTINUE_LISTENING -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.LIST, HomeSectionStyle.WIDE)
         FAVORITE_ARTISTS, RANDOM_ARTISTS ->
-            listOf(HomeSectionStyle.ROUND, HomeSectionStyle.CAROUSEL, HomeSectionStyle.LIST)
+            listOf(HomeSectionStyle.ROUND, HomeSectionStyle.CAROUSEL, HomeSectionStyle.LIST, HomeSectionStyle.WIDE)
         RECENTLY_ADDED, FAVORITE_ALBUMS ->
-            listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.BANNER, HomeSectionStyle.LIST)
-        RECENTLY_PLAYED, TOP_SONGS -> listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL)
-        PLAYLISTS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST)
+            listOf(
+                HomeSectionStyle.CAROUSEL,
+                HomeSectionStyle.GRID,
+                HomeSectionStyle.BANNER,
+                HomeSectionStyle.LIST,
+                HomeSectionStyle.WIDE,
+            )
+        RECENTLY_PLAYED, TOP_SONGS -> listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL, HomeSectionStyle.WIDE)
+        PLAYLISTS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST, HomeSectionStyle.WIDE)
         GENRES -> listOf(HomeSectionStyle.GRID, HomeSectionStyle.CAROUSEL, HomeSectionStyle.LIST)
-        RANDOM_ALBUMS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST)
-        FAVORITE_SONGS -> listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL)
+        RANDOM_ALBUMS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST, HomeSectionStyle.WIDE)
+        FAVORITE_SONGS -> listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL, HomeSectionStyle.WIDE)
     }
 }
 
@@ -44,6 +50,9 @@ enum class HomeSectionStyle(val label: String) {
     GRID("Cuadrícula"),
     ROUND("Círculos"),
     LIST("Lista"),
+
+    /** P0-48: landscape cards with artwork + overlaid metadata (Symfonium). */
+    WIDE("Ancho"),
 }
 
 /** Density/size of a section's cards (P1-4). */

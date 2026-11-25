@@ -614,6 +614,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
             }
         }
 
+        HomeSectionStyle.WIDE -> {
+            sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
+            sectionItem(key = "$key-wide") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(albums, key = { it.id }) { album ->
+                        WideMediaCard(
+                            title = album.name,
+                            subtitle = album.artist,
+                            coverUrl = album.coverArtUrl,
+                            widthDp = (size.cardWidthDp * 1.7f).toInt().coerceAtMost(300),
+                            onClick = { onAlbumClick(album.id) },
+                            onPlay = { onPlay(album.id) },
+                            onActions = { onAlbumActions(album) },
+                        )
+                    }
+                }
+            }
+        }
+
         HomeSectionStyle.ROUND, HomeSectionStyle.LIST -> {
             sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
             albums.take(8).forEach { album ->
@@ -662,7 +684,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
             }
         }
 
-        HomeSectionStyle.CAROUSEL -> sectionItem(key = "$key-wide") {
+        HomeSectionStyle.CAROUSEL, HomeSectionStyle.WIDE -> sectionItem(key = "$key-wide") {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -707,7 +729,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     // P0-14: hide empty sections completely.
     if (songs.isEmpty()) return
     sectionItem(key) { SectionHeader(title = title) }
-    if (style == HomeSectionStyle.CAROUSEL) {
+    if (style == HomeSectionStyle.WIDE) {
+        sectionItem(key = "$key-wide") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(songs.take(visibleCount), key = { it.id }) { song ->
+                    WideMediaCard(
+                        title = song.title,
+                        subtitle = song.artist,
+                        coverUrl = song.coverArtUrl,
+                        widthDp = (size.cardWidthDp * 1.7f).toInt().coerceAtMost(300),
+                        onClick = { onPlayAt(songs.indexOf(song)) },
+                        onPlay = { onPlayAt(songs.indexOf(song)) },
+                        onActions = { onSongActions(song) },
+                    )
+                }
+            }
+        }
+    } else if (style == HomeSectionStyle.CAROUSEL) {
         sectionItem(key = "$key-row") {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
@@ -809,6 +850,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
                     onActions = { onPlaylistActions(playlist) },
                     coverSizeDp = size.rowCoverDp,
                 )
+            }
+        }
+
+        HomeSectionStyle.WIDE -> sectionItem(key = "$key-wide") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(playlists, key = { it.id }) { playlist ->
+                    WideMediaCard(
+                        title = playlist.name,
+                        subtitle = "${playlist.songCount} canciones",
+                        coverUrl = playlist.coverArtUrl,
+                        widthDp = (size.cardWidthDp * 1.7f).toInt().coerceAtMost(300),
+                        onClick = { onPlaylistClick(playlist.id) },
+                        onPlay = { onPlay(playlist) },
+                        onActions = { onPlaylistActions(playlist) },
+                    )
+                }
             }
         }
 
@@ -1401,6 +1461,85 @@ private fun ArtworkPlayable(
                 contentDescription = "Reproducir",
                 tint = accent,
                 modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+/**
+ * P0-48: wide (landscape) card with artwork, gradient scrim and overlaid
+ * title/subtitle — the Symfonium "Continuar escuchando" look.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WideMediaCard(
+    title: String,
+    subtitle: String,
+    coverUrl: String?,
+    widthDp: Int,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+    onActions: () -> Unit,
+) {
+    val accent = LocalAccent.current
+    Box(
+        modifier = Modifier
+            .width(widthDp.dp)
+            .height((widthDp * 0.56f).dp)
+            .clip(RoundedCornerShape(18.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onActions),
+    ) {
+        CoverImage(
+            url = coverUrl,
+            contentDescription = title,
+            modifier = Modifier.fillMaxSize(),
+            cornerRadius = 18,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.30f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.80f),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.82f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.42f))
+                .clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.PlayArrow,
+                contentDescription = "Reproducir",
+                tint = accent,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
