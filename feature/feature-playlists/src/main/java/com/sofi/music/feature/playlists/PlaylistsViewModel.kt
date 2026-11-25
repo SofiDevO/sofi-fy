@@ -124,10 +124,15 @@ class PlaylistsViewModel @Inject constructor(
 
     /** Offline copy: every song becomes a PERMANENT download (UC-04). */
     fun download(playlist: Playlist) {
-        if (playlist.songs.isEmpty()) return
         viewModelScope.launch {
+            // P0-49: list rows come from observePlaylists() (no songs); fall
+            // back to the full playlist so the download never silently no-ops.
+            val songs = playlist.songs.ifEmpty {
+                repository.observePlaylist(playlist.id).first()?.songs.orEmpty()
+            }
+            if (songs.isEmpty()) return@launch
             val format = downloads.defaultFormat()
-            downloads.enqueuePermanent(playlist.songs, format)
+            downloads.enqueuePermanent(songs, format)
         }
     }
 

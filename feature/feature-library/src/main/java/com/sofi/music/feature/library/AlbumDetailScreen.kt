@@ -80,6 +80,10 @@ fun AlbumDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
+    // P0-50: multi-disc albums render one section per disc ("Disco 1", "Disco 2"…).
+    val discGroups = remember(songs) {
+        songs.groupBy { it.discNumber ?: 1 }.toSortedMap()
+    }
     val moreAlbums by viewModel.moreAlbums.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
@@ -264,64 +268,34 @@ fun AlbumDetailScreen(
                 }
             }
 
-            // ---- Tracks ----
-            itemsIndexed(songs, key = { _, s -> "track-${s.id}" }) { index, song ->
-                // P0-31: highlight the row of the track that is currently playing.
-                val isCurrentTrack = nowPlaying?.trackId == song.id
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .combinedClickable(
-                            onClick = { viewModel.playAt(index) },
-                            onLongClick = { actionSong = song },
-                        )
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (isCurrentTrack) {
-                        // P0-31: Symfonium-style animated equalizer bars instead of the static number.
-                        EqualizerBars(
-                            modifier = Modifier,
-                            barCount = 3,
-                            color = LocalAccent.current,
-                        )
-                    } else {
-                        Text(
-                            song.trackNumber?.toString() ?: "–",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = LocalBaseThemeColors.current.textSecondary,
-                            modifier = Modifier.width(26.dp),
+            // ---- Tracks (P0-50: split by disc when the album has more than one) ----
+            if (discGroups.size <= 1) {
+                itemsIndexed(songs, key = { _, s -> "track-${s.id}" }) { index, song ->
+                    AlbumTrackRow(
+                        song = song,
+                        number = song.trackNumber?.toString() ?: "${index + 1}",
+                        isCurrent = nowPlaying?.trackId == song.id,
+                        onPlay = { viewModel.playAt(index) },
+                        onFavorite = { viewModel.toggleSongFavorite(song.id) },
+                        onActions = { actionSong = song },
+                    )
+                }
+            } else {
+                discGroups.forEach { (disc, discSongs) ->
+                    item(key = "disc-$disc") {
+                        DiscHeader(discNumber = disc, songs = discSongs)
+                    }
+                    itemsIndexed(discSongs, key = { _, s -> "track-${s.id}" }) { index, song ->
+                        AlbumTrackRow(
+                            song = song,
+                            // Numbering restarts per disc, like Symfonium.
+                            number = song.trackNumber?.toString() ?: "${index + 1}",
+                            isCurrent = nowPlaying?.trackId == song.id,
+                            onPlay = { viewModel.playAt(songs.indexOf(song)) },
+                            onFavorite = { viewModel.toggleSongFavorite(song.id) },
+                            onActions = { actionSong = song },
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            song.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (isCurrentTrack) LocalAccent.current else LocalBaseThemeColors.current.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            song.artist,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LocalBaseThemeColors.current.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    GlassIconButton(
-                        icon = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Fav",
-                        onClick = { viewModel.toggleSongFavorite(song.id) },
-                        size = 34,
-                    )
-                    GlassIconButton(
-                        icon = Icons.Default.MoreVert,
-                        contentDescription = "Más acciones",
-                        onClick = { actionSong = song },
-                        size = 34,
-                    )
                 }
             }
 
@@ -544,6 +518,100 @@ private fun AboutRow(label: String, value: String) {
             value,
             style = MaterialTheme.typography.bodyLarge,
             color = LocalBaseThemeColors.current.textPrimary,
+        )
+    }
+}
+
+/** P0-50: disc section header — icon, "Disco N" and its total duration. */
+@Composable
+private fun DiscHeader(discNumber: Int, songs: List<Song>) {
+    val colors = LocalBaseThemeColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Default.Album,
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "Disco $discNumber",
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            formatDuration(songs.sumOf { it.duration }),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary,
+        )
+    }
+}
+
+/** P0-50: single track row shared by flat and per-disc track lists. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AlbumTrackRow(
+    song: Song,
+    number: String,
+    isCurrent: Boolean,
+    onPlay: () -> Unit,
+    onFavorite: () -> Unit,
+    onActions: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onPlay, onLongClick = onActions)
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (isCurrent) {
+            // P0-31: animated equalizer bars instead of the static number.
+            EqualizerBars(modifier = Modifier, barCount = 3, color = accent)
+        } else {
+            Text(
+                number,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.textSecondary,
+                modifier = Modifier.width(26.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                song.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isCurrent) accent else colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                song.artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        GlassIconButton(
+            icon = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            contentDescription = "Fav",
+            onClick = onFavorite,
+            size = 34,
+        )
+        GlassIconButton(
+            icon = Icons.Default.MoreVert,
+            contentDescription = "Más acciones",
+            onClick = onActions,
+            size = 34,
         )
     }
 }
