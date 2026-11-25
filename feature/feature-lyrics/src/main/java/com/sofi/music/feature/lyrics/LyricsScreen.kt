@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,16 +36,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.designsystem.theme.InterFontFamily
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import kotlinx.coroutines.delay
@@ -140,8 +142,41 @@ fun LyricsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background),
+            .background(
+                // P0-40: subtle gradient from the song accent down to dark.
+                Brush.verticalGradient(
+                    colors = listOf(
+                        accent.copy(alpha = 0.30f),
+                        Color.Black.copy(alpha = 0.55f),
+                        colors.background,
+                    ),
+                ),
+            ),
     ) {
+        // P0-40: soft blurred accent halos behind the text (static → cheap).
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .size(280.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.45f), Color.Transparent),
+                    ),
+                )
+                .blur(64.dp),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(240.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.35f), Color.Transparent),
+                    ),
+                )
+                .blur(64.dp),
+        )
+
         when {
             lyrics == null -> Box(
                 modifier = Modifier.fillMaxSize(),
@@ -214,7 +249,7 @@ private fun LyricsList(
         modifier = Modifier.fillMaxSize(),
         // Large top/bottom padding so the active line can be centered at ~35-45%.
         contentPadding = PaddingValues(top = 320.dp, bottom = 320.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         itemsIndexed(lines) { index, (timestamp, text) ->
             val relativeIndex = index - currentIndex
@@ -270,9 +305,11 @@ private fun LyricsList(
             ) {
                 Text(
                     text = text,
+                    // P0-40: modern bundled Inter instead of serif + larger size.
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = FontFamily.Serif,
-                        fontSize = if (isActive) 18.sp else 16.sp,
+                        fontFamily = InterFontFamily,
+                        fontSize = if (isActive) 22.sp else 18.sp,
+                        lineHeight = if (isActive) 30.sp else 26.sp,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                     ),
                     color = when {
