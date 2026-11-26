@@ -4,6 +4,22 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.1.5 — 2026-11-26
+
+P1-20 · Administración del servidor, en Settings:
+
+- **Estado del servidor:** nombre/versión reales, usuario y avatar en la nueva
+  sección «Administración» (Navidrome y Jellyfin).
+- **Escaneo:** estado (`getScanStatus` / tarea programada de Jellyfin) y botón
+  «Escanear ahora» cuando el servidor lo expone.
+- **Bibliotecas:** selector de carpeta/vista solo si el servidor tiene más de
+  una; la selección se aplica en la próxima sincronización de la biblioteca.
+- **Enlaces públicos (Subsonic):** crear un enlace de la canción en curso con
+  caducidad opcional (1 o 7 días) y revocar los enlaces listados. Requiere
+  `EnableSharing` en el servidor; Jellyfin oculta la sección.
+- **Robustez:** `getUser` no existe en Navidrome (404) → se usa el usuario
+  configurado; IDs de carpeta numéricos o textuales se aceptan por igual.
+
 ## v1.1.4 — 2026-11-26
 
 - **Letras en caché persistente:** nueva tabla Room `lyrics_cache` (TTL de

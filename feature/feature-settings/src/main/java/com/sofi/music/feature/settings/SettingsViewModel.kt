@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.model.DownloadKind
+import com.sofi.music.core.providers.AdminRepository
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.ProviderManager
@@ -25,6 +26,7 @@ class SettingsViewModel @Inject constructor(
     private val downloads: DownloadRepository,
     private val providerManager: ProviderManager,
     private val libraryRepository: LibraryRepository,
+    private val adminRepository: AdminRepository,
 ) : ViewModel() {
 
     // ---------- P0-7: múltiples servidores ----------
@@ -138,9 +140,32 @@ class SettingsViewModel @Inject constructor(
         return "%d:%02d".format(total / 60L, total % 60L)
     }
 
+    // ---------- P1-20: server administration ----------
+
+    val adminState: StateFlow<AdminRepository.AdminState> = adminRepository.state
+
+    fun refreshAdmin() = viewModelScope.launch { adminRepository.refresh() }
+
+    fun startServerScan() = viewModelScope.launch {
+        adminRepository.startScan()
+        adminRepository.refresh()
+    }
+
+    fun selectMusicFolder(folderId: String?) = viewModelScope.launch {
+        adminRepository.selectFolder(folderId)
+    }
+
+    fun shareCurrentTrack(description: String?, expiresAtMillis: Long?) =
+        viewModelScope.launch { adminRepository.shareCurrentTrack(description, expiresAtMillis) }
+
+    fun deleteShare(shareId: String) = viewModelScope.launch {
+        adminRepository.deleteShare(shareId)
+    }
+
     init {
         refreshCacheUsage()
         refreshBookmarks()
+        refreshAdmin()
     }
 
     fun setTheme(name: String) = viewModelScope.launch { settings.setBaseThemeName(name) }

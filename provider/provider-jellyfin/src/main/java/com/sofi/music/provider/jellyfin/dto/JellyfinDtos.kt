@@ -123,6 +123,32 @@ data class JellyfinPlaybackStopInfo(
     val PositionTicks: Long,
 )
 
+// ---- P1-20: server administration ----
+
+@Serializable
+data class JellyfinPublicInfo(
+    val ServerName: String? = null,
+    val Version: String? = null,
+    val Id: String? = null,
+)
+
+/** `GET /ScheduledTasks` — the library scan task is matched by name. */
+@Serializable
+data class JellyfinTask(
+    val Id: String,
+    val Name: String? = null,
+    val State: String? = null,
+    val LastExecutionTime: String? = null,
+)
+
+/** `GET /Users/{userId}/Views` — CollectionType == "music" for libraries. */
+@Serializable
+data class JellyfinUserView(
+    val Id: String,
+    val Name: String,
+    val CollectionType: String? = null,
+)
+
 // ---- Quick Connect ----
 
 @Serializable

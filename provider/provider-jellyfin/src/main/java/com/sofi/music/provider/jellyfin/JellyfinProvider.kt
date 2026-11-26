@@ -15,11 +15,15 @@ import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
 import com.sofi.music.provider.api.Bookmark
+import com.sofi.music.provider.api.MusicFolder
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.ProviderCredentials
 import com.sofi.music.provider.api.RadioSeed
+import com.sofi.music.provider.api.ScanStatus
 import com.sofi.music.provider.api.SearchResult
+import com.sofi.music.provider.api.ServerInfo
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
+import com.sofi.music.provider.jellyfin.dto.JellyfinTask
 import kotlin.math.roundToInt
 
 /**
@@ -48,6 +52,55 @@ class JellyfinProvider(
 
     override suspend fun validateConnection(): Result<Boolean> =
         resultOf { client.hasAuth && runCatching { client.getAlbums(limit = 1) }.isSuccess }
+
+    // ---- P1-20: administration (Jellyfin has no public share links) ----
+
+    override suspend fun getServerInfo(): Result<ServerInfo> = resultOf {
+        val info = client.publicInfo()
+        val user = client.currentUser()
+        ServerInfo(
+            name = info.ServerName ?: "Jellyfin",
+            version = info.Version,
+            type = ProviderType.JELLYFIN,
+            serverUrl = client.serverUrl(),
+            userName = user.Name,
+            avatarUrl = client.avatarUrl(),
+        )
+    }
+
+    private suspend fun scanTask(): JellyfinTask =
+        client.scheduledTasks().firstOrNull { task ->
+            val name = task.Name.orEmpty()
+            name.contains("scan", ignoreCase = true) || name.contains("refresh", ignoreCase = true)
+        } ?: error("No library scan task exposed by Jellyfin")
+
+    override suspend fun getScanStatus(): Result<ScanStatus> = resultOf {
+        val task = scanTask()
+        ScanStatus(
+            scanning = task.State.equals("Running", ignoreCase = true),
+            lastScan = task.LastExecutionTime,
+        )
+    }
+
+    override suspend fun startScan(): Result<ScanStatus> = resultOf {
+        val task = scanTask()
+        client.runTask(task.Id)
+        ScanStatus(scanning = true, lastScan = task.LastExecutionTime)
+    }
+
+    override suspend fun getMusicFolders(): Result<List<MusicFolder>> = resultOf {
+        val views = client.userViews()
+        val music = views.filter { it.CollectionType.equals("music", ignoreCase = true) }
+        (music.ifEmpty { views }).map { MusicFolder(id = it.Id, name = it.Name) }
+    }
+
+    override suspend fun getSongsInFolder(folderId: String): Result<List<Song>> = resultOf {
+        client.itemsInFolder(folderId, "Audio").map { it.toSong(providerId, client) }
+    }
+
+    override suspend fun getAlbumsInFolder(folderId: String): Result<List<Album>> = resultOf {
+        client.itemsInFolder(folderId, "MusicAlbum").map { it.toAlbum(providerId, client) }
+    }
 
     override suspend fun getAlbums(): Result<List<Album>> =
         resultOf { client.getAlbums().map { it.toAlbum(providerId, client) } }

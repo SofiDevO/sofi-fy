@@ -196,6 +196,48 @@ interface MusicProvider {
 
     suspend fun deletePlaylist(playlistId: String): Result<Unit> =
         Result.Error(NotImplementedError("deletePlaylist"))
+
+    // ---- P1-20: server administration ----
+
+    /** Identity/version/user shown in Settings → Acerca de. */
+    suspend fun getServerInfo(): Result<ServerInfo> =
+        Result.Error(NotImplementedError("getServerInfo"))
+
+    /** Current library scan state; unsupported providers keep the error default. */
+    suspend fun getScanStatus(): Result<ScanStatus> =
+        Result.Error(NotImplementedError("getScanStatus"))
+
+    /** Trigger a scan and return its immediate status. */
+    suspend fun startScan(): Result<ScanStatus> = getScanStatus()
+
+    /** Library folders/views. Empty when the server has no such concept. */
+    suspend fun getMusicFolders(): Result<List<MusicFolder>> = Result.Success(emptyList())
+
+    /**
+     * Scope [getSongs] to one library folder. Defaults to the unfiltered list
+     * so providers without multi-library support stay correct.
+     */
+    suspend fun getSongsInFolder(folderId: String): Result<List<Song>> = getSongs()
+
+    /** Scope [getAlbums] to one library folder (same default as above). */
+    suspend fun getAlbumsInFolder(folderId: String): Result<List<Album>> = getAlbums()
+
+    /** Public shares created by this user. Empty when unsupported/disabled. */
+    suspend fun getShares(): Result<List<ShareInfo>> = Result.Success(emptyList())
+
+    /**
+     * Create a public link for [songIds]. [expiresAtMillis] is converted to
+     * the provider's expiration format; `null` means "no expiry".
+     */
+    suspend fun createShare(
+        songIds: List<String>,
+        description: String? = null,
+        expiresAtMillis: Long? = null,
+    ): Result<ShareInfo> = Result.Error(NotImplementedError("createShare"))
+
+    /** Revoke a public link. */
+    suspend fun deleteShare(shareId: String): Result<Unit> =
+        Result.Error(NotImplementedError("deleteShare"))
 }
 
 data class ProviderCredentials(

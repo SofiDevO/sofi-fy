@@ -167,6 +167,19 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[radioAutoplayKey] = enabled }
     }
 
+    /** P1-20: selected library/folder ID; null = all libraries. */
+    private val musicFolderIdKey = androidx.datastore.preferences.core.stringPreferencesKey("music_folder_id")
+
+    fun observeMusicFolderId(): Flow<String?> =
+        context.settingsDataStore.data.map { prefs -> prefs[musicFolderIdKey] }
+
+    suspend fun setMusicFolderId(folderId: String?) {
+        context.settingsDataStore.edit { prefs ->
+            if (folderId.isNullOrBlank()) prefs.remove(musicFolderIdKey)
+            else prefs[musicFolderIdKey] = folderId
+        }
+    }
+
     companion object {
         /** 2 GB reserved for the smart cache by default. */
         const val DEFAULT_CACHE_LIMIT_MB = 2048

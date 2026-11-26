@@ -67,6 +67,7 @@ import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
+import com.sofi.music.core.ui.components.CoverImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +94,7 @@ fun SettingsScreen(
     val serverCapabilities by viewModel.serverCapabilities.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val continuityStatus by viewModel.continuityStatus.collectAsStateWithLifecycle()
+    val admin by viewModel.adminState.collectAsStateWithLifecycle()
     var showRestoreConfirm by remember { mutableStateOf(false) }
     val bottomPadding = LocalPlayerBottomPadding.current
 
@@ -178,6 +180,150 @@ fun SettingsScreen(
                         Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Agregar servidor", color = accent)
+                    }
+                }
+            }
+
+            // P1-20: administración del servidor activo.
+            item {
+                Section(title = "Administración", icon = Icons.Default.Dns) {
+                    val info = admin.serverInfo
+                    if (info == null) {
+                        Text(
+                            "Sin datos del servidor.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (!info.avatarUrl.isNullOrBlank()) {
+                                CoverImage(
+                                    url = info.avatarUrl,
+                                    contentDescription = "Avatar de ${info.userName ?: "usuario"}",
+                                    modifier = Modifier.size(40.dp),
+                                    cornerRadius = 50,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(info.name, color = colors.textPrimary)
+                                Text(
+                                    buildString {
+                                        append(providerTypeLabel(info.type))
+                                        info.version?.let { append(" · v$it") }
+                                        info.userName?.let { append(" · $it") }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+
+                    val scan = admin.scanStatus
+                    if (scan != null) {
+                        Spacer(Modifier.size(12.dp))
+                        Text(
+                            if (scan.scanning) {
+                                "Escaneo en curso"
+                            } else {
+                                "Último escaneo: ${scan.lastScan ?: "desconocido"} · ${scan.count} canciones"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        TextButton(
+                            onClick = viewModel::startServerScan,
+                            enabled = !admin.busy,
+                        ) { Text("Escanear ahora", color = accent) }
+                    }
+
+                    // Multi-library only when the server actually exposes folders.
+                    if (admin.folders.size > 1) {
+                        Spacer(Modifier.size(8.dp))
+                        Text("Biblioteca", color = colors.textPrimary)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            GlassChip(
+                                label = "Todas",
+                                selected = admin.selectedFolderId == null,
+                                onClick = { viewModel.selectMusicFolder(null) },
+                            )
+                            admin.folders.forEach { folder ->
+                                GlassChip(
+                                    label = folder.name,
+                                    selected = admin.selectedFolderId == folder.id,
+                                    onClick = { viewModel.selectMusicFolder(folder.id) },
+                                )
+                            }
+                        }
+                    }
+
+                    // Subsonic public links; Jellyfin/Local hide the whole block.
+                    if (info?.type == ProviderType.NAVIDROME) {
+                        Spacer(Modifier.size(12.dp))
+                        Text("Enlaces públicos", color = colors.textPrimary)
+                        var shareExpiry by remember { mutableStateOf(0) }
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(0, 1, 7).forEach { days ->
+                                GlassChip(
+                                    label = if (days == 0) "Sin caducidad" else "$days d",
+                                    selected = shareExpiry == days,
+                                    onClick = { shareExpiry = days },
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                val expires = if (shareExpiry == 0) null else {
+                                    System.currentTimeMillis() + shareExpiry * 24L * 60 * 60 * 1_000
+                                }
+                                viewModel.shareCurrentTrack(null, expires)
+                            },
+                            enabled = !admin.busy,
+                        ) { Text("Compartir canción actual", color = accent) }
+
+                        admin.shares.forEach { share ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        share.description ?: "Enlace público",
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        share.url,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                }
+                                TextButton(onClick = { viewModel.deleteShare(share.id) }) {
+                                    Text("Revocar", color = accent)
+                                }
+                            }
+                        }
+                    }
+
+                    if (admin.status != null) {
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            admin.status.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
                     }
                 }
             }

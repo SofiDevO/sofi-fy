@@ -12,6 +12,8 @@ import com.sofi.music.provider.navidrome.dto.SubsonicArtist
 import com.sofi.music.provider.navidrome.dto.SubsonicArtistInfo2
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
 import com.sofi.music.provider.navidrome.dto.SubsonicResponse
+import com.sofi.music.provider.navidrome.dto.SubsonicScanStatus
+import com.sofi.music.provider.navidrome.dto.SubsonicShare
 import com.sofi.music.provider.navidrome.dto.SubsonicSong
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -23,6 +25,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.parameters
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -159,8 +162,14 @@ class NavidromeClient(
         return response.subsonicResponse.status == "ok"
     }
 
-    suspend fun getAlbumList(type: String = "alphabeticalByName", size: Int = 500): List<SubsonicAlbum> {
-        val response = request("getAlbumList2", mapOf("type" to type, "size" to size.toString()))
+    suspend fun getAlbumList(
+        type: String = "alphabeticalByName",
+        size: Int = 500,
+        musicFolderId: String? = null,
+    ): List<SubsonicAlbum> {
+        val params = mutableMapOf("type" to type, "size" to size.toString())
+        musicFolderId?.let { params["musicFolderId"] = it }
+        val response = request("getAlbumList2", params)
         return response.subsonicResponse.albumList2?.album.orEmpty()
     }
 
@@ -383,11 +392,13 @@ class NavidromeClient(
         genre: String? = null,
         fromYear: Int? = null,
         toYear: Int? = null,
+        musicFolderId: String? = null,
     ): List<SubsonicAlbum> {
         val params = mutableMapOf("type" to type, "size" to size.toString())
         genre?.let { params["genre"] = it }
         fromYear?.let { params["fromYear"] = it.toString() }
         toYear?.let { params["toYear"] = it.toString() }
+        musicFolderId?.let { params["musicFolderId"] = it }
         val response = request("getAlbumList2", params)
         return response.subsonicResponse.albumList2?.album.orEmpty()
     }
@@ -447,6 +458,51 @@ class NavidromeClient(
     /** Classic Subsonic lyrics (no songLyrics extension on the server). */
     suspend fun getLyricsClassic(artist: String, title: String): SubsonicResponse =
         request("getLyrics", mapOf("artist" to artist, "title" to title))
+
+    // ---- P1-20: administration ----
+
+    fun serverUrl(): String = baseUrl
+
+    /** Real server version (`serverVersion`), falling back to the protocol one. */
+    suspend fun serverVersion(): String {
+        val payload = request("ping").subsonicResponse
+        return payload.serverVersion ?: payload.version
+    }
+
+    /** Username from the configured credentials (getUser isn't universal). */
+    fun currentUsername(): String = username
+
+    suspend fun scanStatus(): SubsonicScanStatus? =
+        request("getScanStatus").subsonicResponse.scanStatus
+
+    suspend fun startScan(): SubsonicScanStatus? =
+        request("startScan").subsonicResponse.scanStatus
+
+    suspend fun musicFolders() =
+        request("getMusicFolders").subsonicResponse.musicFolders?.musicFolder.orEmpty()
+
+    suspend fun shares() =
+        request("getShares").subsonicResponse.shares?.share.orEmpty()
+
+    /**
+     * Subsonic expects repeated `id` parameters; [requestMulti] keeps them
+     * repeated (and switches to POST when `formPost` is advertised).
+     */
+    suspend fun createShare(
+        songIds: List<String>,
+        description: String?,
+        expiresAtMillis: Long?,
+    ): SubsonicShare? {
+        val params = mutableListOf<Pair<String, String>>()
+        songIds.forEach { params += "id" to it }
+        description?.takeIf { it.isNotBlank() }?.let { params += "description" to it }
+        expiresAtMillis?.let { params += "expires" to Instant.ofEpochMilli(it).toString() }
+        return requestMulti("createShare", params).subsonicResponse.shares?.share?.firstOrNull()
+    }
+
+    suspend fun deleteShare(shareId: String) {
+        request("deleteShare", mapOf("id" to shareId))
+    }
 
     private fun buildUrl(endpoint: String, params: Map<String, String>): String {
         val authParams = buildAuthParams()

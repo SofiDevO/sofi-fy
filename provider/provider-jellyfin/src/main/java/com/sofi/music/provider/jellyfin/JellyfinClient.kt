@@ -10,7 +10,11 @@ import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackStartInfo
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackStopInfo
 import com.sofi.music.provider.jellyfin.dto.JellyfinLyricsResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaylistCreationResult
+import com.sofi.music.provider.jellyfin.dto.JellyfinPublicInfo
+import com.sofi.music.provider.jellyfin.dto.JellyfinTask
 import com.sofi.music.provider.jellyfin.dto.JellyfinUserData
+import com.sofi.music.provider.jellyfin.dto.JellyfinUser
+import com.sofi.music.provider.jellyfin.dto.JellyfinUserView
 import com.sofi.music.provider.jellyfin.dto.QuickConnectResult
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -349,6 +353,44 @@ class JellyfinClient(
     fun imageUrl(itemId: String, tag: String?, size: Int = 500): String? {
         if (tag == null) return null
         return "$baseUrl/Items/$itemId/Images/Primary?tag=$tag&maxWidth=$size&quality=90"
+    }
+
+    // ---- P1-20: server administration ----
+
+    fun serverUrl(): String = baseUrl
+
+    /** Jellyfin serves the user's avatar (or its placeholder) at this URL. */
+    fun avatarUrl(): String = "$baseUrl/Users/$userId/Images/Primary?api_key=$accessToken"
+
+    suspend fun publicInfo(): JellyfinPublicInfo = get("/System/Info/Public")
+
+    suspend fun currentUser(): JellyfinUser = get("/Users/Me")
+
+    suspend fun scheduledTasks(): List<JellyfinTask> = get("/ScheduledTasks")
+
+    suspend fun runTask(taskId: String) = postRaw("/ScheduledTasks/$taskId/Run")
+
+    suspend fun userViews(): List<JellyfinUserView> = get("/Users/$userId/Views")
+
+    /** Items of one library view (ParentId), without the global recursive scan. */
+    suspend fun itemsInFolder(
+        folderId: String,
+        itemType: String,
+        limit: Int = 500,
+    ): List<JellyfinItem> {
+        val response: JellyfinItemsResponse = get(
+            "/Items",
+            mapOf(
+                "userId" to userId,
+                "ParentId" to folderId,
+                "IncludeItemTypes" to itemType,
+                "Recursive" to "true",
+                "SortBy" to "SortName",
+                "SortOrder" to "Ascending",
+                "Limit" to limit.toString(),
+            ),
+        )
+        return response.items
     }
 
     // ---- Lyrics ----

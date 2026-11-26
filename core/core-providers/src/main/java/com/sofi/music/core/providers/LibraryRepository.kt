@@ -1,6 +1,7 @@
 package com.sofi.music.core.providers
 
 import com.sofi.music.core.common.Result
+import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.database.dao.PlaylistDao
 import com.sofi.music.core.database.mapper.remotePart
@@ -27,6 +28,7 @@ import com.sofi.music.provider.api.ServerCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -60,6 +62,7 @@ class LibraryRepository @Inject constructor(
     private val playlistDao: PlaylistDao,
     private val providerManager: ProviderManager,
     private val playbackController: PlaybackController,
+    private val settings: SettingsStore,
 ) {
 
     // ---------- Reactive reads (Room, cache-first) ----------
@@ -220,9 +223,19 @@ class LibraryRepository @Inject constructor(
         val instance = providerManager.instanceFor(provider.id)
             ?: return@withContext Result.Error(IllegalStateException("Provider not registered"))
 
-        val albumsResult = instance.getAlbums()
+        // P1-20: a selected library/folder only applies if THIS server exposes
+        // it — a stale id from another server falls back to the full library.
+        val selectedFolder = settings.observeMusicFolderId().first()?.let { folderId ->
+            val exposed = (instance.getMusicFolders() as? Result.Success)?.data.orEmpty()
+            folderId.takeIf { id -> exposed.any { it.id == id } }
+        }
+        val albumsResult = if (selectedFolder != null) {
+            instance.getAlbumsInFolder(selectedFolder)
+        } else instance.getAlbums()
         val artistsResult = instance.getArtists()
-        val songsResult = instance.getSongs()
+        val songsResult = if (selectedFolder != null) {
+            instance.getSongsInFolder(selectedFolder)
+        } else instance.getSongs()
 
         (listOf(albumsResult, artistsResult, songsResult)
             .filterIsInstance<Result.Error>().firstOrNull())

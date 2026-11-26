@@ -15,19 +15,25 @@ import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
 import com.sofi.music.provider.api.Bookmark
+import com.sofi.music.provider.api.MusicFolder
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.OpenSubsonicExtension
 import com.sofi.music.provider.api.PlayQueueSnapshot
 import com.sofi.music.provider.api.ProviderCredentials
 import com.sofi.music.provider.api.RadioSeed
+import com.sofi.music.provider.api.ScanStatus
 import com.sofi.music.provider.api.SearchResult
 import com.sofi.music.provider.api.ServerCapabilities
+import com.sofi.music.provider.api.ServerInfo
+import com.sofi.music.provider.api.ShareInfo
 import com.sofi.music.provider.navidrome.dto.SubsonicAlbum
 import com.sofi.music.provider.navidrome.dto.SubsonicArtist
 import com.sofi.music.provider.navidrome.dto.SubsonicArtistInfo2
 import com.sofi.music.provider.navidrome.dto.SubsonicGenre
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
 import com.sofi.music.provider.navidrome.dto.SubsonicResponse
+import com.sofi.music.provider.navidrome.dto.SubsonicScanStatus
+import com.sofi.music.provider.navidrome.dto.SubsonicShare
 import com.sofi.music.provider.navidrome.dto.SubsonicResponseBody
 import com.sofi.music.provider.navidrome.dto.SubsonicSong
 
@@ -93,6 +99,65 @@ class NavidromeProvider(
                 ?.similarArtist.orEmpty()
                 .map { it.toDomain(providerId) }
         }
+
+    // ---- P1-20: administration (Subsonic core endpoints) ----
+
+    override suspend fun getServerInfo(): Result<ServerInfo> = resultOf {
+        // `getUser` is not implemented on every Subsonic server (Navidrome's
+        // demo answers 404); the configured username is reliable everywhere.
+        val user = client.currentUsername().takeIf { it.isNotBlank() }
+        ServerInfo(
+            name = "Navidrome",
+            version = client.serverVersion(),
+            type = ProviderType.NAVIDROME,
+            serverUrl = client.serverUrl(),
+            userName = user,
+            avatarUrl = user?.let(client::avatarUrl),
+        )
+    }
+
+    override suspend fun getScanStatus(): Result<ScanStatus> = resultOf {
+        client.scanStatus()?.toDomain() ?: error("Scan status unavailable")
+    }
+
+    override suspend fun startScan(): Result<ScanStatus> = resultOf {
+        client.startScan()?.toDomain()
+            ?: client.scanStatus()?.toDomain()
+            ?: error("Scan status unavailable")
+    }
+
+    override suspend fun getMusicFolders(): Result<List<MusicFolder>> = resultOf {
+        client.musicFolders().map { MusicFolder(id = it.id, name = it.name ?: it.id) }
+    }
+
+    override suspend fun getSongsInFolder(folderId: String): Result<List<Song>> = resultOf {
+        client.getAlbumList(size = 500, musicFolderId = folderId)
+            .flatMap { client.getSongsByAlbum(it.id) }
+            .map { it.toDomain(providerId) }
+    }
+
+    override suspend fun getAlbumsInFolder(folderId: String): Result<List<Album>> = resultOf {
+        client.getAlbumList(size = 500, musicFolderId = folderId)
+            .map { it.toDomain(providerId) }
+    }
+
+    override suspend fun getShares(): Result<List<ShareInfo>> = resultOf {
+        client.shares().map { it.toDomain() }
+    }
+
+    override suspend fun createShare(
+        songIds: List<String>,
+        description: String?,
+        expiresAtMillis: Long?,
+    ): Result<ShareInfo> = resultOf {
+        client.createShare(songIds.map(::remoteId), description, expiresAtMillis)
+            ?.toDomain()
+            ?: error("Server did not return the share")
+    }
+
+    override suspend fun deleteShare(shareId: String): Result<Unit> = resultOf {
+        client.deleteShare(shareId)
+    }
 
     override suspend fun getArtist(id: String): Result<Artist> = resultOf {
         val artist = client.getArtist(remoteId(id))?.toDomain(providerId) ?: error("Artist not found")
@@ -446,6 +511,21 @@ class NavidromeProvider(
         songs = entry.map { it.toDomain(providerId) },
         isLocalOnly = false,
         syncState = SyncState.SYNCED,
+    )
+
+    private fun SubsonicScanStatus.toDomain() = ScanStatus(
+        scanning = scanning,
+        count = count,
+        lastScan = lastScan,
+    )
+
+    private fun SubsonicShare.toDomain() = ShareInfo(
+        id = id,
+        url = url.orEmpty(),
+        description = description,
+        expires = expires,
+        created = created,
+        songIds = entry.map { compositeId(it.id) },
     )
 
     private fun remoteId(id: String): String = id.removePrefix("NAVIDROME_")

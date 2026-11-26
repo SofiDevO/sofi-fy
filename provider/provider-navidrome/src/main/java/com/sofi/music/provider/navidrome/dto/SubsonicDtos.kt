@@ -1,7 +1,27 @@
 package com.sofi.music.provider.navidrome.dto
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * Subsonic JSON is inconsistent: musicFolder.id is a number on Navidrome but
+ * a string on other servers. Accept both without losing the id.
+ */
+object FlexibleIdSerializer : KSerializer<String> {
+    override val descriptor = PrimitiveSerialDescriptor("FlexibleId", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: String) =
+        encoder.encodeString(value)
+
+    override fun deserialize(decoder: Decoder): String =
+        JsonPrimitive.serializer().deserialize(decoder).content
+}
 
 @Serializable
 data class SubsonicResponse(
@@ -13,9 +33,14 @@ data class SubsonicResponse(
 data class SubsonicResponseBody(
     val status: String,
     val version: String,
+    @SerialName("serverVersion") val serverVersion: String? = null,
     val error: SubsonicError? = null,
     /** P1-19: `getOpenSubsonicExtensions` — a JSON array of named extensions. */
     @SerialName("openSubsonicExtensions") val openSubsonicExtensions: List<SubsonicExtension>? = null,
+    /** P1-20: administration endpoints. */
+    @SerialName("scanStatus") val scanStatus: SubsonicScanStatus? = null,
+    @SerialName("shares") val shares: SubsonicShares? = null,
+    @SerialName("musicFolders") val musicFolders: SubsonicMusicFolders? = null,
     val albumList2: SubsonicAlbumList2? = null,
     val album: SubsonicAlbum? = null,
     val song: SubsonicSong? = null,
@@ -290,3 +315,45 @@ data class SubsonicGenre(
     @SerialName("songCount") val songCount: Int = 0,
     @SerialName("albumCount") val albumCount: Int = 0,
 )
+
+// --- P1-20: administration ---
+
+@Serializable
+data class SubsonicScanStatus(
+    val scanning: Boolean = false,
+    val count: Long = 0L,
+    @SerialName("lastScan") val lastScan: String? = null,
+)
+
+@Serializable
+data class SubsonicMusicFolders(
+    @SerialName("musicFolder") val musicFolder: List<SubsonicMusicFolder> = emptyList(),
+)
+
+@Serializable
+data class SubsonicMusicFolder(
+    @Serializable(with = FlexibleIdSerializer::class) val id: String,
+    val name: String? = null,
+)
+
+@Serializable
+data class SubsonicShares(
+    @SerialName("share") val share: List<SubsonicShare> = emptyList(),
+)
+
+@Serializable
+data class SubsonicShare(
+    val id: String,
+    val url: String? = null,
+    val description: String? = null,
+    val created: String? = null,
+    val expires: String? = null,
+    @SerialName("entry") val entry: List<SubsonicShareEntry> = emptyList(),
+)
+
+@Serializable
+data class SubsonicShareEntry(
+    val id: String,
+)
+
+
