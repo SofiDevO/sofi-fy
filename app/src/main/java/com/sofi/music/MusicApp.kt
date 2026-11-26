@@ -75,6 +75,7 @@ import com.sofi.music.feature.player.MiniPlayer
 import com.sofi.music.feature.player.NowPlayingScreen
 import com.sofi.music.feature.playlists.PlaylistDetailScreen
 import com.sofi.music.feature.playlists.PlaylistsScreen
+import com.sofi.music.feature.settings.LicensesScreen
 import com.sofi.music.feature.settings.SettingsScreen
 import com.sofi.music.navigation.TopLevelDestination
 import com.sofi.music.navigation.Routes
@@ -325,7 +326,13 @@ fun MusicApp(
                         onBack = { navController.popBackStack() },
                         onOpenHomeLayout = { navController.navigate(Routes.HOME_LAYOUT) },
                         onAddServer = { navController.navigate(Routes.ADD_MUSIC) },
+                        onOpenLicenses = { navController.navigate(Routes.LICENSES) },
                     )
+                }
+
+                // V1.1-4: open-source licenses of every dependency.
+                composable(Routes.LICENSES) {
+                    LicensesScreen(onBack = { navController.popBackStack() })
                 }
             }
 

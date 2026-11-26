@@ -1,0 +1,107 @@
+# Changelog — sofi-fy
+
+Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
+Formato resumido por release; el detalle de cada tarea vive en el backlog
+del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
+
+## v1.0.8 — 2026-11-26
+
+### V1.1-4 · Licencias + firma de release + changelog
+- Nueva pantalla **"Licencias"** en Settings con las dependencias
+  open-source del proyecto y su licencia (AboutLibraries).
+- **Firma de release**: keystore propio (`keystore/` + `keystore.properties`,
+  ambos locales/gitignored) con `assembleRelease` (R8 + shrink) firmado.
+  El APK de release usa `com.sofi.music`; los builds de desarrollo usan
+  `com.sofi.music.debug`.
+- Este `CHANGELOG.md` y `RELEASE_CHECKLIST.md`.
+
+### P0-70 · Chevron de minimizar flotante
+- El chevron del reproductor ya no ocupa una fila superior: flota en
+  posición absoluta sobre la esquina de la carátula (~60 dp ganados).
+
+### P0-71 · Notificación rota en Android 10-12
+- Tarjeta gigante con fondo blanco fijo y sin playhead → altura fija de
+  92 dp (imposible de estirar), playhead con dos barras tematizadas
+  (tinta oscura en tarjeta clara / clara en tarjeta oscura) y fondo
+  redondeado intercambiable (`setBackgroundResource`).
+- Limpieza: llamadas duplicadas al builder y 3 drawables muertos
+  eliminados.
+
+## v1.0.7 — 2026-11-26
+
+Inicio de la estabilización v1.1:
+
+- **V1.1-1** · Biografía de artista (Navidrome `getArtistInfo2` /
+  Jellyfin `Overview`, cacheada en Room).
+- **V1.1-2** · Compartir playlist como texto (nombre + canciones
+  numeradas).
+- **V1.1-3** · Toggle de animaciones en Settings → Accesibilidad.
+- **P0-63** · Mini reproductor: controles sin duplicados, timeline
+  continuo, bloqueo sin recortes y look Symfonium (portada difuminada +
+  tema dinámico por luminancia).
+- **P0-64** · Artista: banner sin avatar circular.
+- **P0-65** · Menú contextual completo en el álbum (ver, reproducir,
+  aleatorio, cola, playlist, descargar, favorito, ir al artista).
+- **P0-66** · Pantalla encendida mientras las letras son visibles.
+- **P0-67** · Carrusel "Álbumes sugeridos" (mismo género, otros artistas).
+- **P0-68** · Overview del artista con 3 líneas + "Ver más".
+- **P0-69** · Listas del Home: 3 por defecto, +3 por toque, máx. 9.
+
+## v1.0.6 — 2026-11-26
+
+- **P0-60** · El aviso persiste al cerrar la app con música en play
+  (foreground explícito + `START_STICKY`); pausa = cierre total.
+- **P0-61** · Aviso rediseñado (fondo negro + tira de acento).
+- **P0-62** · Arreglado el picker de crear playlist (abría el diálogo
+  directamente y cerraba el flujo).
+
+## v1.0.5 — 2026-11-26
+
+- **P0-59** · Búsqueda rediseñada: recientes persistidas, orden
+  Artistas → Álbumes → Playlists → Pistas, secciones expandibles con
+  "Ver más (N)" y navegación completa.
+
+## v1.0.4 — 2026-11-26
+
+- **P0-56** · Página de artista completa (banner, acciones, favorito,
+  biografía, cuadrícula con menú contextual).
+- **P0-57** · Carrusel "Artistas similares" con datos del servidor.
+- **P0-58** · Sección "Mejor valoradas" en el Home.
+
+## v1.0.3 — 2026-11-26
+
+- **P0-53** · Indicador de descargas (icono Material + spinner).
+- **P0-54** · Estrellas de rating en dorado fijo `#FFC93C`.
+- **P0-55** · Letras un poco más grandes.
+
+## v1.0.2 — 2026-11-26
+
+- **P0-52** · Descarga de playlists: etiquetas unificadas, el botón
+  abre el sheet de descarga que funciona y los reintentos de WorkManager
+  ahora sí se ejecutan (`REPLACE` en vez de `KEEP`).
+
+## v1.0.1 — 2026-11-26
+
+- **P0-51** · El servicio publica y actualiza la notificación del mini
+  reproductor (título, artista, carátula, controles, Detener, bloqueo y
+  acento). Antes solo aparecía el placeholder "Playback".
+- Los assets de release pasan a llamarse `sofi-fy-<versión>.apk`.
+
+## v1.0.0 — 2026-11-25
+
+**Primera versión estable.** Cliente con Material 3, tema dinámico desde
+la portada y reproductor completo:
+
+- Reproductor ampliado limpio (rating bajo la portada, metadatos
+  navegables, arrastrar para minimizar, swipe = anterior/siguiente).
+- Home con secciones configurables y 6 estilos de card.
+- Biblioteca: cuadrícula minimalista, álbumes multi-disco, detalle de
+  playlist con mosaico.
+- Notificación MediaStyle con carátula y controles.
+- Correcciones: descarga de playlists, sheet de descarga sin desbordes,
+  marquesina en títulos largos, multi-servidor y caché de portadas.
+
+## Fases anteriores
+
+- **v0.9.0-beta.1 → beta.40** (2026-11-23 → 2026-11-25, pre-release):
+  40 betas de desarrollo continuo (beta.10 se omitió).

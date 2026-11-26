@@ -24,8 +24,10 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,6 +70,7 @@ import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenHomeLayout: () -> Unit = {},
+    onOpenLicenses: () -> Unit = {},
     onAddServer: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -366,6 +369,32 @@ fun SettingsScreen(
                             checked = animationsEnabled,
                             onCheckedChange = viewModel::setAnimationsEnabled,
                             colors = SwitchDefaults.colors(checkedThumbColor = accent),
+                        )
+                    }
+                }
+            }
+
+            // V1.1-4: open-source licenses (AboutLibraries).
+            item {
+                Section(title = "Acerca de", icon = Icons.Default.Info) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenLicenses),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Licencias open-source", color = colors.textPrimary)
+                            Text(
+                                "Dependencias usadas por sofi-fy y sus licencias.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
                         )
                     }
                 }
