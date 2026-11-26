@@ -421,7 +421,12 @@ fun HomeScreen(
         ActionSheet(
             visible = true,
             title = "Agregar a playlist",
-            onDismissRequest = { addSongTarget = null },
+            // P0-62: dropping the picker must also drop a pending create
+            // dialog, or the next open jumps straight to it.
+            onDismissRequest = {
+                addSongTarget = null
+                showCreatePlaylist = false
+            },
             actions = listOf(
                 SheetAction("Crear playlist nueva", Icons.Default.Add) {
                     showCreatePlaylist = true
@@ -443,7 +448,12 @@ fun HomeScreen(
         ActionSheet(
             visible = true,
             title = "Agregar álbum a playlist",
-            onDismissRequest = { addAlbumTarget = null },
+            // P0-62: dropping the picker must also drop a pending create
+            // dialog, or the next open jumps straight to it.
+            onDismissRequest = {
+                addAlbumTarget = null
+                showCreatePlaylist = false
+            },
             actions = listOf(
                 SheetAction("Crear playlist nueva", Icons.Default.Add) {
                     showCreatePlaylist = true

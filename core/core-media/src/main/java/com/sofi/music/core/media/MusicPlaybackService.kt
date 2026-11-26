@@ -11,7 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import androidx.media.app.NotificationCompat.MediaStyle
+import androidx.media.app.NotificationCompat.DecoratedMediaCustomViewStyle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -21,10 +21,13 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Hosts the MediaSession around the shared PlayerHolder ExoPlayer.
@@ -52,11 +55,11 @@ class MusicPlaybackService : MediaSessionService() {
         super.onCreate()
         // Create the notification channel (mandatory on Android 8+).
         createNotificationChannel()
-        // P0-10: call startForeground() IMMEDIATELY with a placeholder notification.
+        // P0-10: promote to foreground IMMEDIATELY with a placeholder notification.
         // When using startForegroundService(), Android requires startForeground()
         // within 5 seconds. If no controller connects in time, the system kills
         // the service with ForegroundServiceDidNotStartInTimeException.
-        startForeground(MEDIA_NOTIFICATION_ID, buildPlaceholderNotification())
+        promoteToForeground(buildPlaceholderNotification())
         // Create the MediaSession eagerly so onGetSession() can return it immediately.
         ensureMediaSession()
         // P0-51: keep the media mini player in sync with the shared player.
@@ -121,23 +124,100 @@ class MusicPlaybackService : MediaSessionService() {
      * here (instead of waiting for Media3's manager) guarantees it replaces
      * the placeholder as soon as there is a track.
      */
+    @OptIn(FlowPreview::class)
     private fun observePlayer() {
         serviceScope.launch {
             combine(
                 holder.nowPlaying,
                 holder.isPlaying,
                 holder.accentArgb,
-            ) { track, playing, accent -> Triple(track, playing, accent) }
-                .collect { (track, playing, accent) ->
-                    if (track == null) {
-                        NotificationManagerCompat.from(this@MusicPlaybackService)
-                            .cancel(MEDIA_NOTIFICATION_ID)
-                        return@collect
-                    }
-                    val notification = buildMediaNotification(track, playing, accent)
-                    // Same id as the placeholder → seamless replacement.
-                    startForeground(MEDIA_NOTIFICATION_ID, notification)
+                // P0-61: 1 Hz progress ticks so the thin bar moves; state
+                // changes (track/play/accent) still repost immediately.
+                holder.position.sample(1_000),
+            ) { track, playing, accent, position ->
+                TrackState(track, playing, accent, position)
+            }.collect { (track, playing, accent, position) ->
+                if (track == null) {
+                    NotificationManagerCompat.from(this@MusicPlaybackService)
+                        .cancel(MEDIA_NOTIFICATION_ID)
+                    return@collect
                 }
+                val cover = withContext(Dispatchers.IO) { fetchArtwork(track.coverArtUrl) }
+                val notification = buildMediaNotification(
+                    track = track,
+                    isPlaying = playing,
+                    accentArgb = accent,
+                    cover = cover,
+                    positionMs = position,
+                    durationMs = holder.duration.value,
+                )
+                // Same id as the placeholder → seamless replacement.
+                promoteToForeground(notification)
+            }
+        }
+    }
+
+    private data class TrackState(
+        val track: PlayableTrack?,
+        val playing: Boolean,
+        val accent: Int?,
+        val positionMs: Long,
+    )
+
+    /** P0-61: small in-memory artwork cache for the notification cover. */
+    private val artworkCache = object : LinkedHashMap<String, android.graphics.Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, android.graphics.Bitmap>): Boolean =
+            size > 12
+    }
+
+    private fun fetchArtwork(url: String?): android.graphics.Bitmap? {
+        if (url.isNullOrBlank()) return null
+        if (url.startsWith("content://") || url.startsWith("file://")) {
+            return runCatching {
+                android.graphics.BitmapFactory.decodeFile(url.removePrefix("file://"))
+            }.getOrNull()
+        }
+        synchronized(artworkCache) { artworkCache[url]?.let { return it } }
+        val bitmap = runCatching {
+            val connection = java.net.URL(url).openConnection()
+            connection.connectTimeout = 8_000
+            connection.readTimeout = 8_000
+            connection.getInputStream().use { input ->
+                android.graphics.BitmapFactory.decodeStream(
+                    input,
+                    null,
+                    android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 },
+                )
+            }
+        }.getOrNull() ?: return null
+        synchronized(artworkCache) { artworkCache[url] = bitmap }
+        return bitmap
+    }
+
+    private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent =
+        PendingIntent.getService(
+            this,
+            requestCode,
+            Intent(this, MusicPlaybackService::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    /**
+     * P0-60: single choke point for (re)asserting foreground, with the
+     * explicit mediaPlayback type on Q+ and a guard against background-start
+     * crashes on S+.
+     */
+    private fun promoteToForeground(notification: Notification) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    MEDIA_NOTIFICATION_ID,
+                    notification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            } else {
+                startForeground(MEDIA_NOTIFICATION_ID, notification)
+            }
         }
     }
 
@@ -145,6 +225,9 @@ class MusicPlaybackService : MediaSessionService() {
         track: PlayableTrack,
         isPlaying: Boolean,
         accentArgb: Int?,
+        cover: android.graphics.Bitmap?,
+        positionMs: Long,
+        durationMs: Long,
     ): Notification {
         fun action(icon: Int, title: String, action: String, requestCode: Int): NotificationCompat.Action {
             val intent = Intent(this, MusicPlaybackService::class.java).setAction(action)
@@ -192,17 +275,84 @@ class MusicPlaybackService : MediaSessionService() {
 
         // Attach the session token when available: enables lock-screen controls
         // and the system media output picker.
+        val style = androidx.media.app.NotificationCompat.DecoratedMediaCustomViewStyle()
         runCatching {
             mediaSession?.platformToken?.let { token ->
-                builder.setStyle(
-                    MediaStyle()
-                        .setMediaSession(android.support.v4.media.session.MediaSessionCompat.Token.fromToken(token))
-                        .setShowActionsInCompactView(0, 1, 2),
+                style.setMediaSession(
+                    android.support.v4.media.session.MediaSessionCompat.Token.fromToken(token),
                 )
             }
         }
 
+        builder.setStyle(style)
+        builder.setCustomContentView(buildCompactView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover))
+        builder.setCustomBigContentView(
+            buildBigView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover, positionMs, durationMs),
+        )
+
         return builder.build()
+    }
+
+    /** P0-61: black card + accent edge + artwork + transport (no solid wash). */
+    private fun buildCompactView(
+        track: PlayableTrack,
+        isPlaying: Boolean,
+        accent: Int,
+        cover: android.graphics.Bitmap?,
+    ): android.widget.RemoteViews {
+        val views = android.widget.RemoteViews(packageName, R.layout.notification_player)
+        views.setTextViewText(R.id.title, track.title)
+        views.setTextViewText(R.id.artist, track.artist)
+        views.setInt(R.id.accent_strip, "setColorFilter", accent)
+        if (cover != null) {
+            views.setImageViewBitmap(R.id.cover, cover)
+        } else {
+            views.setImageViewResource(R.id.cover, R.drawable.ic_media_play)
+        }
+        views.setImageViewResource(
+            R.id.btn_toggle,
+            if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play,
+        )
+        views.setOnClickPendingIntent(R.id.btn_prev, servicePendingIntent(ACTION_PREVIOUS, 11))
+        views.setOnClickPendingIntent(R.id.btn_toggle, servicePendingIntent(ACTION_TOGGLE_PLAYBACK, 12))
+        views.setOnClickPendingIntent(R.id.btn_next, servicePendingIntent(ACTION_NEXT, 13))
+        return views
+    }
+
+    private fun buildBigView(
+        track: PlayableTrack,
+        isPlaying: Boolean,
+        accent: Int,
+        cover: android.graphics.Bitmap?,
+        positionMs: Long,
+        durationMs: Long,
+    ): android.widget.RemoteViews {
+        val views = android.widget.RemoteViews(packageName, R.layout.notification_player_big)
+        views.setTextViewText(R.id.title, track.title)
+        views.setTextViewText(R.id.artist, track.artist)
+        views.setInt(R.id.accent_strip, "setColorFilter", accent)
+        if (cover != null) {
+            views.setImageViewBitmap(R.id.cover, cover)
+        } else {
+            views.setImageViewResource(R.id.cover, R.drawable.ic_media_play)
+        }
+        views.setImageViewResource(
+            R.id.btn_toggle,
+            if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play,
+        )
+        views.setOnClickPendingIntent(R.id.btn_prev, servicePendingIntent(ACTION_PREVIOUS, 11))
+        views.setOnClickPendingIntent(R.id.btn_toggle, servicePendingIntent(ACTION_TOGGLE_PLAYBACK, 12))
+        views.setOnClickPendingIntent(R.id.btn_next, servicePendingIntent(ACTION_NEXT, 13))
+        views.setOnClickPendingIntent(R.id.btn_stop, servicePendingIntent(ACTION_STOP, 14))
+        // Thin determinate bar; no thumb pin by design.
+        if (durationMs > 0) {
+            val progress = ((positionMs.toFloat() / durationMs) * 1000).toInt().coerceIn(0, 1000)
+            views.setProgressBar(R.id.progress, 1000, progress, false)
+            views.setViewVisibility(R.id.progress, android.view.View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.progress, android.view.View.INVISIBLE)
+        }
+        return views
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
@@ -210,17 +360,41 @@ class MusicPlaybackService : MediaSessionService() {
         return mediaSession
     }
 
+    /**
+     * P0-60: swiping the app away must not drop the mini player while music
+     * plays. Re-assert foreground explicitly (some ROMs strip it on task
+     * removal even though the player singleton keeps going); when paused,
+     * closing the task shuts everything down as requested.
+     */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaSession?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
-            stopSelf()
+        val track = holder.nowPlaying.value
+        val playing = holder.isPlaying.value
+        if (track != null && playing && holder.player.mediaItemCount > 0) {
+            val cover = fetchArtwork(track.coverArtUrl)
+            runCatching {
+                promoteToForeground(
+                    buildMediaNotification(
+                        track = track,
+                        isPlaying = true,
+                        accentArgb = holder.accentArgb.value,
+                        cover = cover,
+                        positionMs = holder.position.value,
+                        durationMs = holder.duration.value,
+                    ),
+                )
+            }
         } else {
-            super.onTaskRemoved(rootIntent)
+            // Closed while paused (or nothing loaded): full close.
+            holder.stopAndClear()
+            NotificationManagerCompat.from(this).cancel(MEDIA_NOTIFICATION_ID)
+            stopSelf()
         }
     }
 
     /** Transport + stop actions dispatched from the notification. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // P0-60: super first — MediaSessionService routes controller intents here.
+        super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_STOP -> {
                 // Full stop: clears playback and stops the foreground service.
@@ -233,7 +407,9 @@ class MusicPlaybackService : MediaSessionService() {
             ACTION_PREVIOUS -> holder.seekToPrevious()
             else -> Unit
         }
-        return super.onStartCommand(intent, flags, startId)
+        // P0-60: sticky so a killed service restarts and observePlayer
+        // reposts the mini player from the replayed state.
+        return START_STICKY
     }
 
     override fun onDestroy() {

@@ -481,7 +481,12 @@ fun NowPlayingScreen(
         com.sofi.music.core.designsystem.components.ActionSheet(
             visible = true,
             title = "Agregar a playlist",
-            onDismissRequest = { addSongTarget = null },
+            onDismissRequest = {
+                // P0-62: dropping the picker must also drop a pending create
+                // dialog, or the next open jumps straight to it.
+                addSongTarget = null
+                showCreatePlaylist = false
+            },
             actions = listOf(
                 com.sofi.music.core.designsystem.components.SheetAction(
                     "Crear playlist nueva",
