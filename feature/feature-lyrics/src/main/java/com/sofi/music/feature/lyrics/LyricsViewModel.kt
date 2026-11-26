@@ -44,15 +44,24 @@ class LyricsViewModel @Inject constructor(
     init {
         // Reload lyrics whenever the active track changes (cache miss or new song).
         viewModelScope.launch {
-            currentTrack.collect { track -> track?.trackId?.let { loadLyrics(it) } }
+            currentTrack.collect { track ->
+                track?.let { loadLyrics(it.trackId, it.artist, it.title) }
+            }
         }
     }
 
     /** Loads (or reloads from cache) the lyrics of the given track. */
-    fun loadLyrics(trackId: String? = null) {
-        val id = trackId ?: currentTrack.value?.trackId ?: return
+    fun loadLyrics(trackId: String? = null, artist: String? = null, title: String? = null) {
+        val track = currentTrack.value
+        val id = trackId ?: track?.trackId ?: return
         viewModelScope.launch {
-            lyricsRepository.getLyrics(id)
+            // v1.1.3: artist/title feed the classic fallback for servers
+            // without the `songLyrics` extension.
+            lyricsRepository.getLyrics(
+                songId = id,
+                artist = artist ?: track?.artist,
+                title = title ?: track?.title,
+            )
         }
     }
 

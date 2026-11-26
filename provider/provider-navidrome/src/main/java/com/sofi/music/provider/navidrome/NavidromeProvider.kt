@@ -28,6 +28,7 @@ import com.sofi.music.provider.navidrome.dto.SubsonicArtistInfo2
 import com.sofi.music.provider.navidrome.dto.SubsonicGenre
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
 import com.sofi.music.provider.navidrome.dto.SubsonicResponse
+import com.sofi.music.provider.navidrome.dto.SubsonicResponseBody
 import com.sofi.music.provider.navidrome.dto.SubsonicSong
 
 /**
@@ -292,9 +293,41 @@ class NavidromeProvider(
     }
 
     override suspend fun getLyrics(songId: String): Result<Lyrics> = resultOf {
-        val response = client.getLyricsBySongId(remoteId(songId))
-        val lyricsList = response.subsonicResponse.lyricsList
-        val entries = lyricsList?.structuredLyrics.orEmpty()
+        // v1.1.3: only servers advertising `songLyrics` speak getLyricsBySongId;
+        // anything else falls back to classic artist/title (repository level).
+        if (!client.supports(OpenSubsonicExtension.SONG_LYRICS)) {
+            error("songLyrics not supported")
+        }
+        parseStructuredLyrics(
+            client.getLyricsBySongId(remoteId(songId)).subsonicResponse,
+            songId,
+        )
+    }
+
+    /**
+     * v1.1.3 — classic `getLyrics?artist=&title=` for servers without the
+     * `songLyrics` extension. Always unstructured text (no timings).
+     */
+    override suspend fun getLyricsByArtistTitle(artist: String, title: String): Result<Lyrics> =
+        resultOf {
+            val response = client.getLyricsClassic(artist, title).subsonicResponse
+            // A server may answer either shape; structured wins when present.
+            response.lyricsList?.let {
+                runCatching { parseStructuredLyrics(response, "$artist - $title") }.getOrNull()
+            }?.let { return@resultOf it }
+            val text = response.lyrics?.value?.trim().orEmpty()
+            if (text.isBlank()) error("Lyrics not found")
+            Lyrics(
+                songId = "$artist - $title",
+                text = text,
+                syncedLines = null,
+                source = LyricsSource.SERVER,
+            )
+        }
+
+    /** Shared structured-lyrics parser (getLyricsBySongId + classic fallback). */
+    private fun parseStructuredLyrics(response: SubsonicResponseBody, songId: String): Lyrics {
+        val entries = response.lyricsList?.structuredLyrics.orEmpty()
             .filter { it.line.isNotEmpty() }
         val target = entries.firstOrNull { it.synced == true } ?: entries.firstOrNull()
         if (target == null) {
@@ -312,7 +345,7 @@ class NavidromeProvider(
             .orEmpty()
             .filter { !it.isNullOrBlank() }
             .joinToString("\n")
-        Lyrics(
+        return Lyrics(
             songId = remoteId(songId),
             text = text,
             syncedLines = if (synced) lines else null,

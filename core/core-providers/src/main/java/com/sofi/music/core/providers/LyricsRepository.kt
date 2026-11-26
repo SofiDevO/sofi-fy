@@ -29,7 +29,11 @@ class LyricsRepository @Inject constructor(
     /** Live lyrics for a song, derived from the cache state. */
     fun observeLyrics(songId: String): Flow<Lyrics?> = cacheState.map { it[songId] }
 
-    suspend fun getLyrics(songId: String): Result<Lyrics> {
+    suspend fun getLyrics(
+        songId: String,
+        artist: String? = null,
+        title: String? = null,
+    ): Result<Lyrics> {
         cacheMap[songId]?.let { return Result.Success(it) }
         val instances = providerManager.allInstances()
         val errors = mutableListOf<Throwable>()
@@ -42,6 +46,21 @@ class LyricsRepository @Inject constructor(
                 }
                 is Result.Error -> errors += result.exception
                 is Result.Loading -> Unit
+            }
+        }
+        // v1.1.3: classic artist/title fallback for servers without the
+        // OpenSubsonic `songLyrics` extension (their by-id call errors out).
+        if (!artist.isNullOrBlank() && !title.isNullOrBlank()) {
+            for (instance in instances) {
+                when (val result = instance.getLyricsByArtistTitle(artist, title)) {
+                    is Result.Success -> {
+                        cacheMap[songId] = result.data
+                        cacheState.update { it + (songId to result.data) }
+                        return result
+                    }
+                    is Result.Error -> errors += result.exception
+                    is Result.Loading -> Unit
+                }
             }
         }
         return Result.Error(

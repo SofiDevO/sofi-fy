@@ -4,6 +4,21 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.1.3 — 2026-11-26
+
+Fix de letras que nunca cargaban:
+
+- **Causa:** el cliente llamaba al endpoint clásico `getLyrics` con
+  parámetro `songId`, que Navidrome ignora (ese endpoint solo entiende
+  `artist`+`title`) y responde `lyrics.value` vacío → "Lyrics not found"
+  → loader infinito. El endpoint OpenSubsonic correcto es
+  `getLyricsBySongId?id=` (extensión `songLyrics`), que devuelve
+  `lyricsList.structuredLyrics`.
+- **Fix:** `getLyricsBySongId?id=` cuando el servidor anuncia `songLyrics`;
+  fallback clásico `getLyrics?artist=&title=` (con metadatos de la pista)
+  para servidores sin la extensión; se parsean ambas formas (`lyricsList`
+  y `lyrics.value`).
+
 ## v1.1.2 — 2026-11-26
 
 Hotfix de crash:

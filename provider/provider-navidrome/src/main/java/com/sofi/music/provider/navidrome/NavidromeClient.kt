@@ -436,7 +436,17 @@ class NavidromeClient(
         return buildUrl("stream", params)
     }
 
-    suspend fun getLyricsBySongId(songId: String): SubsonicResponse = request("getLyrics", mapOf("songId" to songId))
+    /**
+     * v1.1.3 — the OpenSubsonic endpoint is `getLyricsBySongId?id=` (the
+     * classic `getLyrics` ignores `songId` and answers empty, which showed
+     * an endless loader). Classic artist/title lives in [getLyricsClassic].
+     */
+    suspend fun getLyricsBySongId(songId: String): SubsonicResponse =
+        request("getLyricsBySongId", mapOf("id" to songId))
+
+    /** Classic Subsonic lyrics (no songLyrics extension on the server). */
+    suspend fun getLyricsClassic(artist: String, title: String): SubsonicResponse =
+        request("getLyrics", mapOf("artist" to artist, "title" to title))
 
     private fun buildUrl(endpoint: String, params: Map<String, String>): String {
         val authParams = buildAuthParams()

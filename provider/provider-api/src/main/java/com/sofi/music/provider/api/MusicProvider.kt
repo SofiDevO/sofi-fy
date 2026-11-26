@@ -165,6 +165,15 @@ interface MusicProvider {
     suspend fun getLyrics(songId: String): Result<Lyrics> = Result.Error(NotImplementedError("getLyrics"))
 
     /**
+     * v1.1.3 — classic Subsonic `getLyrics?artist=&title=` fallback for
+     * servers without the OpenSubsonic `songLyrics` extension (no by-id
+     * lookup there). Default is "not implemented"; the repository only
+     * calls it when it has artist/title metadata.
+     */
+    suspend fun getLyricsByArtistTitle(artist: String, title: String): Result<Lyrics> =
+        Result.Error(NotImplementedError("getLyricsByArtistTitle"))
+
+    /**
      * P0-28: album overview/notes. Subsonic `getAlbumInfo2` / Jellyfin `Overview`.
      * Providers that don't expose it keep the default (null).
      */

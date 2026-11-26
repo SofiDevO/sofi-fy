@@ -41,6 +41,12 @@ data class SubsonicResponseBody(
     val genres: SubsonicGenres? = null,
     val albumInfo: SubsonicAlbumInfo? = null,
     @SerialName("lyricsList") val lyricsList: SubsonicLyricsList? = null,
+    /**
+     * v1.1.3 — classic Subsonic `getLyrics` shape (`lyrics.value`); also
+     * what Navidrome answers when a song has no lyrics. Parsed as fallback
+     * so an empty/missing `lyricsList` doesn't mean "no lyrics ever".
+     */
+    @SerialName("lyrics") val lyrics: SubsonicLyrics? = null,
 )
 
 // --- P1-19: OpenSubsonic capabilities (JSON shape: array of {name, versions}) ---
@@ -55,6 +61,14 @@ data class SubsonicExtension(
 data class SubsonicLyricsList(
     @SerialName("structuredLyrics")
     val structuredLyrics: List<SubsonicStructuredLyric> = emptyList(),
+)
+
+/** Classic Subsonic `lyrics` element: artist/title attrs + text chardata. */
+@Serializable
+data class SubsonicLyrics(
+    val artist: String? = null,
+    val title: String? = null,
+    val value: String? = null,
 )
 
 @Serializable
