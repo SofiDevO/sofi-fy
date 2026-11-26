@@ -44,6 +44,10 @@ class SeeAllViewModel @Inject constructor(
     val topSongs = repository.observeTopSongs(limit = 200)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** P0-58: "Ver más" for the top-rated home section. */
+    val topRatedSongs = repository.observeTopRatedSongs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val favoriteSongs = repository.observeFavoriteSongs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

@@ -140,11 +140,12 @@ fun SeeAllScreen(
                     )
                 }
 
-                HomeSectionType.TOP_SONGS, HomeSectionType.RECENTLY_PLAYED, HomeSectionType.FAVORITE_SONGS -> {
+                HomeSectionType.TOP_SONGS, HomeSectionType.RECENTLY_PLAYED, HomeSectionType.FAVORITE_SONGS, HomeSectionType.TOP_RATED -> {
                     val songs by when (type) {
                         HomeSectionType.TOP_SONGS -> viewModel.topSongs
                         HomeSectionType.RECENTLY_PLAYED -> viewModel.recentlyPlayed
                         HomeSectionType.FAVORITE_SONGS -> viewModel.favoriteSongs
+                        HomeSectionType.TOP_RATED -> viewModel.topRatedSongs
                         else -> viewModel.topSongs
                     }.collectAsStateWithLifecycle()
                     SongSeeAll(
@@ -176,6 +177,7 @@ private fun resolveType(raw: String?): HomeSectionType {
         "recently_played" -> HomeSectionType.RECENTLY_PLAYED
         "random_albums" -> HomeSectionType.RANDOM_ALBUMS
         "favorite_songs" -> HomeSectionType.FAVORITE_SONGS
+        "top_rated" -> HomeSectionType.TOP_RATED
         else -> HomeSectionType.FAVORITE_ALBUMS
     }
 }

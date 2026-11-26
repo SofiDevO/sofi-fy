@@ -100,6 +100,7 @@ fun HomeScreen(
     val randomArtists by viewModel.randomArtists.collectAsStateWithLifecycle()
     val randomAlbums by viewModel.randomAlbums.collectAsStateWithLifecycle()
     val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
+    val topRatedSongs by viewModel.topRatedSongs.collectAsStateWithLifecycle()
     val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
     val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -310,6 +311,21 @@ fun HomeScreen(
                             size = section.size,
                             songs = favoriteSongs,
                             onPlayAt = viewModel::playFavoritesAt,
+                            onAlbumClick = onAlbumClick,
+                            onSongActions = { actionSong = it },
+                            visibleCount = visibleSongCounts[key] ?: 5,
+                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            downloadStatuses = downloadStatuses,
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.TOP_RATED ->
+                        SectionSongs(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            size = section.size,
+                            songs = topRatedSongs,
+                            onPlayAt = viewModel::playTopRatedAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
                             visibleCount = visibleSongCounts[key] ?: 5,

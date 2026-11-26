@@ -3,12 +3,21 @@ package com.sofi.music.feature.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sofi.music.core.model.Album
+import com.sofi.music.core.media.PlaybackController
+import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.PlaybackSource
+import com.sofi.music.core.model.Song
+import com.sofi.music.core.model.toPlayable
+import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.ui.color.ArtworkColorExtractor
 import com.sofi.music.core.ui.color.DynamicAccentState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -17,6 +26,9 @@ import javax.inject.Inject
 class ArtistDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: LibraryRepository,
+    private val playlistRepo: PlaylistRepository,
+    private val downloads: DownloadRepository,
+    private val controller: PlaybackController,
     private val extractor: ArtworkColorExtractor,
     private val accentState: DynamicAccentState,
 ) : ViewModel() {
@@ -28,6 +40,73 @@ class ArtistDetailViewModel @Inject constructor(
 
     val albums = repository.observeAlbumsOfArtist(artistId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val playlists = playlistRepo.observePlaylists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    data class ArtistStats(val albums: Int, val tracks: Int, val durationMs: Long)
+    val stats = repository.observeAlbumsOfArtistSongs(artistId)
+        .map { songs -> ArtistStats(songs.map { it.albumId }.toSet().size, songs.size, songs.sumOf { it.duration }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ArtistStats(0, 0, 0))
+
+    /** P0-57: similar artists from the server; the UI section hides when empty. */
+    val similarArtists: StateFlow<List<Artist>> = repository.observeArtist(artistId)
+        .map { artist -> artist?.let { repository.getSimilarArtists(it.id) }.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // ---------- actions ----------
+
+    /** P0-56: favorite toggle persisted to Room + server. */
+    fun toggleFavorite() {
+        val current = artist.value ?: return
+        viewModelScope.launch {
+            val next = !current.isFavorite
+            repository.toggleArtistFavorite(current.id, next)
+        }
+    }
+
+    fun toggleAlbumFavorite(albumId: String, favorite: Boolean) {
+        viewModelScope.launch { repository.toggleAlbumFavorite(albumId, favorite) }
+    }
+
+    fun playTop() {
+        viewModelScope.launch {
+            val all = repository.observeAlbumsOfArtistSongs(artistId).first()
+            controller.loadMedia(all.map { it.toPlayable() }, 0, PlaybackSource.ARTIST)
+        }
+    }
+
+    fun playShuffle() {
+        viewModelScope.launch {
+            val all = repository.observeAlbumsOfArtistSongs(artistId).first()
+            if (all.isEmpty()) return@launch
+            controller.setShuffleEnabled(true)
+            controller.loadMedia(all.map { it.toPlayable() }, all.indices.random(), PlaybackSource.ARTIST)
+        }
+    }
+
+    fun playAlbum(albumId: String) {
+        viewModelScope.launch {
+            val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch
+            controller.loadMedia(pair.second.map { it.toPlayable() }, 0, PlaybackSource.ALBUM)
+        }
+    }
+
+    fun addAlbumToQueue(albumId: String) {
+        viewModelScope.launch {
+            val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch
+            controller.addToQueue(pair.second.map { it.toPlayable() })
+        }
+    }
+
+    fun downloadAlbum(albumId: String) {
+        viewModelScope.launch {
+            val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch
+            val songs = pair.second
+            if (songs.isEmpty()) return@launch
+            downloads.enqueuePermanent(songs, downloads.defaultFormat())
+        }
+    }
 
     init {
         // Dynamic color from the artist's own image; re-extract only on change.

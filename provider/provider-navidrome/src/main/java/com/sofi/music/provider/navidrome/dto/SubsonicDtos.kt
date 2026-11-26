@@ -23,6 +23,7 @@ data class SubsonicResponseBody(
     val starred2: SubsonicStarred2? = null,
     val artists: SubsonicArtists? = null,
     val artist: SubsonicArtist? = null,
+    val artistInfo2: SubsonicArtistInfo2? = null,
     val genres: SubsonicGenres? = null,
     val albumInfo: SubsonicAlbumInfo? = null,
     @SerialName("lyricsList") val lyricsList: SubsonicLyricsList? = null,
@@ -137,6 +138,13 @@ data class SubsonicArtist(
     @SerialName("albumCount") val albumCount: Int = 0,
     @SerialName("coverArt") val coverArt: String? = null,
     @SerialName("artistImageUrl") val artistImageUrl: String? = null,
+)
+
+/** P0-57: getArtistInfo2 → similarArtist + biography. */
+@Serializable
+data class SubsonicArtistInfo2(
+    val biography: String? = null,
+    @SerialName("similarArtist") val similarArtist: List<SubsonicArtist> = emptyList(),
 )
 
 // --- Search ---

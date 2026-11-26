@@ -1,6 +1,8 @@
 package com.sofi.music.feature.library
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,129 +16,365 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.designsystem.components.ActionSheet
 import com.sofi.music.core.designsystem.components.GlassIconButton
-import com.sofi.music.core.designsystem.components.GlassPresets
-import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.components.SheetAction
+import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
+import com.sofi.music.core.model.Album
+import com.sofi.music.core.model.Artist
 import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.ui.components.DownloadBadge
 
+/**
+ * P0-56: full artist page — banner with server metadata (album count, total
+ * duration), favorite + transport actions, minimalist album cards, and a
+ * context menu (long-press / ⋯) on every album.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ArtistDetailScreen(
     onBack: () -> Unit,
     onAlbumClick: (String) -> Unit,
+    onArtistClick: (String) -> Unit = {},
     viewModel: ArtistDetailViewModel = hiltViewModel(),
 ) {
     val artist by viewModel.artist.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val similarArtists by viewModel.similarArtists.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    var actionAlbum by remember { mutableStateOf<Album?>(null) }
 
     Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
-        Column(modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)) {
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = 38)
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    artist?.name ?: "",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = LocalBaseThemeColors.current.textPrimary,
-                )
-            }
-
-            val currentArtist = artist
-            if (currentArtist == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+        val current = artist
+        if (current == null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = 38)
                 }
-                return@Scaffold
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = accent)
+                }
             }
+            return@Scaffold
+        }
 
-            // Avatar circle with accent glow
-            Box(
-                modifier = Modifier
-                    .size(140.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .clip(CircleShape),
-            ) {
-                CoverImage(
-                    url = currentArtist.coverArtUrl,
-                    contentDescription = currentArtist.name,
-                    modifier = Modifier.size(140.dp),
-                    cornerRadius = 70,
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
+        ) {
+            // ---- Banner: blurred/photo background + avatar + name + stats ----
+            item(key = "banner") {
+                ArtistBanner(
+                    artistName = current.name,
+                    coverUrl = current.coverArtUrl,
+                    songCount = stats.tracks,
+                    albumCount = stats.albums,
+                    totalDurationMs = stats.durationMs,
+                    onBack = onBack,
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                "${albums.size} álbumes",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalBaseThemeColors.current.textSecondary,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-            Spacer(modifier = Modifier.height(20.dp))
+            // ---- Action row: play / shuffle / favorite ----
+            item(key = "actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassIconButton(
+                        icon = Icons.Default.PlayArrow,
+                        contentDescription = "Reproducir",
+                        onClick = viewModel::playTop,
+                        size = 44,
+                        filled = true,
+                    )
+                    GlassIconButton(
+                        icon = Icons.Default.Shuffle,
+                        contentDescription = "Aleatorio",
+                        onClick = viewModel::playShuffle,
+                        size = 38,
+                    )
+                    GlassIconButton(
+                        icon = if (current.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = "Favorito",
+                        onClick = viewModel::toggleFavorite,
+                        size = 38,
+                        filled = current.isFavorite,
+                    )
+                }
+            }
 
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 110.dp),
-                contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp,
-                ),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items(albums, key = { it.id }) { album ->
-                    GlassSurface(
-                        style = GlassPresets.Card,
-                        modifier = Modifier
-                            .aspectRatio(1f)
-                            .clickable { onAlbumClick(album.id) },
+            // ---- Biography from the server (if any) ----
+            val bio = current.biography?.trim()
+            if (!bio.isNullOrBlank()) {
+                item(key = "bio") {
+                    Text(
+                        bio,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            // ---- Albums (minimalist grid, long-press menu) ----
+            item(key = "albums-header") {
+                Text(
+                    "Álbumes",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                )
+            }
+            items(albums.chunked(2), key = { pair -> pair.first().id }) { row ->
+                Row(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    row.forEach { album ->
+                        AlbumMiniCard(
+                            album = album,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onAlbumClick(album.id) },
+                            onActions = { actionAlbum = album },
+                        )
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            // ---- Similar artists (P0-57, server-provided) ----
+            if (similarArtists.isNotEmpty()) {
+                item(key = "similar-header") {
+                    Text(
+                        "Artistas similares",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+                item(key = "similar-row") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Column {
-                            CoverImage(
-                                url = album.coverArtUrl,
-                                contentDescription = album.name,
+                        items(similarArtists, key = { "similar-${it.id}" }) { similar ->
+                            Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-                            )
-                            Text(
-                                album.name,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = LocalBaseThemeColors.current.textPrimary,
-                                modifier = Modifier.padding(8.dp),
-                                maxLines = 1,
-                            )
+                                    .width(92.dp)
+                                    .combinedClickable(onClick = { onArtistClick(similar.id) }),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                CoverImage(
+                                    url = similar.coverArtUrl ?: similar.imageUrl,
+                                    contentDescription = similar.name,
+                                    modifier = Modifier.size(84.dp).clip(CircleShape),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    similar.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    // ---- Album context menu (P0-56: long-press / ⋯ on every album) ----
+    actionAlbum?.let { album ->
+        var fav by remember(album.id) { mutableStateOf(album.isFavorite) }
+        ActionSheet(
+            visible = true,
+            title = album.name,
+            onDismissRequest = { actionAlbum = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) {
+                    viewModel.playAlbum(album.id)
+                    actionAlbum = null
+                },
+                SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
+                    viewModel.addAlbumToQueue(album.id)
+                    actionAlbum = null
+                },
+                SheetAction("Descargar", Icons.Default.Download) {
+                    viewModel.downloadAlbum(album.id)
+                    actionAlbum = null
+                },
+                SheetAction(if (fav) "Quitar de favoritos" else "Añadir a favoritos", if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder) {
+                    fav = !fav
+                    viewModel.toggleAlbumFavorite(album.id, fav)
+                },
+            ),
+        )
+    }
+}
+
+/** Banner with blurred backdrop, avatar, metadata row and stat counts. */
+@Composable
+private fun ArtistBanner(
+    artistName: String,
+    coverUrl: String?,
+    songCount: Int,
+    albumCount: Int,
+    totalDurationMs: Long,
+    onBack: () -> Unit,
+) {
+    val accent = LocalAccent.current
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Full-bleed blurred backdrop.
+        CoverImage(
+            url = coverUrl,
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth().height(300.dp),
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.35f),
+                        0.6f to Color.Black.copy(alpha = 0.72f),
+                        1f to Color.Black.copy(alpha = 0.95f),
+                    ),
+                ),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, size = 38)
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CoverImage(
+                url = coverUrl,
+                contentDescription = artistName,
+                modifier = Modifier.size(110.dp).clip(CircleShape),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                artistName,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            val parts = buildList {
+                add("$albumCount álbumes")
+                if (songCount > 0) add("$songCount pistas")
+                if (totalDurationMs > 0) add(formatStatsDuration(totalDurationMs))
+            }
+            Text(
+                parts.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.8f),
+            )
+        }
+    }
+}
+
+/** Minimalist album card matching the Home carousel language (P0-45). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AlbumMiniCard(
+    album: Album,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onActions: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    Column(
+        modifier = modifier.combinedClickable(onClick = onClick, onLongClick = onActions),
+    ) {
+        CoverImage(
+            url = album.coverArtUrl,
+            contentDescription = album.name,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)),
+            cornerRadius = 18,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            album.name,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "${album.songCount} pistas",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+private fun formatStatsDuration(ms: Long): String {
+    val totalSec = ms / 1000
+    return if (totalSec >= 3600) {
+        "%d:%02d:%02d".format(totalSec / 3600, (totalSec % 3600) / 60, totalSec % 60)
+    } else {
+        "%d:%02d".format(totalSec / 60, totalSec % 60)
     }
 }

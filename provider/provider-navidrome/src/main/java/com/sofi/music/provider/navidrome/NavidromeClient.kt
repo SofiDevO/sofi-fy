@@ -3,6 +3,7 @@ package com.sofi.music.provider.navidrome
 import com.sofi.music.core.common.Result
 import com.sofi.music.provider.navidrome.dto.SubsonicAlbum
 import com.sofi.music.provider.navidrome.dto.SubsonicArtist
+import com.sofi.music.provider.navidrome.dto.SubsonicArtistInfo2
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
 import com.sofi.music.provider.navidrome.dto.SubsonicResponse
 import com.sofi.music.provider.navidrome.dto.SubsonicSong
@@ -123,6 +124,12 @@ class NavidromeClient(
     suspend fun getArtist(id: String): SubsonicArtist? {
         val response = request("getArtist", mapOf("id" to id))
         return response.subsonicResponse.artist
+    }
+
+    /** P0-57: biography + similar artists via OpenSubsonic getArtistInfo2. */
+    suspend fun getArtistInfo2(id: String): SubsonicArtistInfo2? {
+        val response = request("getArtistInfo2", mapOf("id" to id))
+        return response.subsonicResponse.artistInfo2
     }
 
     suspend fun getSongsByAlbum(albumId: String): List<SubsonicSong> {

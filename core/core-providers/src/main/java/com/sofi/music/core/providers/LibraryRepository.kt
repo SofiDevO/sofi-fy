@@ -18,6 +18,7 @@ import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.SearchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -111,6 +112,16 @@ class LibraryRepository @Inject constructor(
     fun observeAlbumsOfArtist(artistId: String): Flow<List<Album>> =
         dao.observeAlbumsOfArtist(artistId).map { list -> list.map { it.toDomain() } }
 
+    /** P0-56: all songs across the artist's albums, ordered by album then track. */
+    fun observeAlbumsOfArtistSongs(artistId: String): Flow<List<Song>> =
+        combine(
+            dao.observeAlbumsOfArtist(artistId),
+            dao.observeSongsFiltered(null, null),
+        ) { albums, songs ->
+            val albumIds = albums.map { it.id }.toSet()
+            songs.filter { it.albumId in albumIds }
+        }.map { list -> list.map { it.toDomain() } }
+
     fun observeFavoriteSongs(): Flow<List<Song>> =
         dao.observeFavoriteSongs().map { list -> list.map { it.toDomain() } }
 
@@ -128,6 +139,32 @@ class LibraryRepository @Inject constructor(
 
     fun observeRecentlyPlayed(limit: Int = 10): Flow<List<Song>> =
         dao.observeRecentlyPlayed(limit).map { list -> list.map { it.toDomain() } }
+
+    /** P0-58: home "Mejor valoradas" — always from the local rating. */
+    fun observeTopRatedSongs(minRating: Int = 4): Flow<List<Song>> =
+        dao.observeTopRatedSongs(minRating).map { list -> list.map { it.toDomain() } }
+
+    fun observeTopRatedAlbums(minRating: Int = 4): Flow<List<Album>> =
+        dao.observeTopRatedAlbums(minRating).map { list -> list.map { it.toDomain() } }
+
+    /** P0-57: similar artists from the server (not cached; section hides when empty).
+     * Enriches server results with matching local image/stats when available. */
+    suspend fun getSimilarArtists(artistId: String): List<Artist> = withContext(Dispatchers.IO) {
+        val entity = dao.getArtist(artistId) ?: return@withContext emptyList()
+        val provider = providerManager.instanceFor(entity.providerId) ?: return@withContext emptyList()
+        val remote = (provider.getSimilarArtists(entity.remoteId) as? Result.Success)?.data.orEmpty()
+        if (remote.isEmpty()) return@withContext emptyList()
+        val localByName = dao.getArtists().associateBy { it.name.lowercase() }
+        remote.map { similar ->
+            val local = localByName[similar.name.lowercase()]
+            if (local == null) similar
+            else similar.copy(
+                imageUrl = local.imageUrl,
+                coverArtUrl = local.coverArtUrl,
+                isFavorite = local.isFavorite,
+            )
+        }
+    }
 
     suspend fun getSong(songId: String): Song? = withContext(Dispatchers.IO) {
         dao.getSong(songId)?.toDomain()

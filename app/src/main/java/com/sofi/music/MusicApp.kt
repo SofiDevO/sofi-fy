@@ -267,6 +267,7 @@ fun MusicApp(
                     ArtistDetailScreen(
                         onBack = { navController.popBackStack() },
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
+                        onArtistClick = { id -> navController.navigate(Routes.artist(id)) },
                     )
                 }
 

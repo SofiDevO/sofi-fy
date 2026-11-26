@@ -70,6 +70,9 @@ interface LibraryDao {
     @Query("SELECT * FROM artists ORDER BY name COLLATE NOCASE ASC")
     fun observeArtists(): Flow<List<ArtistEntity>>
 
+    @Query("SELECT * FROM artists ORDER BY name COLLATE NOCASE ASC")
+    suspend fun getArtists(): List<ArtistEntity>
+
     @Query("SELECT * FROM artists WHERE (:providerId IS NULL OR providerId = :providerId) ORDER BY name COLLATE NOCASE ASC")
     fun observeArtistsFiltered(providerId: String?): Flow<List<ArtistEntity>>
 
@@ -180,6 +183,13 @@ interface LibraryDao {
 
     @Query("SELECT * FROM albums WHERE isFavorite = 1 ORDER BY name")
     fun observeFavoriteAlbums(): Flow<List<AlbumEntity>>
+
+    /** P0-58: top rated songs/albums (local rating; servers may not support it). */
+    @Query("SELECT * FROM songs WHERE rating >= :minRating ORDER BY rating DESC, title COLLATE NOCASE ASC")
+    fun observeTopRatedSongs(minRating: Int = 4): Flow<List<SongEntity>>
+
+    @Query("SELECT * FROM albums WHERE rating >= :minRating ORDER BY rating DESC, name COLLATE NOCASE ASC")
+    fun observeTopRatedAlbums(minRating: Int = 4): Flow<List<AlbumEntity>>
 
     @Query("SELECT * FROM artists WHERE isFavorite = 1 ORDER BY name COLLATE NOCASE ASC")
     fun observeFavoriteArtists(): Flow<List<ArtistEntity>>

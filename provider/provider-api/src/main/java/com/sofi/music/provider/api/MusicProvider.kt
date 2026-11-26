@@ -58,6 +58,12 @@ interface MusicProvider {
      */
     suspend fun getAlbumDescription(albumId: String): Result<String?> = Result.Success(null)
 
+    /**
+     * P0-57: artists similar to the given one (Subsonic `getArtistInfo2` /
+     * Jellyfin Similar endpoint). Defaults to empty — the UI hides the section.
+     */
+    suspend fun getSimilarArtists(artistId: String): Result<List<Artist>> = Result.Success(emptyList())
+
     /** Fase 5 playlist CRUD. Defaults are no-op errors; server providers override. */
     suspend fun updatePlaylist(
         playlistId: String,

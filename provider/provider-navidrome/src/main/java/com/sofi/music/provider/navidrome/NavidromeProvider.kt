@@ -71,6 +71,14 @@ class NavidromeProvider(
     override suspend fun getAlbumDescription(albumId: String): Result<String?> =
         resultOf { client.getAlbumInfo(remoteId(albumId)) }
 
+    /** P0-57: similar artists via OpenSubsonic getArtistInfo2. */
+    override suspend fun getSimilarArtists(artistId: String): Result<List<Artist>> =
+        resultOf {
+            client.getArtistInfo2(remoteId(artistId))
+                ?.similarArtist.orEmpty()
+                .map { it.toDomain(providerId) }
+        }
+
     override suspend fun getArtist(id: String): Result<Artist> = resultOf {
         client.getArtist(remoteId(id))?.toDomain(providerId) ?: error("Artist not found")
     }

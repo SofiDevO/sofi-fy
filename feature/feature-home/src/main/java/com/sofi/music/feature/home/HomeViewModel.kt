@@ -85,6 +85,17 @@ class HomeViewModel @Inject constructor(
     val playlists = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** P0-58: top rated from the local rating (servers may not support it). */
+    val topRatedSongs = repository.observeTopRatedSongs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** P0-58: play an arbitrary highly-rated song from the Home queue. */
+    fun playTopRatedAt(index: Int) {
+        val songs = topRatedSongs.value
+        if (songs.isEmpty()) return
+        controller.loadMedia(songs.map { it.toPlayable() }, index, PlaybackSource.TOP_RATED)
+    }
+
     val genres = repository.observeGenres()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

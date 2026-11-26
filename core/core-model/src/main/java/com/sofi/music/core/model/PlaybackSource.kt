@@ -11,4 +11,6 @@ enum class PlaybackSource {
     QUEUE_TAP,       // tap inside the queue sheet (no re-seed)
     RESTORE,         // restored session — enqueue WITHOUT autoplay
     FAVORITES,       // favorite songs list rows on home
+    ARTIST,          // artist discography playback
+    TOP_RATED,       // top-rated songs list rows on home
 }
