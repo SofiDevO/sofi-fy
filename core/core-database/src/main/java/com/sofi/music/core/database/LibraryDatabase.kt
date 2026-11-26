@@ -5,10 +5,12 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sofi.music.core.database.dao.DownloadDao
 import com.sofi.music.core.database.dao.LibraryDao
+import com.sofi.music.core.database.dao.LyricsDao
 import com.sofi.music.core.database.dao.PlaylistDao
 import com.sofi.music.core.database.entity.AlbumEntity
 import com.sofi.music.core.database.entity.ArtistEntity
 import com.sofi.music.core.database.entity.DownloadEntity
+import com.sofi.music.core.database.entity.LyricsCacheEntity
 import com.sofi.music.core.database.entity.PlaylistEntity
 import com.sofi.music.core.database.entity.PlaylistSongEntity
 import com.sofi.music.core.database.entity.SmartPlaylistEntity
@@ -25,14 +27,16 @@ import com.sofi.music.core.database.entity.SyncQueueEntry
         DownloadEntity::class,
         SmartPlaylistEntity::class,
         SyncQueueEntry::class,
+        LyricsCacheEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun downloadDao(): DownloadDao
     abstract fun playlistDao(): PlaylistDao
+    abstract fun lyricsDao(): LyricsDao
 
     companion object {
         /** Additive migration — never destroys cached data. */
@@ -109,6 +113,24 @@ abstract class LibraryDatabase : RoomDatabase() {
         val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `albums` ADD COLUMN `description` TEXT")
+            }
+        }
+
+        /** v1.1.4: persistent lyrics cache (additive, no existing data touched). */
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `lyrics_cache` (
+                        `songId` TEXT NOT NULL,
+                        `text` TEXT NOT NULL,
+                        `syncedLinesJson` TEXT,
+                        `source` TEXT NOT NULL,
+                        `cachedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`songId`)
+                    )
+                    """.trimIndent(),
+                )
             }
         }
     }

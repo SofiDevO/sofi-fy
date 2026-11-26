@@ -4,6 +4,18 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.1.4 — 2026-11-26
+
+- **Letras en caché persistente:** nueva tabla Room `lyrics_cache` (TTL de
+  7 días, máx. 500 canciones) junto a la caché en memoria. La primera lectura
+  viene de memoria/disco; solo se consulta el servidor si no hay copia.
+- **Precarga:** al empezar a sonar una pista se descargan sus letras en
+  segundo plano (debounce de 400 ms para saltos rápidos), de modo que abrir
+  el panel de letras no espera a la red.
+- **Reproductor ampliado:** botón ⋯ alineado a la derecha de las estrellas
+  de rating (abre el mismo menú del long-press) y swipe hacia arriba para
+  mostrar la cola.
+
 ## v1.1.3 — 2026-11-26
 
 Fix de letras que nunca cargaban:

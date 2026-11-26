@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.sofi.music.core.database.LibraryDatabase
 import com.sofi.music.core.database.dao.DownloadDao
 import com.sofi.music.core.database.dao.LibraryDao
+import com.sofi.music.core.database.dao.LyricsDao
 import com.sofi.music.core.database.dao.PlaylistDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Singleton
@@ -26,6 +27,7 @@ object DatabaseModule {
                 LibraryDatabase.MIGRATION_1_2,
                 LibraryDatabase.MIGRATION_2_3,
                 LibraryDatabase.MIGRATION_3_4,
+                LibraryDatabase.MIGRATION_4_5,
             )
             .build()
 
@@ -37,4 +39,7 @@ object DatabaseModule {
 
     @Provides
     fun providePlaylistDao(db: LibraryDatabase): PlaylistDao = db.playlistDao()
+
+    @Provides
+    fun provideLyricsDao(db: LibraryDatabase): LyricsDao = db.lyricsDao()
 }

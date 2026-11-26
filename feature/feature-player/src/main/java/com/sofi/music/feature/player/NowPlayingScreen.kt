@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 
 import androidx.compose.material.icons.filled.Radio
@@ -138,6 +139,67 @@ fun NowPlayingScreen(
 
     val current = track ?: run { onBack(); return }
 
+    // Long-press menu state lives here (not inside the sheet) so the kebab
+    // button next to the rating opens the exact same menu.
+    var artworkFav by remember(current.trackId) { mutableStateOf(false) }
+    LaunchedEffect(current.trackId) { artworkFav = viewModel.isFavorite(current.trackId) }
+    val artworkActions = listOf(
+        // P0-37: these two replaced the top-bar buttons removed above.
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Ver cola",
+            Icons.AutoMirrored.Filled.QueueMusic,
+        ) {
+            showArtworkActions = false
+            showQueue = true
+        },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Letra",
+            Icons.AutoMirrored.Filled.MenuBook,
+        ) {
+            showArtworkActions = false
+            showLyrics = true
+        },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            if (artworkFav) "Quitar de favoritos" else "Añadir a favoritos",
+            if (artworkFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+        ) {
+            artworkFav = !artworkFav
+            viewModel.toggleFavorite(current.trackId, artworkFav)
+        },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Iniciar radio",
+            Icons.Default.Radio,
+        ) {
+            showArtworkActions = false
+            radioSeed = current
+        },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Ir al artista",
+            Icons.Default.Person,
+            enabled = current.artistId != null,
+        ) { current.artistId?.let(onArtistClick) },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Ir al álbum",
+            Icons.Default.Album,
+            enabled = current.albumId != null,
+        ) { current.albumId?.let(onAlbumClick) },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Compartir",
+            Icons.Default.Share,
+        ) { showShare = true },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Descargar",
+            Icons.Default.Download,
+        ) { onDownloadSong(current.trackId) },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Agregar a playlist",
+            Icons.AutoMirrored.Filled.QueueMusic,
+        ) {
+            showArtworkActions = false
+            addSongTarget = current
+        },
+    )
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
@@ -174,7 +236,10 @@ fun NowPlayingScreen(
                   detectVerticalDragGestures(
                       onDragEnd = {
                           minimizeDragging = false
+                          // Down past threshold minimizes; up past threshold
+                          // opens the queue (discoverable, no hint needed).
                           if (minimizeDrag > minimizeThreshold) onBack()
+                          else if (minimizeDrag < -minimizeThreshold) showQueue = true
                           minimizeDrag = 0f
                       },
                       onDragCancel = {
@@ -183,7 +248,7 @@ fun NowPlayingScreen(
                       },
                   ) { change, dragAmount ->
                       change.consume()
-                      minimizeDrag = (minimizeDrag + dragAmount).coerceAtLeast(0f)
+                      minimizeDrag += dragAmount
                       minimizeDragging = true
                   }
               },
@@ -263,8 +328,27 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // P0-37: the star rating lives right under the cover art.
-            RatingControl(viewModel)
+            // Rating row: stars stay centered, kebab opens the same
+            // long-press menu for users who never discover long-press.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(modifier = Modifier.weight(1f))
+                RatingControl(viewModel)
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    IconButton(onClick = { showArtworkActions = true }) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = "Más acciones",
+                            tint = colors.textSecondary,
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -424,68 +508,11 @@ fun NowPlayingScreen(
     }
 
     if (showArtworkActions) {
-        var fav by remember(current.trackId) { mutableStateOf(false) }
-        LaunchedEffect(current.trackId) { fav = viewModel.isFavorite(current.trackId) }
         com.sofi.music.core.designsystem.components.ActionSheet(
             visible = true,
             title = current.title,
             onDismissRequest = { showArtworkActions = false },
-            actions = listOf(
-                // P0-37: these two replaced the top-bar buttons removed above.
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    "Ver cola",
-                    Icons.AutoMirrored.Filled.QueueMusic,
-                ) {
-                    showArtworkActions = false
-                    showQueue = true
-                },
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    "Letra",
-                    Icons.AutoMirrored.Filled.MenuBook,
-                ) {
-                    showArtworkActions = false
-                    showLyrics = true
-                },
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    if (fav) "Quitar de favoritos" else "Añadir a favoritos",
-                    if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                ) {
-                    fav = !fav
-                    viewModel.toggleFavorite(current.trackId, fav)
-                },
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    "Iniciar radio",
-                    Icons.Default.Radio,
-                ) {
-                    showArtworkActions = false
-                    radioSeed = current
-                },
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    "Ir al artista",
-                    Icons.Default.Person,
-                    enabled = current.artistId != null,
-                ) { current.artistId?.let(onArtistClick) },
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    "Ir al álbum",
-                    Icons.Default.Album,
-                    enabled = current.albumId != null,
-                ) { current.albumId?.let(onAlbumClick) },
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    "Compartir",
-                    Icons.Default.Share,
-                ) { showShare = true },
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    "Descargar",
-                    Icons.Default.Download,
-                ) { onDownloadSong(current.trackId) },
-                com.sofi.music.core.designsystem.components.SheetAction(
-                    "Agregar a playlist",
-                    Icons.AutoMirrored.Filled.QueueMusic,
-                ) {
-                    showArtworkActions = false
-                    addSongTarget = current
-                },
-            ),
+            actions = artworkActions,
         )
     }
 

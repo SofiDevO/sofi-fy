@@ -10,6 +10,7 @@ import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import okio.Path.Companion.toPath
 import com.sofi.music.core.providers.DownloadRepository
+import com.sofi.music.core.providers.LyricsPrefetcher
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -22,6 +23,9 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
     @Inject
     lateinit var downloadRepository: DownloadRepository
 
+    @Inject
+    lateinit var lyricsPrefetcher: LyricsPrefetcher
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -31,6 +35,9 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
         super.onCreate()
         // Daily LRU maintenance for the smart cache (UC-04).
         downloadRepository.scheduleCacheMaintenance()
+        // v1.1.4: warm the lyrics cache for the active song so the sheet opens
+        // from memory/disk instead of waiting for a server round-trip.
+        lyricsPrefetcher.start()
     }
 
     /**

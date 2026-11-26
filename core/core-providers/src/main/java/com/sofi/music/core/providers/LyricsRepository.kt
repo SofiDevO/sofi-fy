@@ -1,28 +1,48 @@
 package com.sofi.music.core.providers
 
 import com.sofi.music.core.common.Result
+import com.sofi.music.core.database.dao.LyricsDao
+import com.sofi.music.core.database.entity.LyricsCacheEntity
+import com.sofi.music.core.model.LyricLine
 import com.sofi.music.core.model.Lyrics
-import com.sofi.music.provider.api.MusicProvider
+import com.sofi.music.core.model.LyricsSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Lyrics repository (UC-07 / Fase 6). Lyrics have no Room entity by design
- * (documented decision: no migration for `LyricsEntity`), so caching is
- * in-process keyed by song id, with fetch-through to the registered providers.
+ * Lyrics repository (UC-07 / Fase 6) — three-tier cache, v1.1.4:
+ * 1. in-process map (instant, for the current session),
+ * 2. Room `lyrics_cache` (survives cold starts, 7-day TTL, max 500 songs),
+ * 3. fetch-through to the registered providers.
+ *
+ * Prefetching the active track happens in [LyricsPrefetcher], so the lyrics
+ * sheet usually reads from tier 1/2 instead of waiting for the network.
  */
 @Singleton
 class LyricsRepository @Inject constructor(
     private val providerManager: ProviderManager,
+    private val lyricsDao: LyricsDao,
 ) {
+    companion object {
+        private const val TTL_MS = 7L * 24 * 60 * 60 * 1000
+        private const val MAX_ENTRIES = 500
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
     private val cacheMap = ConcurrentHashMap<String, Lyrics>()
+    /** One network fetch per song at a time (prefetch + UI can race). */
+    private val inflight = ConcurrentHashMap<String, CompletableDeferred<Result<Lyrics>>>()
     private val cacheState = MutableStateFlow<Map<String, Lyrics>>(emptyMap())
     val cache: StateFlow<Map<String, Lyrics>> = cacheState.asStateFlow()
 
@@ -35,15 +55,45 @@ class LyricsRepository @Inject constructor(
         title: String? = null,
     ): Result<Lyrics> {
         cacheMap[songId]?.let { return Result.Success(it) }
+
+        // Tier 2: disk. Stale rows are dropped so a removed/updated lyric is
+        // refetched instead of being shown forever.
+        val disk = runCatching { lyricsDao.get(songId) }.getOrNull()
+        if (disk != null) {
+            if (System.currentTimeMillis() - disk.cachedAt < TTL_MS) {
+                val parsed = runCatching { disk.toLyrics() }.getOrNull()
+                if (parsed != null) {
+                    rememberInMemory(songId, parsed)
+                    return Result.Success(parsed)
+                }
+            }
+            runCatching { lyricsDao.delete(songId) }
+        }
+
+        val pending = CompletableDeferred<Result<Lyrics>>()
+        val existing = inflight.putIfAbsent(songId, pending)
+        if (existing != null) return existing.await()
+
+        val result = try {
+            fetchFromProviders(songId, artist, title)
+        } catch (t: Throwable) {
+            Result.Error(t)
+        }
+        pending.complete(result)
+        inflight.remove(songId, pending)
+        return result
+    }
+
+    private suspend fun fetchFromProviders(
+        songId: String,
+        artist: String?,
+        title: String?,
+    ): Result<Lyrics> {
         val instances = providerManager.allInstances()
         val errors = mutableListOf<Throwable>()
         for (instance in instances) {
             when (val result = instance.getLyrics(songId)) {
-                is Result.Success -> {
-                    cacheMap[songId] = result.data
-                    cacheState.update { it + (songId to result.data) }
-                    return result
-                }
+                is Result.Success -> return remember(songId, result.data)
                 is Result.Error -> errors += result.exception
                 is Result.Loading -> Unit
             }
@@ -53,11 +103,7 @@ class LyricsRepository @Inject constructor(
         if (!artist.isNullOrBlank() && !title.isNullOrBlank()) {
             for (instance in instances) {
                 when (val result = instance.getLyricsByArtistTitle(artist, title)) {
-                    is Result.Success -> {
-                        cacheMap[songId] = result.data
-                        cacheState.update { it + (songId to result.data) }
-                        return result
-                    }
+                    is Result.Success -> return remember(songId, result.data)
                     is Result.Error -> errors += result.exception
                     is Result.Loading -> Unit
                 }
@@ -68,8 +114,40 @@ class LyricsRepository @Inject constructor(
         )
     }
 
-    fun invalidate(songId: String) {
+    private suspend fun remember(songId: String, lyrics: Lyrics): Result<Lyrics> {
+        rememberInMemory(songId, lyrics)
+        runCatching {
+            lyricsDao.upsert(
+                LyricsCacheEntity(
+                    songId = songId,
+                    text = lyrics.text,
+                    syncedLinesJson = lyrics.syncedLines?.let {
+                        json.encodeToString<List<LyricLine>>(it)
+                    },
+                    source = lyrics.source.name,
+                    cachedAt = System.currentTimeMillis(),
+                ),
+            )
+            lyricsDao.prune(MAX_ENTRIES)
+        }
+        return Result.Success(lyrics)
+    }
+
+    private fun rememberInMemory(songId: String, lyrics: Lyrics) {
+        cacheMap[songId] = lyrics
+        cacheState.update { it + (songId to lyrics) }
+    }
+
+    private fun LyricsCacheEntity.toLyrics(): Lyrics = Lyrics(
+        songId = songId,
+        text = text,
+        syncedLines = syncedLinesJson?.let { json.decodeFromString<List<LyricLine>>(it) },
+        source = runCatching { LyricsSource.valueOf(source) }.getOrDefault(LyricsSource.SERVER),
+    )
+
+    suspend fun invalidate(songId: String) {
         cacheMap.remove(songId)
         cacheState.update { it - songId }
+        runCatching { lyricsDao.delete(songId) }
     }
 }
