@@ -213,7 +213,9 @@ fun ArtistDetailScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                     )
                 }
-                itemsIndexed(topSongs, key = { _, s -> "top-${s.id}" }) { index, song ->
+                // v1.1.2: index-qualified key — the server may repeat a song
+                // in getTopSongs and duplicate keys kill the app on recompose.
+                itemsIndexed(topSongs, key = { index, s -> "top-$index-${s.id}" }) { index, song ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

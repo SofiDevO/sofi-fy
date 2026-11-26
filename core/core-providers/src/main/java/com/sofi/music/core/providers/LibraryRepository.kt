@@ -531,7 +531,10 @@ class LibraryRepository @Inject constructor(
     suspend fun getArtistTopSongs(artistId: String, limit: Int = 10): List<Song> =
         withContext(Dispatchers.IO) {
             val provider = instanceForId(artistId) ?: return@withContext emptyList()
-            (provider.getTopSongsOfArtist(artistId, limit) as? Result.Success)?.data.orEmpty()
+            // v1.1.2: servers may repeat a song in getTopSongs; dupe ids
+            // crashed the Populares list (duplicate Lazy keys).
+            (provider.getTopSongsOfArtist(artistId, limit) as? Result.Success)?.data
+                .orEmpty().distinctBy { it.id }
         }
 
     /** Genre listing straight from the server (large-library escape hatch). */

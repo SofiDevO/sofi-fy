@@ -4,6 +4,15 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.1.2 — 2026-11-26
+
+Hotfix de crash:
+
+- **Crash "Key was already used" en Populares del artista**: Navidrome
+  puede repetir una canción en `getTopSongs`; las claves duplicadas del
+  `LazyColumn` cerraban la app al tocar una fila. `getArtistTopSongs`
+  ahora deduplica por id y la clave incluye el índice.
+
 ## v1.1.1 — 2026-11-26
 
 Hotfix de crash:
