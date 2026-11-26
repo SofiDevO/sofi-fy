@@ -14,6 +14,8 @@ data class SubsonicResponseBody(
     val status: String,
     val version: String,
     val error: SubsonicError? = null,
+    /** P1-19: `getOpenSubsonicExtensions` — a JSON array of named extensions. */
+    @SerialName("openSubsonicExtensions") val openSubsonicExtensions: List<SubsonicExtension>? = null,
     val albumList2: SubsonicAlbumList2? = null,
     val album: SubsonicAlbum? = null,
     val song: SubsonicSong? = null,
@@ -21,12 +23,32 @@ data class SubsonicResponseBody(
     val playlists: SubsonicPlaylists? = null,
     val playlist: SubsonicPlaylist? = null,
     val starred2: SubsonicStarred2? = null,
+    /** P1-17: `getSimilarSongs2` result. */
+    val similarSongs2: SubsonicSimilarSongs2? = null,
+    /** P1-17: `getRandomSongs` result. */
+    val randomSongs: SubsonicRandomSongs? = null,
+    /** P1-17: `getTopSongs` result. */
+    val topSongs: SubsonicTopSongs? = null,
+    /** P1-18: `getSongsByGenre` result. */
+    val songsByGenre: SubsonicSongsByGenre? = null,
+    /** P1-16: saved play queue (entries are full songs, `current` is an id string). */
+    val playQueue: SubsonicPlayQueue? = null,
+    /** P1-16: bookmarks (long tracks / audiobooks). */
+    val bookmarks: SubsonicBookmarks? = null,
     val artists: SubsonicArtists? = null,
     val artist: SubsonicArtist? = null,
     val artistInfo2: SubsonicArtistInfo2? = null,
     val genres: SubsonicGenres? = null,
     val albumInfo: SubsonicAlbumInfo? = null,
     @SerialName("lyricsList") val lyricsList: SubsonicLyricsList? = null,
+)
+
+// --- P1-19: OpenSubsonic capabilities (JSON shape: array of {name, versions}) ---
+
+@Serializable
+data class SubsonicExtension(
+    val name: String,
+    val versions: List<Int> = emptyList(),
 )
 
 @Serializable
@@ -138,6 +160,8 @@ data class SubsonicArtist(
     @SerialName("albumCount") val albumCount: Int = 0,
     @SerialName("coverArt") val coverArt: String? = null,
     @SerialName("artistImageUrl") val artistImageUrl: String? = null,
+    @SerialName("starred") val starred: String? = null,
+    @SerialName("userRating") val userRating: Int? = null,
 )
 
 /** P0-57: getArtistInfo2 → similarArtist + biography. */
@@ -176,6 +200,58 @@ data class SubsonicPlaylist(
     val created: String? = null,
     val allowedUser: List<String> = emptyList(),
     val entry: List<SubsonicSong> = emptyList(),
+)
+
+// --- P1-16: play queue / bookmarks ---
+
+@Serializable
+data class SubsonicPlayQueue(
+    /** Minimal DTO: some servers return only ids; full Song fields are optional. */
+    val entry: List<SubsonicPlayQueueEntry> = emptyList(),
+    val current: String? = null,
+    /** Seconds (Subsonic contract). */
+    val position: Long = 0L,
+)
+
+@Serializable
+data class SubsonicPlayQueueEntry(
+    val id: String,
+)
+
+@Serializable
+data class SubsonicBookmarks(
+    val bookmark: List<SubsonicBookmark> = emptyList(),
+)
+
+@Serializable
+data class SubsonicBookmark(
+    val id: String,
+    /** Seconds. */
+    val position: Long = 0L,
+    val created: String? = null,
+    val comment: String? = null,
+)
+
+// --- P1-17: radio ---
+
+@Serializable
+data class SubsonicSimilarSongs2(
+    val song: List<SubsonicSong> = emptyList(),
+)
+
+@Serializable
+data class SubsonicRandomSongs(
+    val song: List<SubsonicSong> = emptyList(),
+)
+
+@Serializable
+data class SubsonicTopSongs(
+    val song: List<SubsonicSong> = emptyList(),
+)
+
+@Serializable
+data class SubsonicSongsByGenre(
+    val song: List<SubsonicSong> = emptyList(),
 )
 
 // --- Starred / Favorites ---

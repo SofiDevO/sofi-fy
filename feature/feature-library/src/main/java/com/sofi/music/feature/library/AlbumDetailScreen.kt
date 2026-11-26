@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -42,7 +43,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,6 +102,9 @@ fun AlbumDetailScreen(
     var addAlbumTarget by remember { mutableStateOf(false) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    // P1-17: radio failure notice (queue is only replaced on success).
+    var radioFailed by remember { mutableStateOf(false) }
+    val radioScope = rememberCoroutineScope()
 
     Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
         if (state.album == null) {
@@ -442,6 +448,12 @@ fun AlbumDetailScreen(
                     actionSong = null
                 },
                 SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song.id) },
+                SheetAction("Iniciar radio", Icons.Default.Radio) {
+                    actionSong = null
+                    radioScope.launch {
+                        if (!viewModel.startSongRadio(song)) radioFailed = true
+                    }
+                },
                 SheetAction(
                     "Ir al artista",
                     Icons.Default.Person,
@@ -479,6 +491,12 @@ fun AlbumDetailScreen(
                     showCoverMenu = false
                     onDownloadAlbum()
                 },
+                SheetAction("Iniciar radio", Icons.Default.Radio) {
+                    showCoverMenu = false
+                    radioScope.launch {
+                        if (!viewModel.startAlbumRadio()) radioFailed = true
+                    }
+                },
                 SheetAction(
                     if (state.album?.isFavorite == true) "Quitar de favoritos" else "Añadir a favoritos",
                     if (state.album?.isFavorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -490,6 +508,20 @@ fun AlbumDetailScreen(
                     state.album?.artistId?.let(onArtistClick)
                 },
             ),
+        )
+    }
+
+    // ---- P1-17: radio found nothing (queue untouched) ----
+    if (radioFailed) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { radioFailed = false },
+            title = { Text("Sin música similar") },
+            text = { Text("No se encontró música para iniciar la radio.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { radioFailed = false }) {
+                    Text("OK")
+                }
+            },
         )
     }
 

@@ -8,6 +8,7 @@ import com.sofi.music.core.media.RepeatModeUi
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.ui.color.ArtworkColorExtractor
 import com.sofi.music.core.ui.color.DynamicAccentState
+import com.sofi.music.provider.api.RadioSeed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -96,6 +97,12 @@ class PlayerViewModel @Inject constructor(
     /** Optimistic favorite against the Room cache + provider sync (UC-06). */
     suspend fun isFavorite(trackId: String): Boolean =
         libraryRepository.getSong(trackId)?.isFavorite == true
+
+    /** P1-17: radio seeded by the given track. True = queue replaced. */
+    suspend fun startRadio(trackId: String): Boolean {
+        val song = libraryRepository.getSong(trackId) ?: return false
+        return libraryRepository.startRadio(RadioSeed.Song(trackId, song.artist)) >= 0
+    }
 
     fun toggleFavorite(trackId: String, favorite: Boolean) {
         viewModelScope.launch {

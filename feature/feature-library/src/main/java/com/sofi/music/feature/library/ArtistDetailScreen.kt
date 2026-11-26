@@ -3,6 +3,7 @@ package com.sofi.music.feature.library
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,7 +45,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,11 +87,15 @@ fun ArtistDetailScreen(
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val similarArtists by viewModel.similarArtists.collectAsStateWithLifecycle()
+    val topSongs by viewModel.topSongs.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
+    // P1-17: radio failure notice (queue is only replaced on success).
+    var radioFailed by remember { mutableStateOf(false) }
+    val radioScope = rememberCoroutineScope()
 
     Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
         val current = artist
@@ -149,6 +157,17 @@ fun ArtistDetailScreen(
                         size = 38,
                         filled = current.isFavorite,
                     )
+                    // P1-17: radio seeded by this artist.
+                    GlassIconButton(
+                        icon = Icons.Default.Radio,
+                        contentDescription = "Iniciar radio",
+                        onClick = {
+                            radioScope.launch {
+                                if (!viewModel.startArtistRadio()) radioFailed = true
+                            }
+                        },
+                        size = 38,
+                    )
                 }
             }
 
@@ -180,6 +199,56 @@ fun ArtistDetailScreen(
                                     .clickable { expanded = !expanded },
                             )
                         }
+                    }
+                }
+            }
+
+            // ---- P1-18: Populares (server-computed; hidden when empty) ----
+            if (topSongs.isNotEmpty()) {
+                item(key = "popular-header") {
+                    Text(
+                        "Populares",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+                itemsIndexed(topSongs, key = { _, s -> "top-${s.id}" }) { index, song ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.playTopSongAt(index) }
+                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            "${index + 1}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textSecondary,
+                            modifier = Modifier.width(26.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                song.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                song.album,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            formatDuration(song.duration),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                        )
                     }
                 }
             }
@@ -277,6 +346,20 @@ fun ArtistDetailScreen(
                     viewModel.toggleAlbumFavorite(album.id, fav)
                 },
             ),
+        )
+    }
+
+    // ---- P1-17: radio found nothing (queue untouched) ----
+    if (radioFailed) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { radioFailed = false },
+            title = { Text("Sin música similar") },
+            text = { Text("No se encontró música para iniciar la radio.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { radioFailed = false }) {
+                    Text("OK", color = accent)
+                }
+            },
         )
     }
 }
@@ -391,4 +474,10 @@ private fun formatStatsDuration(ms: Long): String {
     } else {
         "%d:%02d".format(totalSec / 60, totalSec % 60)
     }
+}
+
+/** P1-18: mm:ss for Populares rows. */
+private fun formatDuration(ms: Long): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(totalSec / 60, totalSec % 60)
 }

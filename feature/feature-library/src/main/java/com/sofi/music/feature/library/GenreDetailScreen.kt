@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,7 +39,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -79,6 +82,9 @@ fun GenreDetailScreen(
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    // P1-17: radio failure notice (queue is only replaced on success).
+    var radioFailed by remember { mutableStateOf(false) }
+    val radioScope = rememberCoroutineScope()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -98,6 +104,20 @@ fun GenreDetailScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver",
+                            tint = colors.textPrimary,
+                        )
+                    }
+                },
+                actions = {
+                    // P1-17: radio seeded by this genre.
+                    IconButton(onClick = {
+                        radioScope.launch {
+                            if (!viewModel.startGenreRadio()) radioFailed = true
+                        }
+                    }) {
+                        Icon(
+                            Icons.Default.Radio,
+                            contentDescription = "Iniciar radio",
                             tint = colors.textPrimary,
                         )
                     }
@@ -212,6 +232,13 @@ fun GenreDetailScreen(
                     actionSong = null
                 },
                 SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song.id) },
+                // P1-17: radio seeded by this track.
+                SheetAction("Iniciar radio", Icons.Default.Radio) {
+                    actionSong = null
+                    radioScope.launch {
+                        if (!viewModel.startSongRadio(song)) radioFailed = true
+                    }
+                },
                 SheetAction(
                     "Ir al álbum",
                     Icons.Default.Album,
@@ -244,6 +271,20 @@ fun GenreDetailScreen(
                         viewModel.addToPlaylist(playlist.id, song.id)
                         addSongTarget = null
                     }
+                }
+            },
+        )
+    }
+
+    // ---- P1-17: genre radio (top bar action + failure notice) ----
+    if (radioFailed) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { radioFailed = false },
+            title = { Text("Sin música similar") },
+            text = { Text("No se encontró música para iniciar la radio.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { radioFailed = false }) {
+                    Text("OK", color = accent)
                 }
             },
         )

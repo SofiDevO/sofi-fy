@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,6 +55,8 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,6 +104,13 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val message by remember { derivedStateOf { uiState.message } }
+    LaunchedEffect(message) {
+        if (message != null) {
+            kotlinx.coroutines.delay(3_000)
+            viewModel.clearMessage()
+        }
+    }
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
@@ -136,6 +147,7 @@ fun LibraryScreen(
             LibraryCategories(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 onCategoryClick = { selectedCategory = it },
+                onDownloadsClick = onDownloadsClick,
                 albumsCount = albums.size,
                 artistsCount = artists.size,
                 genresCount = genres.size,
@@ -172,12 +184,10 @@ fun LibraryScreen(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        GlassIconButton(
-                            icon = Icons.Default.Download,
-                            contentDescription = "Downloads",
-                            onClick = onDownloadsClick,
-                            size = 38,
-                        )
+                        // P1-21-fix: Downloads moved out of the per-category
+                        // toolbar (it looked like a "download this song"
+                        // button) into the Library landing as its own entry
+                        // point. Per-item download lives in the row action.
                         if (selectedCategory in listOf(
                             LibraryCategory.ALBUMS,
                             LibraryCategory.SONGS,
@@ -253,13 +263,24 @@ fun LibraryScreen(
                             bottomPadding = bottomPadding,
                             onClick = onArtistClick,
                         )
-                        LibraryCategory.SONGS -> SongList(
-                            songs = songs,
-                            bottomPadding = bottomPadding,
-                            onPlayAt = { index -> viewModel.playSongs(songs, index) },
-                            onActions = { actionSong = it },
-                            downloadStatuses = downloadStatuses,
-                        )
+                        LibraryCategory.SONGS -> when (uiState.viewMode) {
+                            ViewMode.GRID -> SongGrid(
+                                songs = songs,
+                                bottomPadding = bottomPadding,
+                                onPlayAt = { index -> viewModel.playSongs(songs, index) },
+                                onActions = { actionSong = it },
+                                onDownload = onDownloadSong,
+                                downloadStatuses = downloadStatuses,
+                            )
+                            ViewMode.LIST -> SongList(
+                                songs = songs,
+                                bottomPadding = bottomPadding,
+                                onPlayAt = { index -> viewModel.playSongs(songs, index) },
+                                onActions = { actionSong = it },
+                                onDownload = onDownloadSong,
+                                downloadStatuses = downloadStatuses,
+                            )
+                        }
                         LibraryCategory.GENRES -> GenreList(
                             genres = genres,
                             bottomPadding = bottomPadding,
@@ -314,6 +335,11 @@ fun LibraryScreen(
                     addSongTarget = song
                 },
                 SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song) },
+                // P1-17: radio seeded by this track (local fallback, never dead).
+                SheetAction("Iniciar radio", Icons.Default.Radio) {
+                    viewModel.startSongRadio(song)
+                    actionSong = null
+                },
                 SheetAction(
                     "Ir al álbum",
                     Icons.Default.Album,
@@ -346,6 +372,11 @@ fun LibraryScreen(
                     addAlbumTarget = album
                 },
                 SheetAction("Descargar", Icons.Default.Download) { onDownloadAlbum(album.id) },
+                // P1-17: radio seeded by this album.
+                SheetAction("Iniciar radio", Icons.Default.Radio) {
+                    viewModel.startAlbumRadio(album.id)
+                    actionAlbum = null
+                },
                 SheetAction(
                     "Ir al artista",
                     Icons.Default.Person,
@@ -460,6 +491,7 @@ fun LibraryScreen(
 private fun LibraryCategories(
     modifier: Modifier = Modifier,
     onCategoryClick: (LibraryCategory) -> Unit,
+    onDownloadsClick: () -> Unit = {},
     albumsCount: Int,
     artistsCount: Int,
     genresCount: Int,
@@ -475,8 +507,18 @@ private fun LibraryCategories(
             color = colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(bottom = 24.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         )
+
+        // Downloads has its own screen; surface it here instead of inside
+        // every category toolbar where it read as "download this item".
+        Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            GlassChip(
+                label = "Descargas",
+                selected = false,
+                onClick = onDownloadsClick,
+            )
+        }
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -770,11 +812,85 @@ private fun ArtistList(artists: List<Artist>, bottomPadding: Dp, onClick: (Strin
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
+private fun SongGrid(
+    songs: List<Song>,
+    bottomPadding: Dp,
+    onPlayAt: (Int) -> Unit,
+    onActions: (Song) -> Unit,
+    onDownload: (Song) -> Unit = {},
+    downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
+) {
+    val colors = LocalBaseThemeColors.current
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 132.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = { onPlayAt(index) },
+                        onLongClick = { onActions(song) },
+                    ),
+            ) {
+                Box {
+                    CoverImage(
+                        url = song.coverArtUrl,
+                        contentDescription = song.title,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(18.dp)),
+                        cornerRadius = 18,
+                    )
+                    downloadStatuses[song.id]?.let { status ->
+                        DownloadBadge(
+                            status = status,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = { onDownload(song) },
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                    ) {
+                        Icon(
+                            Icons.Default.Download,
+                            "Descargar ${song.title}",
+                            tint = LocalAccent.current,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    song.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
 private fun SongList(
     songs: List<Song>,
     bottomPadding: Dp,
     onPlayAt: (Int) -> Unit,
     onActions: (Song) -> Unit,
+    onDownload: (Song) -> Unit = {},
     downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
 ) {
     val colors = LocalBaseThemeColors.current
@@ -823,6 +939,11 @@ private fun SongList(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
+                }
+                // P1-21-fix: direct per-song download (the old toolbar icon
+                // only opened the Downloads screen, never downloaded).
+                IconButton(onClick = { onDownload(song) }) {
+                    Icon(Icons.Default.Download, "Descargar ${song.title}", tint = colors.textSecondary)
                 }
                 IconButton(onClick = { onActions(song) }) {
                     Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)

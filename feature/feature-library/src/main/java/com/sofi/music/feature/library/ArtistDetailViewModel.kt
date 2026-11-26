@@ -17,6 +17,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -54,6 +55,22 @@ class ArtistDetailViewModel @Inject constructor(
         .map { artist -> artist?.let { repository.getSimilarArtists(it.id) }.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** P1-18: "Populares" — server-computed top songs; hidden when empty. */
+    val topSongs: StateFlow<List<Song>> = flow {
+        emit(repository.getArtistTopSongs(artistId))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Play a Populares row (queue = the top list). */
+    fun playTopSongAt(index: Int) {
+        val songs = topSongs.value
+        if (songs.isEmpty()) return
+        controller.loadMedia(
+            songs.map { it.toPlayable() },
+            index.coerceIn(0, songs.lastIndex),
+            com.sofi.music.core.model.PlaybackSource.ARTIST,
+        )
+    }
+
     // ---------- actions ----------
 
     /** P0-56: favorite toggle persisted to Room + server. */
@@ -90,6 +107,17 @@ class ArtistDetailViewModel @Inject constructor(
             val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch
             controller.loadMedia(pair.second.map { it.toPlayable() }, 0, PlaybackSource.ALBUM)
         }
+    }
+
+    /**
+     * P1-17: radio seeded by this artist. Returns false when nothing found
+     * (the screen shows a notice; the queue is untouched).
+     */
+    suspend fun startArtistRadio(): Boolean {
+        val name = artist.value?.name ?: return false
+        return repository.startRadio(
+            com.sofi.music.provider.api.RadioSeed.Artist(artistId, name),
+        ) >= 0
     }
 
     fun addAlbumToQueue(albumId: String) {

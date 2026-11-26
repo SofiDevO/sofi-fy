@@ -107,7 +107,9 @@ class LocalProvider @Inject constructor(
     override suspend fun addToPlaylist(playlistId: String, songIds: List<String>): Result<Unit> =
         Result.Error(UnsupportedOperationException("Local playlists are stored in Room"))
     /** Room is the source of truth for local files; the repository writes first. */
-    override suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit> = Result.Success(Unit)
+    override suspend fun setFavorite(id: String, favorite: Boolean, kind: MusicProvider.FavoriteKind): Result<Unit> = Result.Success(Unit)
+
+    override suspend fun getFavoriteIds(): Result<MusicProvider.FavoriteIds?> = Result.Success(null)
     override suspend fun setRating(id: String, rating: Int): Result<Unit> = Result.Success(Unit)
 
     /** Local playback: content:// URI readable without extra permissions. */

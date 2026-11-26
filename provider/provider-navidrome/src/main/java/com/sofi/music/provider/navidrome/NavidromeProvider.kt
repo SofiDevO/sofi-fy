@@ -14,12 +14,20 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
+import com.sofi.music.provider.api.Bookmark
 import com.sofi.music.provider.api.MusicProvider
+import com.sofi.music.provider.api.OpenSubsonicExtension
+import com.sofi.music.provider.api.PlayQueueSnapshot
 import com.sofi.music.provider.api.ProviderCredentials
+import com.sofi.music.provider.api.RadioSeed
 import com.sofi.music.provider.api.SearchResult
+import com.sofi.music.provider.api.ServerCapabilities
 import com.sofi.music.provider.navidrome.dto.SubsonicAlbum
 import com.sofi.music.provider.navidrome.dto.SubsonicArtist
+import com.sofi.music.provider.navidrome.dto.SubsonicArtistInfo2
+import com.sofi.music.provider.navidrome.dto.SubsonicGenre
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
+import com.sofi.music.provider.navidrome.dto.SubsonicResponse
 import com.sofi.music.provider.navidrome.dto.SubsonicSong
 
 /**
@@ -42,7 +50,13 @@ class NavidromeProvider(
             apiKey = credentials.apiKey,
         )
         if (!client.ping()) error("Authentication failed")
+        // P1-19: one extra cheap call at login; failures leave an empty set
+        // and every optional endpoint falls back to its safe variant.
+        client.loadCapabilities()
     }
+
+    override suspend fun capabilities(): ServerCapabilities =
+        ServerCapabilities(client.supportedExtensions())
 
     override suspend fun validateConnection(): Result<Boolean> = resultOf { client.ping() }
 
@@ -95,8 +109,7 @@ class NavidromeProvider(
         )
     }
 
-    override suspend fun getGenres(): Result<List<Genre>> =
-        resultOf { client.getGenres().map { Genre(name = it, songCount = 0, albumCount = 0) } }
+    override suspend fun getGenres(): Result<List<Genre>> = Result.Success(emptyList())
 
     override suspend fun getPlaylists(): Result<List<Playlist>> =
         resultOf { client.getPlaylists().map { it.toDomain(providerId) } }
@@ -118,14 +131,139 @@ class NavidromeProvider(
         client.getPlaylist(remoteId(playlistId))?.entry.orEmpty().map { it.toDomain(providerId) }
     }
 
-    override suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit> = resultOf {
-        val ok = if (favorite) client.star(remoteId(id)) else client.unstar(remoteId(id))
+    override suspend fun setFavorite(id: String, favorite: Boolean, kind: MusicProvider.FavoriteKind): Result<Unit> = resultOf {
+        val ok = if (favorite) client.star(remoteId(id), kind) else client.unstar(remoteId(id), kind)
         if (!ok) error("Server rejected favorite change")
     }
 
+    // ---- P1-16: continuity (public API speaks composite ids) ----
+
+    override suspend fun savePlayQueue(snapshot: PlayQueueSnapshot): Result<Unit> = resultOf {
+        client.savePlayQueue(
+            snapshot.copy(
+                songIds = snapshot.songIds.map(::remoteId),
+                currentSongId = snapshot.currentSongId?.let(::remoteId),
+            ),
+        )
+    }
+
+    override suspend fun getPlayQueue(): Result<PlayQueueSnapshot?> = resultOf {
+        client.getPlayQueue()?.let { snapshot ->
+            snapshot.copy(
+                songIds = snapshot.songIds.map(::compositeId),
+                currentSongId = snapshot.currentSongId?.let(::compositeId),
+            )
+        }
+    }
+
+    override suspend fun saveBookmark(songId: String, positionMs: Long): Result<Unit> = resultOf {
+        client.createBookmark(remoteId(songId), positionMs)
+    }
+
+    override suspend fun getBookmarks(): Result<List<Bookmark>> = resultOf {
+        client.getBookmarks().map { it.copy(songId = compositeId(it.songId)) }
+    }
+
+    override suspend fun deleteBookmark(songId: String): Result<Unit> = resultOf {
+        client.deleteBookmark(remoteId(songId))
+    }
+
+    // ---- P1-18: server-driven lists ----
+
+    override suspend fun getAlbumsSorted(
+        sort: MusicProvider.AlbumSort,
+        limit: Int,
+        genre: String?,
+        year: Int?,
+    ): Result<List<Album>> = resultOf {
+        val type = when (sort) {
+            MusicProvider.AlbumSort.NEWEST -> "newest"
+            MusicProvider.AlbumSort.RECENT -> "recent"
+            MusicProvider.AlbumSort.FREQUENT -> "frequent"
+            MusicProvider.AlbumSort.HIGHEST -> "highest"
+            MusicProvider.AlbumSort.RANDOM -> "random"
+        }
+        // `byGenre`/`byYear` override the sort when a filter is given; some
+        // servers only accept them together with a matching sort, so prefer
+        // the explicit filter types and fall back to the plain sort.
+        val albums = when {
+            genre != null -> runCatching {
+                client.getAlbumList("byGenre", limit, genre = genre)
+            }.getOrNull().orEmpty().ifEmpty {
+                client.getAlbumList(type, limit, genre = genre)
+            }
+            year != null -> runCatching {
+                client.getAlbumList("byYear", limit, fromYear = year, toYear = year)
+            }.getOrNull().orEmpty().ifEmpty {
+                client.getAlbumList(type, limit)
+            }
+            else -> client.getAlbumList(type, limit)
+        }
+        albums.map { it.toDomain(providerId) }
+    }
+
+    override suspend fun getTopSongsOfArtist(artistId: String, limit: Int): Result<List<Song>> =
+        resultOf {
+            val remoteArtistId = remoteId(artistId)
+            // P1-19: prefer the ID variant when advertised; same-name artists
+            // would otherwise return another artist's "Populares".
+            val songs = if (client.supports(OpenSubsonicExtension.TOP_SONGS_BY_ARTIST_ID)) {
+                runCatching { client.getTopSongsById(remoteArtistId, limit) }
+                    .getOrNull().orEmpty().ifEmpty {
+                        val name = client.getArtist(remoteArtistId)?.name
+                            ?: error("Artist not found on server")
+                        client.getTopSongs(name, limit)
+                    }
+            } else {
+                val name = client.getArtist(remoteArtistId)?.name
+                    ?: error("Artist not found on server")
+                client.getTopSongs(name, limit)
+            }
+            songs.map { it.toDomain(providerId) }
+        }
+
+    override suspend fun getSongsByGenre(genreName: String, limit: Int): Result<List<Song>> =
+        resultOf {
+            client.getSongsByGenre(genreName, limit).map { it.toDomain(providerId) }
+        }
+
+    /**
+     * P1-17: song → similar (Last.fm); artist → top songs by name; album/genre →
+     * random scoped. Anything missing/empty falls through to `getRandomSongs`,
+     * which works without Last.fm. Total failure → empty (repo uses local mix).
+     */
+    override suspend fun getRadio(seed: RadioSeed, limit: Int): Result<List<Song>> = resultOf {
+        val songs: List<SubsonicSong> = when (seed) {
+            is RadioSeed.Song -> runCatching {
+                client.getSimilarSongs2(remoteId(seed.songId), limit)
+            }.getOrNull().orEmpty().ifEmpty {
+                runCatching { client.getRandomSongs(limit) }.getOrDefault(emptyList())
+            }
+            is RadioSeed.Artist -> {
+                val artist = client.getArtist(remoteId(seed.artistId))
+                val byName = seed.name.ifBlank { artist?.name.orEmpty() }
+                runCatching { client.getTopSongs(byName, limit) }.getOrNull().orEmpty().ifEmpty {
+                    runCatching { client.getRandomSongs(limit) }.getOrDefault(emptyList())
+                }
+            }
+            is RadioSeed.Album -> {
+                val album = runCatching { client.getAlbum(remoteId(seed.albumId)) }.getOrNull()
+                val genre = album?.genre
+                runCatching { client.getRandomSongs(limit, genre = genre) }
+                    .getOrNull().orEmpty().ifEmpty {
+                        runCatching { client.getRandomSongs(limit) }.getOrDefault(emptyList())
+                    }
+            }
+            is RadioSeed.Genre -> runCatching {
+                client.getRandomSongs(limit, genre = seed.name)
+            }.getOrNull().orEmpty().ifEmpty {
+                runCatching { client.getRandomSongs(limit) }.getOrDefault(emptyList())
+            }
+        }
+        songs.map { it.toDomain(providerId) }
+    }
+
     override suspend fun setRating(id: String, rating: Int): Result<Unit> = resultOf {
-        // OpenSubsonic setRating; 0 clears the rating. Not every server
-        // implements it — the failure is surfaced, local value stands (UC-11).
         if (!client.setRating(remoteId(id), rating)) {
             error("Server rejected rating change")
         }
@@ -137,6 +275,10 @@ class NavidromeProvider(
 
     override suspend fun getStreamUrl(songId: String): Result<String> =
         resultOf { client.streamUrl(remoteId(songId)) }
+
+    /** P1-19: `timeOffset` only when the server advertises transcodeOffset. */
+    override suspend fun getStreamUrlAt(songId: String, positionMs: Long): Result<String> =
+        resultOf { client.streamUrl(remoteId(songId), positionMs) }
 
     /**
      * Opus → /rest/stream?format=opus, MP3 → format=mp3&maxBitRate=192
@@ -150,16 +292,16 @@ class NavidromeProvider(
     }
 
     override suspend fun getLyrics(songId: String): Result<Lyrics> = resultOf {
-        val response = client.getLyricsBySongId(id = remoteId(songId))
-        val entries = response.subsonicResponse.lyricsList?.structuredLyrics.orEmpty()
+        val response = client.getLyricsBySongId(remoteId(songId))
+        val lyricsList = response.subsonicResponse.lyricsList
+        val entries = lyricsList?.structuredLyrics.orEmpty()
             .filter { it.line.isNotEmpty() }
         val target = entries.firstOrNull { it.synced == true } ?: entries.firstOrNull()
         if (target == null) {
             error("Lyrics not found")
         }
         val synced = target.synced == true
-        val lines = target.line
-            .orEmpty()
+        val lines = target.line.orEmpty()
             .mapNotNull { line ->
                 line.value?.takeIf { it.isNotBlank() }?.let { text ->
                     LyricLine(timestamp = (line.start ?: 0L).toLong(), text = text)
@@ -256,7 +398,7 @@ class NavidromeProvider(
         biography = null,
         imageUrl = artistImageUrl,
         coverArtUrl = coverArt?.let { client.coverArtUrl(it) },
-        isFavorite = false,
+        isFavorite = starred != null,
         syncState = SyncState.SYNCED,
     )
 
@@ -274,4 +416,28 @@ class NavidromeProvider(
     )
 
     private fun remoteId(id: String): String = id.removePrefix("NAVIDROME_")
+
+    private fun compositeId(id: String): String =
+        if (id.startsWith("NAVIDROME_")) id else "NAVIDROME_$id"
+
+    /**
+     * Favorite IDs per type, as reported by the server via `getStarred2`.
+     * Default `null` = provider doesn't expose favorites (e.g. LocalProvider).
+     * Used by [syncProvider] to restore favorites after reinstall.
+     * Return type must be [MusicProvider.FavoriteIds?] to match the interface.
+     */
+    override suspend fun getFavoriteIds(): Result<MusicProvider.FavoriteIds?> = resultOf {
+        @Suppress("UNCHECKED_CAST")
+        val starred2: com.sofi.music.provider.navidrome.dto.SubsonicStarred2? = client.getStarred2()
+        if (starred2 == null) {
+            null
+        } else {
+            @Suppress("UNCHECKED_CAST")
+            MusicProvider.FavoriteIds(
+                songs = starred2.song.map { it.id }.toSet().toList() as Set<String>,
+                albums = starred2.album.map { it.id }.toSet().toList() as Set<String>,
+                artists = starred2.artist.map { it.id }.toSet().toList() as Set<String>,
+            )
+        }
+    }
 }

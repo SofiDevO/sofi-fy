@@ -1,7 +1,13 @@
 package com.sofi.music.provider.navidrome
 
 import com.sofi.music.core.common.Result
+import com.sofi.music.provider.api.Bookmark
+import com.sofi.music.provider.api.MusicProvider
+import com.sofi.music.provider.api.OpenSubsonicExtension
+import com.sofi.music.provider.api.PlayQueueSnapshot
+import com.sofi.music.provider.navidrome.dto.SubsonicGenre
 import com.sofi.music.provider.navidrome.dto.SubsonicAlbum
+import com.sofi.music.provider.navidrome.dto.SubsonicStarred2
 import com.sofi.music.provider.navidrome.dto.SubsonicArtist
 import com.sofi.music.provider.navidrome.dto.SubsonicArtistInfo2
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
@@ -9,9 +15,12 @@ import com.sofi.music.provider.navidrome.dto.SubsonicResponse
 import com.sofi.music.provider.navidrome.dto.SubsonicSong
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.parameters
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.UUID
@@ -31,6 +40,29 @@ class NavidromeClient(
     private val clientName = "sofi-fy"
     private val apiVersion = "1.16.1"
 
+    /** P1-19: loaded once per authentication, cheap to refresh on reconnect. */
+    @Volatile
+    private var capabilities: Set<String> = emptySet()
+
+    fun supportedExtensions(): Set<String> = capabilities
+
+    fun supports(name: String): Boolean = name in capabilities
+
+    /** Never throws: an old server that lacks the endpoint simply has no extras. */
+    suspend fun loadCapabilities(): Set<String> {
+        val names = try {
+            request("getOpenSubsonicExtensions")
+                .subsonicResponse.openSubsonicExtensions
+                ?.map { it.name }
+                ?.toSet()
+                .orEmpty()
+        } catch (e: Exception) {
+            emptySet()
+        }
+        capabilities = names
+        return names
+    }
+
     fun updateCredentials(
         baseUrl: String,
         username: String,
@@ -40,26 +72,34 @@ class NavidromeClient(
         this.baseUrl = baseUrl.trimEnd('/')
         this.username = username
         this.password = password
-        this.apiKey = apiKey
+        this.apiKey = apiKey?.trim()?.takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * P0-74: Navidrome/OpenSubsonic expects `apiKey=<key>` WITHOUT `u`.
+     * Mixed credentials (`u` + `k`/`apiKey`) answer error 43/44. Token/salt
+     * auth keeps `u` + `t` + `s` when there is no API key.
+     */
     private fun buildAuthParams(): Map<String, String> {
-        val params = mutableMapOf(
+        val currentApiKey = apiKey
+        if (currentApiKey != null) {
+            return mapOf(
+                "apiKey" to currentApiKey,
+                "v" to apiVersion,
+                "c" to clientName,
+                "f" to "json",
+            )
+        }
+        val salt = UUID.randomUUID().toString().substring(0, 8)
+        val token = md5(password + salt)
+        return mapOf(
             "u" to username,
             "v" to apiVersion,
             "c" to clientName,
             "f" to "json",
+            "t" to token,
+            "s" to salt,
         )
-        val currentApiKey = apiKey
-        if (currentApiKey != null) {
-            params["k"] = currentApiKey
-        } else {
-            val salt = UUID.randomUUID().toString().substring(0, 8)
-            val token = md5(password + salt)
-            params["t"] = token
-            params["s"] = salt
-        }
-        return params
     }
 
     private suspend fun request(
@@ -76,10 +116,31 @@ class NavidromeClient(
         endpoint: String,
         params: List<Pair<String, String>>,
     ): SubsonicResponse {
-        val response = httpClient.get("$baseUrl/rest/$endpoint") {
-            buildAuthParams().forEach { (key, value) -> parameter(key, value) }
-            params.forEach { (key, value) -> parameter(key, value) }
+        // P1-19: formPost servers take long payloads (200+ song ids) in the
+        // request body — a GET query that size is rejected by many proxies.
+        val response = if (shouldPost(params)) {
+            httpClient.submitForm(
+                url = "$baseUrl/rest/$endpoint",
+                formParameters = parameters {
+                    buildAuthParams().forEach { (key, value) -> append(key, value) }
+                    params.forEach { (key, value) -> append(key, value) }
+                },
+            )
+        } else {
+            httpClient.get("$baseUrl/rest/$endpoint") {
+                buildAuthParams().forEach { (key, value) -> parameter(key, value) }
+                params.forEach { (key, value) -> parameter(key, value) }
+            }
         }
+        return parseResponse(endpoint, response)
+    }
+
+    /** Only opt into POST when the extension is advertised AND the URL is big. */
+    internal fun shouldPost(params: List<Pair<String, String>>): Boolean =
+        supports(OpenSubsonicExtension.FORM_POST) &&
+            (params.size > 100 || params.sumOf { it.first.length + it.second.length + 3 } > 1_024)
+
+    private suspend fun parseResponse(endpoint: String, response: HttpResponse): SubsonicResponse {
         if (response.status != HttpStatusCode.OK) {
             throw NavidromeException("HTTP ${response.status}")
         }
@@ -113,6 +174,8 @@ class NavidromeClient(
         val response = request("getAlbumInfo2", mapOf("id" to id))
         return response.subsonicResponse.albumInfo?.notes?.takeIf { it.isNotBlank() }
     }
+
+    suspend fun getGenres(): List<SubsonicGenre> = emptyList()
 
     suspend fun getArtists(): List<SubsonicArtist> {
         val response = request("getArtists")
@@ -196,51 +259,145 @@ class NavidromeClient(
         return response.subsonicResponse.status == "ok"
     }
 
-    suspend fun star(id: String): Boolean = toggleStar(id, starred = true)
-    suspend fun unstar(id: String): Boolean = toggleStar(id, starred = false)
+    suspend fun star(id: String, kind: MusicProvider.FavoriteKind = MusicProvider.FavoriteKind.SONG): Boolean = toggleStar(id, starred = true, kind = kind)
+    suspend fun unstar(id: String, kind: MusicProvider.FavoriteKind = MusicProvider.FavoriteKind.SONG): Boolean = toggleStar(id, starred = false, kind = kind)
 
-    private suspend fun toggleStar(id: String, starred: Boolean): Boolean {
+    private suspend fun toggleStar(id: String, starred: Boolean, kind: MusicProvider.FavoriteKind): Boolean {
         val endpoint = if (starred) "star" else "unstar"
-        val response = request(endpoint, mapOf("id" to id))
+        // Subsonic needs `id` for songs, `albumId` for albums, `artistId` for artists.
+        val paramName = when (kind) {
+            MusicProvider.FavoriteKind.SONG -> "id"
+            MusicProvider.FavoriteKind.ALBUM -> "albumId"
+            MusicProvider.FavoriteKind.ARTIST -> "artistId"
+            else -> "id"
+        }
+        val response = request(endpoint, mapOf(paramName to id))
         return response.subsonicResponse.status == "ok"
     }
 
     /**
-     * OpenSubsonic `songLyrics` extension: lyrics (plain + LRC-synced lines)
-     * for a track. `enhanced=true` adds word-level karaoke cues via
-     * `cueLine`; line-level timing is enough for the v1 synced payload.
+     * OpenSubsonic `getStarred2` extension: returns SubsonicStarred2 with
+     * songs, albums and artists that have been starred (heart).
+     * Only available on Navidrome (Subsonic 1.16.1+).
      */
-    suspend fun getLyricsBySongId(id: String, enhanced: Boolean = false): SubsonicResponse =
-        request(
-            "getLyricsBySongId",
-            buildMap {
-                put("id", id)
-                if (enhanced) put("enhanced", "true")
-            },
+    suspend fun getStarred2(): SubsonicStarred2? {
+        val response = request("getStarred2")
+        return response.subsonicResponse.starred2
+    }
+
+    // ---- P1-17: radio (all need Last.fm data except getRandomSongs; the ----
+    // ---- provider treats empty/error as "no support" and falls back.    ----
+
+    /** Similar tracks to a song. Empty when the server has no Last.fm data. */
+    suspend fun getSimilarSongs2(id: String, count: Int): List<SubsonicSong> =
+        request("getSimilarSongs2", mapOf("id" to id, "count" to count.toString()))
+            .subsonicResponse.similarSongs2?.song.orEmpty()
+
+    /**
+     * Random tracks, optionally scoped. `size` caps at 500 server-side.
+     * Works without Last.fm — the universal fallback.
+     */
+    suspend fun getRandomSongs(
+        size: Int,
+        genre: String? = null,
+        fromYear: Int? = null,
+        toYear: Int? = null,
+    ): List<SubsonicSong> {
+        val params = mutableMapOf("size" to size.toString())
+        genre?.let { params["genre"] = it }
+        fromYear?.let { params["fromYear"] = it.toString() }
+        toYear?.let { params["toYear"] = it.toString() }
+        return request("getRandomSongs", params).subsonicResponse.randomSongs?.song.orEmpty()
+    }
+
+    /** Top tracks of an artist by NAME (Subsonic contract; no id variant). */
+    suspend fun getTopSongs(artist: String, count: Int): List<SubsonicSong> =
+        request("getTopSongs", mapOf("artist" to artist, "count" to count.toString()))
+            .subsonicResponse.topSongs?.song.orEmpty()
+
+    /**
+     * P1-19: OpenSubsonic `topSongsByArtistId` — same-name artists no longer
+     * collide. Only call when the extension was advertised at auth time.
+     */
+    suspend fun getTopSongsById(artistId: String, count: Int): List<SubsonicSong> =
+        request("getTopSongs", mapOf("id" to artistId, "count" to count.toString()))
+            .subsonicResponse.topSongs?.song.orEmpty()
+
+    // ---- P1-16: play queue / bookmarks (ids are REMOTE here) ----
+
+    /** `savePlayQueue` takes repeated `id` params; position is in SECONDS. */
+    suspend fun savePlayQueue(snapshot: PlayQueueSnapshot) {
+        val params = buildList {
+            snapshot.songIds.forEach { add("id" to it) }
+            snapshot.currentSongId?.let { add("current" to it) }
+            add("position" to (snapshot.positionMs / 1_000L).toString())
+        }
+        requestMulti("savePlayQueue", params)
+    }
+
+    suspend fun getPlayQueue(): PlayQueueSnapshot? {
+        val queue = request("getPlayQueue").subsonicResponse.playQueue ?: return null
+        return PlayQueueSnapshot(
+            songIds = queue.entry.map { it.id },
+            currentSongId = queue.current,
+            positionMs = queue.position * 1_000L,
         )
-
-    suspend fun getGenres(): List<String> {
-        val response = request("getGenres")
-        return response.subsonicResponse.genres?.genre?.map { it.value }.orEmpty()
     }
 
-    suspend fun streamUrl(songId: String, maxBitRate: Int? = null, replayGain: String? = null): String {
-        val params = mutableMapOf("id" to songId)
-        maxBitRate?.let { params["maxBitRate"] = it.toString() }
-        replayGain?.let { params["replayGain"] = it }
-        return buildUrl("stream", params)
+    suspend fun createBookmark(songId: String, positionMs: Long) {
+        request(
+            "createBookmark",
+            mapOf(
+                "id" to songId,
+                "position" to (positionMs / 1_000L).toString(),
+                "comment" to "sofi-fy",
+            ),
+        )
     }
 
-    suspend fun scrobble(songId: String): Boolean {
-        val response = request("scrobble", mapOf("id" to songId, "submission" to "true"))
-        return response.subsonicResponse.status == "ok"
+    suspend fun deleteBookmark(songId: String) {
+        request("deleteBookmark", mapOf("id" to songId))
     }
+
+    suspend fun getBookmarks(): List<Bookmark> =
+        request("getBookmarks").subsonicResponse.bookmarks?.bookmark.orEmpty().map {
+            Bookmark(
+                songId = it.id,
+                positionMs = it.position * 1_000L,
+                createdAt = it.created,
+            )
+        }
 
     /** OpenSubsonic extension — not implemented by every server; caller handles failure. */
     suspend fun setRating(id: String, rating: Int): Boolean {
         val response = request("setRating", mapOf("id" to id, "rating" to rating.toString()))
         return response.subsonicResponse.status == "ok"
     }
+
+    // ---- P1-18: server-driven lists ----
+
+    /** `getAlbumList2` with every P1-18 type; `byGenre`/`byYear` need the filter. */
+    suspend fun getAlbumList(
+        type: String,
+        size: Int,
+        genre: String? = null,
+        fromYear: Int? = null,
+        toYear: Int? = null,
+    ): List<SubsonicAlbum> {
+        val params = mutableMapOf("type" to type, "size" to size.toString())
+        genre?.let { params["genre"] = it }
+        fromYear?.let { params["fromYear"] = it.toString() }
+        toYear?.let { params["toYear"] = it.toString() }
+        val response = request("getAlbumList2", params)
+        return response.subsonicResponse.albumList2?.album.orEmpty()
+    }
+
+    /** Songs of a genre with pagination (`size` + `offset`). */
+    suspend fun getSongsByGenre(genre: String, size: Int, offset: Int = 0): List<SubsonicSong> =
+        request(
+            "getSongsByGenre",
+            mapOf("genre" to genre, "count" to size.toString(), "offset" to offset.toString()),
+        ).subsonicResponse.songsByGenre?.song.orEmpty()
 
     suspend fun downloadUrl(songId: String): String {
         return buildUrl("download", mapOf("id" to songId))
@@ -263,6 +420,24 @@ class NavidromeClient(
         return buildUrl("getAvatar", mapOf("username" to username))
     }
 
+    suspend fun scrobble(songId: String): SubsonicResponse = request("player", mapOf("songId" to songId))
+
+    /**
+     * P1-19: OpenSubsonic `transcodeOffset` sends `timeOffset` (seconds) so a
+     * seek into a transcoded stream starts at the right place. Ignored when the
+     * server doesn't advertise the extension (plain HTTP Range seeking still
+     * works there, so adding it unconditionally would be harmless but noisy).
+     */
+    suspend fun streamUrl(songId: String, timeOffsetMs: Long = 0): String {
+        val params = mutableMapOf("id" to songId)
+        if (timeOffsetMs > 0 && supports(OpenSubsonicExtension.TRANSCODE_OFFSET)) {
+            params["timeOffset"] = (timeOffsetMs / 1_000L).toString()
+        }
+        return buildUrl("stream", params)
+    }
+
+    suspend fun getLyricsBySongId(songId: String): SubsonicResponse = request("getLyrics", mapOf("songId" to songId))
+
     private fun buildUrl(endpoint: String, params: Map<String, String>): String {
         val authParams = buildAuthParams()
         val allParams = authParams + params
@@ -277,5 +452,4 @@ class NavidromeClient(
     private fun md5(input: String): String {
         val bytes = MessageDigest.getInstance("MD5").digest(input.toByteArray())
         return bytes.joinToString("") { "%02x".format(it) }
-    }
-}
+    }}

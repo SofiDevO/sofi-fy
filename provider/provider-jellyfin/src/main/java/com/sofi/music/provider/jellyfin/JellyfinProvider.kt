@@ -14,8 +14,10 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
+import com.sofi.music.provider.api.Bookmark
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.ProviderCredentials
+import com.sofi.music.provider.api.RadioSeed
 import com.sofi.music.provider.api.SearchResult
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
 import kotlin.math.roundToInt
@@ -110,8 +112,100 @@ class JellyfinProvider(
         client.getPlaylistItems(remoteId(playlistId)).map { it.toSong(providerId, client) }
     }
 
-    override suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit> = resultOf {
-        client.markFavorite(remoteId(id), favorite = favorite)
+    override suspend fun setFavorite(id: String, favorite: Boolean, kind: MusicProvider.FavoriteKind): Result<Unit> = resultOf {
+        client.markFavorite(remoteId(id), favorite = favorite, kind = kind)
+    }
+
+    override suspend fun getFavoriteIds(): Result<MusicProvider.FavoriteIds?> = resultOf {
+        client.getFavoriteIds()
+    }
+
+    /**
+     * P1-16: Jellyfin has no server play queue; its continuity primitive is the
+     * resume position in `UserData.PlaybackPositionTicks` (100 ns per tick).
+     * `saveBookmark` is already handled live by /Sessions/Playing/Progress (P0-76).
+     */
+    override suspend fun getBookmarks(): Result<List<Bookmark>> = resultOf {
+        client.getResumeItems().mapNotNull { item ->
+            item.UserData?.PlaybackPositionTicks
+                ?.takeIf { it > 0L }
+                ?.let { Bookmark(songId = "JELLYFIN_${item.Id}", positionMs = it / 10_000L) }
+        }
+    }
+
+    /**
+     * P1-17: InstantMix per seed type. Genre mixes address by name
+     * (`/MusicGenres/{name}/InstantMix`); everything else by remote id.
+     * Empty (no mix / server without support) → repo falls back to local mix.
+     */
+    override suspend fun getRadio(seed: RadioSeed, limit: Int): Result<List<Song>> = resultOf {
+        val path = when (seed) {
+            is RadioSeed.Song -> "/Items/${remoteId(seed.songId)}/InstantMix"
+            is RadioSeed.Album -> "/Albums/${remoteId(seed.albumId)}/InstantMix"
+            is RadioSeed.Artist -> "/Artists/${remoteId(seed.artistId)}/InstantMix"
+            is RadioSeed.Genre -> "/MusicGenres/${seed.name}/InstantMix"
+        }
+        client.getInstantMix(path, limit).map { it.toSong(providerId, client) }
+    }
+
+    // ---- P1-18: server-driven lists ----
+
+    override suspend fun getAlbumsSorted(
+        sort: MusicProvider.AlbumSort,
+        limit: Int,
+        genre: String?,
+        year: Int?,
+    ): Result<List<Album>> = resultOf {
+        val sortBy = when (sort) {
+            MusicProvider.AlbumSort.NEWEST -> "DateCreated"
+            MusicProvider.AlbumSort.RECENT -> "DatePlayed"
+            MusicProvider.AlbumSort.FREQUENT,
+            MusicProvider.AlbumSort.HIGHEST,
+            -> "PlayCount"
+            MusicProvider.AlbumSort.RANDOM -> "Random"
+        }
+        client.getAlbumsSorted(sortBy, limit, genre = genre, year = year)
+            .map { it.toAlbum(providerId, client) }
+    }
+
+    override suspend fun getTopSongsOfArtist(artistId: String, limit: Int): Result<List<Song>> =
+        resultOf {
+            client.getTopSongsOfArtist(remoteId(artistId), limit).map { it.toSong(providerId, client) }
+        }
+
+    override suspend fun getSongsByGenre(genreName: String, limit: Int): Result<List<Song>> =
+        resultOf {
+            client.getSongsByGenre(genreName, limit).map { it.toSong(providerId, client) }
+        }
+
+    /**
+     * P0-76: single counting path — natural completion → here → `markPlayed`.
+     * Session Start/Progress/Stopped (dashboard + resume) are reported live by
+     * the playback service; Stopped is never sent on natural completion so the
+     * play count can't double.
+     */
+    override suspend fun scrobble(songId: String): Result<Unit> = resultOf {
+        client.markPlayed(remoteId(songId))
+    }
+
+    override suspend fun reportPlaybackStart(songId: String, playSessionId: String): Result<Unit> =
+        resultOf { client.reportPlaybackStart(remoteId(songId), playSessionId) }
+
+    override suspend fun reportPlaybackProgress(
+        songId: String,
+        playSessionId: String,
+        positionMs: Long,
+        paused: Boolean,
+    ): Result<Unit> = resultOf {
+        client.reportPlaybackProgress(remoteId(songId), playSessionId, positionMs, paused)
+    }
+
+    override suspend fun reportPlaybackStopped(
+        songId: String,
+        playSessionId: String,
+        positionMs: Long,
+    ): Result<Unit> = resultOf {
+        client.reportPlaybackStopped(remoteId(songId), playSessionId, positionMs)
     }
 
     /**

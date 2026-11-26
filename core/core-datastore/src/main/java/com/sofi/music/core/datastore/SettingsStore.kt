@@ -157,6 +157,16 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[animationsEnabledKey] = enabled }
     }
 
+    /** P1-17: keep playing similar music when the queue ends (radio autoplay). */
+    private val radioAutoplayKey = androidx.datastore.preferences.core.booleanPreferencesKey("radio_autoplay")
+
+    fun observeRadioAutoplay(): Flow<Boolean> =
+        context.settingsDataStore.data.map { prefs -> prefs[radioAutoplayKey] ?: true }
+
+    suspend fun setRadioAutoplay(enabled: Boolean) {
+        context.settingsDataStore.edit { it[radioAutoplayKey] = enabled }
+    }
+
     companion object {
         /** 2 GB reserved for the smart cache by default. */
         const val DEFAULT_CACHE_LIMIT_MB = 2048

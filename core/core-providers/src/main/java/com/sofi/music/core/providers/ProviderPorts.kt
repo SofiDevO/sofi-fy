@@ -3,7 +3,9 @@ package com.sofi.music.core.providers
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.media.Resolution
+import com.sofi.music.core.media.ServerQueueSync
 import com.sofi.music.core.media.StreamUrlResolver
+import com.sofi.music.core.model.PlayableTrack
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
@@ -30,14 +32,14 @@ class ProviderStreamResolver @Inject constructor(
     @Volatile
     private var normalizeVolumeCache: Boolean? = null
 
-    override suspend fun resolve(songId: String): Resolution {
+    override suspend fun resolve(songId: String, positionMs: Long): Resolution {
         // Offline-first: any completed local copy wins.
         downloadRepository.localFileUri(songId)?.let { return Resolution.Direct(it) }
 
         val song = libraryRepository.getSong(songId)
             ?: return Resolution.Failure("Unknown track: $songId")
 
-        return when (val result = libraryRepository.getStreamUrl(song)) {
+        return when (val result = libraryRepository.getStreamUrl(song, positionMs)) {
             is Result.Success -> {
                 var url = result.data
                 val isNavidromeHttp = songId.startsWith("NAVIDROME_") && url.startsWith("http")
@@ -66,6 +68,7 @@ class ProviderStreamResolver @Inject constructor(
 class ProviderStatsSink @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val downloadRepository: DownloadRepository,
+    private val datastoreSettings: com.sofi.music.core.datastore.SettingsStore,
 ) : com.sofi.music.core.media.PlaybackStatsSink {
 
     override suspend fun onTrackPlayed(songId: String) {
@@ -75,5 +78,49 @@ class ProviderStatsSink @Inject constructor(
         libraryRepository.getSong(songId)?.let { song ->
             downloadRepository.cacheAfterPlay(song)
         }
+    }
+
+    override suspend fun onQueueEnded(lastTrackId: String) {
+        if (!datastoreSettings.observeRadioAutoplay().first()) return
+        runCatching { libraryRepository.autoplayNext(lastTrackId) }
+    }
+
+    override suspend fun onPlaybackStart(songId: String, playSessionId: String) {
+        libraryRepository.reportPlaybackStart(songId, playSessionId)
+    }
+
+    override suspend fun onPlaybackProgress(
+        songId: String,
+        playSessionId: String,
+        positionMs: Long,
+        paused: Boolean,
+    ) {
+        libraryRepository.reportPlaybackProgress(songId, playSessionId, positionMs, paused)
+    }
+
+    override suspend fun onPlaybackStopped(songId: String, playSessionId: String, positionMs: Long) {
+        libraryRepository.reportPlaybackStopped(songId, playSessionId, positionMs)
+    }
+}
+
+/**
+ * P1-16: best-effort queue/bookmark mirroring. Called from PlayerHolder on
+ * lifecycle edges; a network error is swallowed so playback is never affected.
+ */
+@Singleton
+class ProviderServerQueueSync @Inject constructor(
+    private val libraryRepository: LibraryRepository,
+) : ServerQueueSync {
+
+    override suspend fun saveQueue(
+        tracks: List<PlayableTrack>,
+        currentTrackId: String?,
+        positionMs: Long,
+    ) {
+        runCatching { libraryRepository.saveServerQueue(tracks, currentTrackId, positionMs) }
+    }
+
+    override suspend fun saveBookmark(songId: String, positionMs: Long) {
+        runCatching { libraryRepository.saveServerBookmark(songId, positionMs) }
     }
 }

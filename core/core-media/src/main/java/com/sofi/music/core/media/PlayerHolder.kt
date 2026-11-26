@@ -54,6 +54,7 @@ class PlayerHolder @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val resolver: dagger.Lazy<StreamUrlResolver>,
     private val persistence: PlaybackPersistence,
+    private val serverQueueSync: dagger.Lazy<ServerQueueSync>,
 ) : PlaybackController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -89,14 +90,26 @@ class PlayerHolder @Inject constructor(
     private val _trackEnded = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val trackEnded: SharedFlow<String> = _trackEnded.asSharedFlow()
 
+    /**
+     * P1-17: the whole queue was consumed (last track ended naturally with
+     * repeat off — REPEAT_ONE/ALL loop forever so this never fires then).
+     * Emits the last trackId to seed autoplay radio.
+     */
+    private val _queueEnded = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val queueEnded: SharedFlow<String> = _queueEnded.asSharedFlow()
+
     /** P0-44: artwork accent (ARGB) consumed by the media notification. */
     private val _accentArgb = MutableStateFlow<Int?>(null)
     val accentArgb: StateFlow<Int?> = _accentArgb.asStateFlow()
 
     private var progressJob: Job? = null
+    /** P1-16: bookmark throttle for long tracks (30 s, on top of the 5 s save). */
+    private var sinceBookmarkMs = 0L
     private var lastTransitionMediaId: String? = null
     private var retryCount = 0
     private val maxRetries = 3
+    /** P1-16: only 10+ min tracks get bookmarks (audiobooks / long mixes). */
+    private val LONG_TRACK_MS = 10L * 60L * 1_000L
 
     // ---------- Player ----------
 
@@ -116,7 +129,7 @@ class PlayerHolder @Inject constructor(
             val uri = dataSpec.uri.toString()
             if (uri.startsWith(STREAM_SCHEME)) {
                 val songId = uri.removePrefix(STREAM_SCHEME)
-                when (val res = runBlocking { resolver.get().resolve(songId) }) {
+                when (val res = runBlocking { resolver.get().resolve(songId, dataSpec.position) }) {
                     is Resolution.Direct -> dataSpec.buildUpon().setUri(res.url).build()
                     is Resolution.Failure -> throw IOException("Stream resolve failed: ${res.message}")
                 }
@@ -196,7 +209,12 @@ class PlayerHolder @Inject constructor(
                 Player.STATE_ENDED -> {
                     _isPlaying.value = false
                     stopProgressLoop()
-                    lastTransitionMediaId?.let { _trackEnded.tryEmit(it) }
+                    // Stats + scrobble always; queue-ended seeds radio autoplay.
+                    // REPEAT_ONE loops instead of ending, so no double handling.
+                    lastTransitionMediaId?.let {
+                        _trackEnded.tryEmit(it)
+                        if (player.repeatMode == Player.REPEAT_MODE_OFF) _queueEnded.tryEmit(it)
+                    }
                     lastTransitionMediaId = null
                 }
                 else -> Unit
@@ -269,7 +287,20 @@ class PlayerHolder @Inject constructor(
                     sinceSaveMs = 0
                     val id = player.currentMediaItem?.mediaId
                     val pos = player.contentPosition
-                    scope.launch(Dispatchers.IO) { persistence.savePosition(id, pos) }
+                    scope.launch(Dispatchers.IO) {
+                        persistence.savePosition(id, pos)
+                        // P1-16: bookmark only long tracks (audiobook-like) and
+                        // at most every 30 s — a server bookmark per 5 s would
+                        // be abusive. Failures are swallowed in the sink.
+                        sinceBookmarkMs += 5_000L
+                        val track = _queue.value.getOrNull(player.currentMediaItemIndex)
+                        if (id != null && track != null &&
+                            track.durationMs >= LONG_TRACK_MS && sinceBookmarkMs >= 30_000L
+                        ) {
+                            sinceBookmarkMs = 0L
+                            serverQueueSync.get().saveBookmark(id, pos)
+                        }
+                    }
                 }
             }
         }
@@ -285,7 +316,12 @@ class PlayerHolder @Inject constructor(
         if (tracks.isEmpty()) return
         val id = player.currentMediaItem?.mediaId
         val pos = player.contentPosition
-        scope.launch(Dispatchers.IO) { persistence.saveQueue(tracks, id, pos) }
+        scope.launch(Dispatchers.IO) {
+            persistence.saveQueue(tracks, id, pos)
+            // P1-16: mirror the queue at lifecycle edges (track change/pause).
+            // The sink dedupes identical snapshots and never throws.
+            serverQueueSync.get().saveQueue(tracks, id, pos)
+        }
     }
 
     // ---------- PlaybackController: the single entry point ----------

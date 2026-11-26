@@ -95,6 +95,34 @@ data class JellyfinLyric(
     val Text: String = "",
 )
 
+// ---- Playback reporting (P0-76: Sessions/Playing*) ----
+
+/** POST /Sessions/Playing */
+@Serializable
+data class JellyfinPlaybackStartInfo(
+    val ItemId: String,
+    val PlaySessionId: String,
+    val PlayMethod: String = "DirectStream",
+)
+
+/** POST /Sessions/Playing/Progress */
+@Serializable
+data class JellyfinPlaybackProgressInfo(
+    val ItemId: String,
+    val PlaySessionId: String,
+    val PositionTicks: Long,
+    val IsPaused: Boolean = false,
+    val PlayMethod: String = "DirectStream",
+)
+
+/** POST /Sessions/Playing/Stopped */
+@Serializable
+data class JellyfinPlaybackStopInfo(
+    val ItemId: String,
+    val PlaySessionId: String,
+    val PositionTicks: Long,
+)
+
 // ---- Quick Connect ----
 
 @Serializable

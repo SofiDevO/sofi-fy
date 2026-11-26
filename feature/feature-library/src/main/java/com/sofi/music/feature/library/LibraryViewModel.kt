@@ -11,6 +11,7 @@ import com.sofi.music.core.model.PlaybackSource
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
+import com.sofi.music.provider.api.RadioSeed
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.PlaylistRepository
@@ -24,9 +25,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import javax.inject.Inject
 
 enum class LibraryTab {
@@ -136,20 +142,39 @@ class LibraryViewModel @Inject constructor(
 
     fun sync(silent: Boolean = false) {
         if (uiStateInternal.value.isSyncing) return
-        uiStateInternal.update { it.copy(isSyncing = true) }
+        uiStateInternal.update { it.copy(isSyncing = true, message = null) }
         viewModelScope.launch {
-            when (val result = repository.syncAll()) {
-                is com.sofi.music.core.common.Result.Success ->
-                    if (!silent) {
-                        uiStateInternal.update { it.copy(message = "Synced ${result.data} songs") }
+            // P1-21-fix: always clear the spinner, even if syncAll throws or the
+            // coroutine is cancelled while leaving the screen (previously the
+            // loader stayed pinned over the songs forever).
+            try {
+                withTimeout(30_000) {
+                    when (val result = repository.syncAll()) {
+                        is com.sofi.music.core.common.Result.Success ->
+                            if (!silent) {
+                                uiStateInternal.update { it.copy(message = "Synced ${result.data} songs") }
+                            }
+                        is com.sofi.music.core.common.Result.Error ->
+                            uiStateInternal.update { it.copy(message = "Sync failed: ${result.exception.message}") }
+                        else -> Unit
                     }
-                is com.sofi.music.core.common.Result.Error ->
-                    uiStateInternal.update { it.copy(message = "Sync failed: ${result.exception.message}") }
-                else -> Unit
+                }
+            } catch (e: TimeoutCancellationException) {
+                uiStateInternal.update { it.copy(message = "Sync timed out — showing cached library") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                uiStateInternal.update { it.copy(message = "Sync failed: ${e.message ?: "unknown error"}") }
+            } finally {
+                withContext(NonCancellable) {
+                    uiStateInternal.update { it.copy(isSyncing = false) }
+                }
             }
-            uiStateInternal.update { it.copy(isSyncing = false) }
         }
     }
+
+    /** Called by the Snackbar's auto-dismiss effect so messages don't stick. */
+    fun clearMessage() = uiStateInternal.update { it.copy(message = null) }
 
     /** Single entry point: play a visible song list as the queue. */
     fun playSongs(songs: List<Song>, index: Int) {
@@ -213,4 +238,22 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun dismissMessage() = uiStateInternal.update { it.copy(message = null) }
+
+    // ---------- P1-17: radio (never a dead button: empty mix → message) ----------
+
+    fun startSongRadio(song: Song) = viewModelScope.launch {
+        val count = repository.startRadio(RadioSeed.Song(song.id, song.artist))
+        if (count < 0) flash("Sin música similar para \"${song.title}\"")
+    }
+
+    fun startAlbumRadio(albumId: String) = viewModelScope.launch {
+        val count = repository.startRadio(RadioSeed.Album(albumId))
+        if (count < 0) flash("Sin música similar para este álbum")
+    }
+
+    private suspend fun flash(msg: String) {
+        uiStateInternal.update { it.copy(message = msg) }
+        kotlinx.coroutines.delay(2_500)
+        uiStateInternal.update { state -> if (state.message == msg) state.copy(message = null) else state }
+    }
 }

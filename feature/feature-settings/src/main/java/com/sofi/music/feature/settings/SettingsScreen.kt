@@ -29,7 +29,9 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +47,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +82,7 @@ fun SettingsScreen(
     val accent = LocalAccent.current
     val themeName by viewModel.themeName.collectAsStateWithLifecycle()
     val normalize by viewModel.normalizeVolume.collectAsStateWithLifecycle()
+    val radioAutoplay by viewModel.radioAutoplay.collectAsStateWithLifecycle()
     val cacheLimit by viewModel.cacheLimitMb.collectAsStateWithLifecycle()
     val format by viewModel.downloadFormat.collectAsStateWithLifecycle()
     val highContrast by viewModel.highContrast.collectAsStateWithLifecycle()
@@ -86,6 +90,10 @@ fun SettingsScreen(
     val customColor by viewModel.customBaseColor.collectAsStateWithLifecycle()
     val usedBytes by viewModel.cacheUsedBytes.collectAsStateWithLifecycle()
     val providers by viewModel.providers.collectAsStateWithLifecycle()
+    val serverCapabilities by viewModel.serverCapabilities.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val continuityStatus by viewModel.continuityStatus.collectAsStateWithLifecycle()
+    var showRestoreConfirm by remember { mutableStateOf(false) }
     val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(
@@ -147,6 +155,18 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    // P1-19: detected OpenSubsonic extensions (hidden when the
+                    // server doesn't advertise any — no dead info row).
+                    if (serverCapabilities.names.isNotEmpty()) {
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            "Extensiones: " + serverCapabilities.names.sorted().joinToString(", ") {
+                                com.sofi.music.provider.api.ServerCapabilities.label(it)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    }
                     Spacer(Modifier.size(8.dp))
                     Row(
                         modifier = Modifier
@@ -158,6 +178,75 @@ fun SettingsScreen(
                         Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Agregar servidor", color = accent)
+                    }
+                }
+            }
+
+            // P1-16: continuidad — la confirmación evita pisar una cola local activa.
+            item {
+                Section(title = "Continuidad", icon = Icons.Default.Refresh) {
+                    Text(
+                        "Pausa en un dispositivo y continúa en otro con la misma cola.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (viewModel.hasActiveQueue()) showRestoreConfirm = true
+                                else viewModel.restoreServerQueue()
+                            }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Restaurar cola del servidor", color = accent)
+                            Text(
+                                "Navidrome guarda la cola; Jellyfin ofrece puntos de reanudación.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Text("›", color = accent, style = MaterialTheme.typography.titleLarge)
+                    }
+
+                    if (continuityStatus != null) {
+                        Text(
+                            continuityStatus.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+
+                    if (bookmarks.isNotEmpty()) {
+                        Spacer(Modifier.size(12.dp))
+                        Text("Puntos de reanudación", color = colors.textPrimary)
+                        bookmarks.take(5).forEach { point ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.resumeBookmark(point.songId, point.positionMs) }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        point.title,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        formatPosition(point.positionMs),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                Text("›", color = accent, style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
                     }
                 }
             }
@@ -267,6 +356,26 @@ fun SettingsScreen(
                         Switch(
                             checked = normalize,
                             onCheckedChange = viewModel::setNormalizeVolume,
+                            colors = SwitchDefaults.colors(checkedThumbColor = accent),
+                        )
+                    }
+                    // P1-17: radio autoplay when the queue ends.
+                    Spacer(Modifier.size(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Radio automática", color = colors.textPrimary)
+                            Text(
+                                "Al terminar la cola, sigue con música similar",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = radioAutoplay,
+                            onCheckedChange = viewModel::setRadioAutoplay,
                             colors = SwitchDefaults.colors(checkedThumbColor = accent),
                         )
                     }
@@ -410,6 +519,29 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (showRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRestoreConfirm = false },
+            title = { Text("Reemplazar la cola actual") },
+            text = {
+                Text(
+                    "Tienes una cola en reproducción. ¿Descartarla y cargar la cola guardada en el servidor?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRestoreConfirm = false
+                    viewModel.restoreServerQueue()
+                }) { Text("Restaurar", color = accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreConfirm = false }) {
+                    Text("Cancelar", color = colors.textSecondary)
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -453,3 +585,8 @@ private fun cacheLimitLabel(mb: Int): String =
     if (mb == 0) "Off" else "%.1f GB".format(mb / 1024f)
 
 private fun formatGb(bytes: Long): String = "%.1f GB".format(bytes / (1024f * 1024f * 1024f))
+
+private fun formatPosition(ms: Long): String {
+    val total = ms / 1_000L
+    return "Reanudar en %d:%02d".format(total / 60L, total % 60L)
+}

@@ -13,4 +13,5 @@ enum class PlaybackSource {
     FAVORITES,       // favorite songs list rows on home
     ARTIST,          // artist discography playback
     TOP_RATED,       // top-rated songs list rows on home
+    RADIO,           // P1-17: generated mix (radio/autoplay)
 }

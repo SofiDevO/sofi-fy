@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.providers.DownloadRepository
+import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.ProviderManager
+import com.sofi.music.provider.api.ServerCapabilities
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 
 /** Makes the previously unreachable SettingsStore/DownloadRepository knobs editable. */
 @HiltViewModel
@@ -21,6 +24,7 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsStore,
     private val downloads: DownloadRepository,
     private val providerManager: ProviderManager,
+    private val libraryRepository: LibraryRepository,
 ) : ViewModel() {
 
     // ---------- P0-7: múltiples servidores ----------
@@ -35,10 +39,30 @@ class SettingsViewModel @Inject constructor(
         providerManager.removeProvider(providerId)
     }
 
+    /**
+     * P1-19: OpenSubsonic extensions of the active server. Refreshed whenever
+     * the provider list changes (connect/disconnect/re-auth), so the UI never
+     * shows stale capabilities. Empty for Jellyfin/Local.
+     */
+    private val _serverCapabilities = MutableStateFlow(ServerCapabilities())
+    val serverCapabilities: StateFlow<ServerCapabilities> = _serverCapabilities.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            providerManager.providers.collect {
+                _serverCapabilities.value = libraryRepository.serverCapabilities()
+            }
+        }
+    }
+
     val themeName: StateFlow<String> = settings.observeBaseThemeName()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "Midnight")
 
     val normalizeVolume: StateFlow<Boolean> = settings.observeNormalizeVolume()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    /** P1-17: radio autoplay when the queue ends. */
+    val radioAutoplay: StateFlow<Boolean> = settings.observeRadioAutoplay()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     val cacheLimitMb: StateFlow<Int> = settings.observeCacheLimitMb()
@@ -69,14 +93,64 @@ class SettingsViewModel @Inject constructor(
     private val _cacheUsedBytes = MutableStateFlow(0L)
     val cacheUsedBytes: StateFlow<Long> = _cacheUsedBytes.asStateFlow()
 
+    // ---------- P1-16: continuidad entre dispositivos ----------
+
+    data class ResumePoint(
+        val songId: String,
+        val title: String,
+        val positionMs: Long,
+    )
+
+    private val _bookmarks = MutableStateFlow<List<ResumePoint>>(emptyList())
+    val bookmarks: StateFlow<List<ResumePoint>> = _bookmarks.asStateFlow()
+
+    private val _continuityStatus = MutableStateFlow<String?>(null)
+    val continuityStatus: StateFlow<String?> = _continuityStatus.asStateFlow()
+
+    /** Settings asks for confirmation before overwriting a queue in use. */
+    fun hasActiveQueue(): Boolean = libraryRepository.hasActiveQueue()
+
+    fun refreshBookmarks() = viewModelScope.launch {
+        _bookmarks.value = libraryRepository.getServerBookmarks().mapNotNull { bookmark ->
+            libraryRepository.getSong(bookmark.songId)?.let { song ->
+                ResumePoint(bookmark.songId, song.title, bookmark.positionMs)
+            }
+        }
+    }
+
+    fun restoreServerQueue() = viewModelScope.launch {
+        val restored = libraryRepository.restoreServerQueue()
+        _continuityStatus.value = if (restored >= 0) {
+            "Cola del servidor restaurada ($restored canciones)"
+        } else {
+            "No hay cola guardada en el servidor"
+        }
+    }
+
+    fun resumeBookmark(songId: String, positionMs: Long) = viewModelScope.launch {
+        val ok = libraryRepository.resumeBookmark(songId, positionMs)
+        _continuityStatus.value = if (ok) "Reanudando desde ${formatTime(positionMs)}" else
+            "Esa canción no está en la biblioteca local"
+    }
+
+    private fun formatTime(ms: Long): String {
+        val total = ms / 1_000L
+        return "%d:%02d".format(total / 60L, total % 60L)
+    }
+
     init {
         refreshCacheUsage()
+        refreshBookmarks()
     }
 
     fun setTheme(name: String) = viewModelScope.launch { settings.setBaseThemeName(name) }
 
     fun setNormalizeVolume(enabled: Boolean) =
         viewModelScope.launch { settings.setNormalizeVolume(enabled) }
+
+    /** P1-17: radio autoplay when the queue ends. */
+    fun setRadioAutoplay(enabled: Boolean) =
+        viewModelScope.launch { settings.setRadioAutoplay(enabled) }
 
     fun setDownloadFormat(format: String) =
         viewModelScope.launch { settings.setDefaultDownloadFormat(format) }

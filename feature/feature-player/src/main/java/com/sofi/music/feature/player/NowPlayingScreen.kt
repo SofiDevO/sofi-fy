@@ -47,6 +47,8 @@ import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Person
+
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,6 +69,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,6 +128,10 @@ fun NowPlayingScreen(
     var showArtworkActions by remember { mutableStateOf(false) }
     // P0-19: playlist picker opened from the artwork action sheet.
     var addSongTarget by remember { mutableStateOf<PlayableTrack?>(null) }
+    // P1-17: radio confirmation — never replaces the queue silently.
+    var radioSeed by remember { mutableStateOf<PlayableTrack?>(null) }
+    var radioFailed by remember { mutableStateOf(false) }
+    val radioScope = rememberCoroutineScope()
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -446,6 +454,13 @@ fun NowPlayingScreen(
                     viewModel.toggleFavorite(current.trackId, fav)
                 },
                 com.sofi.music.core.designsystem.components.SheetAction(
+                    "Iniciar radio",
+                    Icons.Default.Radio,
+                ) {
+                    showArtworkActions = false
+                    radioSeed = current
+                },
+                com.sofi.music.core.designsystem.components.SheetAction(
                     "Ir al artista",
                     Icons.Default.Person,
                     enabled = current.artistId != null,
@@ -471,6 +486,43 @@ fun NowPlayingScreen(
                     addSongTarget = current
                 },
             ),
+        )
+    }
+
+    // P1-17: radio confirmation — replacing the queue needs consent.
+    radioSeed?.let { seed ->
+        val dialogAccent = LocalAccent.current
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { radioSeed = null },
+            title = { Text("Iniciar radio") },
+            text = { Text("Reemplazar la cola actual con música similar a \"${seed.title}\"?") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    radioSeed = null
+                    radioScope.launch {
+                        val ok = viewModel.startRadio(seed.trackId)
+                        if (!ok) radioFailed = true
+                    }
+                }) { Text("Iniciar", color = dialogAccent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { radioSeed = null }) {
+                    Text("Cancelar", color = colors.textSecondary)
+                }
+            },
+        )
+    }
+
+    if (radioFailed) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { radioFailed = false },
+            title = { Text("Sin música similar") },
+            text = { Text("No se encontró música para iniciar la radio.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { radioFailed = false }) {
+                    Text("OK", color = accent)
+                }
+            },
         )
     }
 

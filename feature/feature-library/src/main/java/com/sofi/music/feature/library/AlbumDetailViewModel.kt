@@ -141,6 +141,18 @@ class AlbumDetailViewModel @Inject constructor(
         controller.addToQueue(listOf(song.toPlayable()))
     }
 
+    /**
+     * P1-17: radio seeded by a track (song menu) or by this album
+     * (cover menu). True = queue replaced.
+     */
+    suspend fun startSongRadio(song: Song): Boolean =
+        repository.startRadio(
+            com.sofi.music.provider.api.RadioSeed.Song(song.id, song.artist),
+        ) >= 0
+
+    suspend fun startAlbumRadio(): Boolean =
+        repository.startRadio(com.sofi.music.provider.api.RadioSeed.Album(albumId)) >= 0
+
     /** P0-65: append every track of this album to the current queue. */
     fun addAlbumToQueue() {
         viewModelScope.launch {

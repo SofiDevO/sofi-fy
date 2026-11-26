@@ -15,6 +15,13 @@ interface MusicProvider {
 
     suspend fun authenticate(credentials: ProviderCredentials): Result<Unit>
     suspend fun validateConnection(): Result<Boolean>
+
+    /**
+     * P1-19: OpenSubsonic extensions detected at authentication time. Empty by
+     * default (Jellyfin/Local don't expose them). Never call an optional
+     * endpoint without checking this first; fall back instead.
+     */
+    suspend fun capabilities(): ServerCapabilities = ServerCapabilities()
     suspend fun getAlbums(): Result<List<Album>>
     suspend fun getArtists(): Result<List<Artist>>
     suspend fun getSongs(): Result<List<Song>>
@@ -30,13 +37,118 @@ interface MusicProvider {
      * call. The default keeps local-only providers simple.
      */
     suspend fun getPlaylistSongs(playlistId: String): Result<List<Song>> = Result.Success(emptyList())
-    suspend fun setFavorite(id: String, favorite: Boolean): Result<Unit>
+
+    /** Kind of favorited item — Subsonic needs `id`/`albumId`/`artistId` per type. */
+    enum class FavoriteKind { SONG, ALBUM, ARTIST }
+
+    /** IDs of favorited items per type, or `null` if the provider doesn't expose them. */
+    data class FavoriteIds(
+        val songs: Set<String> = emptySet(),
+        val albums: Set<String> = emptySet(),
+        val artists: Set<String> = emptySet(),
+    )
+
+    suspend fun setFavorite(id: String, favorite: Boolean, kind: FavoriteKind = FavoriteKind.SONG): Result<Unit>
+
+    /**
+     * Favorite IDs per type, as reported by the server. Default `null` = provider
+     * doesn't expose favorites (e.g. LocalProvider). Used by [syncProvider] to
+     * restore favorites after reinstall.
+     */
+    suspend fun getFavoriteIds(): Result<FavoriteIds?> = Result.Success(null)
+
     suspend fun getArtist(id: String): Result<Artist>
     suspend fun getGenres(): Result<List<Genre>> = Result.Success(emptyList())
     suspend fun setRating(id: String, rating: Int): Result<Unit> =
         Result.Error(NotImplementedError("setRating"))
     suspend fun scrobble(songId: String): Result<Unit> = Result.Success(Unit)
+
+    /**
+     * P0-76: sesión de reproducción (Jellyfin Sessions/Playing*). Sirve para
+     * "Now Playing" en el dashboard y para la posición de reanudación.
+     * Default no-op: Navidrome reporta vía scrobble y Local no reporta.
+     */
+    suspend fun reportPlaybackStart(songId: String, playSessionId: String): Result<Unit> =
+        Result.Success(Unit)
+
+    suspend fun reportPlaybackProgress(
+        songId: String,
+        playSessionId: String,
+        positionMs: Long,
+        paused: Boolean,
+    ): Result<Unit> = Result.Success(Unit)
+
+    suspend fun reportPlaybackStopped(
+        songId: String,
+        playSessionId: String,
+        positionMs: Long,
+    ): Result<Unit> = Result.Success(Unit)
+
+    // ---- P1-16: continuity across devices ----
+
+    /**
+     * Mirror the local queue to the server so another device can pick it up.
+     * Defaults are no-ops: only Navidrome implements `savePlayQueue`; Jellyfin
+     * has no server queue (its resume points come from [getBookmarks]).
+     */
+    suspend fun savePlayQueue(snapshot: PlayQueueSnapshot): Result<Unit> = Result.Success(Unit)
+
+    /** Server queue, or `null` when the provider has no such concept / none saved. */
+    suspend fun getPlayQueue(): Result<PlayQueueSnapshot?> = Result.Success(null)
+
+    /** Persist a resume position (Navidrome bookmark; Jellyfin updates via playing progress). */
+    suspend fun saveBookmark(songId: String, positionMs: Long): Result<Unit> = Result.Success(Unit)
+
+    /** Resume points reported by the server (Navidrome bookmarks / Jellyfin Resume). */
+    suspend fun getBookmarks(): Result<List<Bookmark>> = Result.Success(emptyList())
+
+    suspend fun deleteBookmark(songId: String): Result<Unit> = Result.Success(Unit)
+
+    // ---- P1-18: server-driven lists ----
+
+    /** Sorts for server-generated album lists (Home sections, genre/year...). */
+    enum class AlbumSort { NEWEST, RECENT, FREQUENT, HIGHEST, RANDOM }
+
+    /**
+     * Albums in server order (newest / most played / random...). Defaults to
+     * empty: Local has no server and Home stays cache-first by design.
+     * [genre]/[year] scope `byGenre`/`byYear` where the server supports it.
+     */
+    suspend fun getAlbumsSorted(
+        sort: AlbumSort,
+        limit: Int = 25,
+        genre: String? = null,
+        year: Int? = null,
+    ): Result<List<Album>> = Result.Success(emptyList())
+
+    /** Server-computed top songs of an artist (Last.fm / play counts). */
+    suspend fun getTopSongsOfArtist(artistId: String, limit: Int = 10): Result<List<Song>> =
+        Result.Success(emptyList())
+
+    /** Songs of a genre straight from the server (large-library escape hatch). */
+    suspend fun getSongsByGenre(genreName: String, limit: Int = 100): Result<List<Song>> =
+        Result.Success(emptyList())
+
+    // ---- P1-17: radio / autoplay ----
+
+    /**
+     * Tracks similar to [seed] for radio ("Iniciar radio"). Defaults to empty:
+     * providers without support stay silent and the repository falls back to
+     * a local weighted shuffle. Callers must never show a dead button — check
+     * for an empty result and hide the action instead.
+     */
+    suspend fun getRadio(seed: RadioSeed, limit: Int = 25): Result<List<Song>> =
+        Result.Success(emptyList())
+
     suspend fun getStreamUrl(songId: String): Result<String>
+
+    /**
+     * P1-19: URL for a stream that must start at [positionMs]. Default ignores
+     * the offset; Navidrome uses `stream?timeOffset=` when it advertises
+     * `transcodeOffset` (seeking in transcoded streams).
+     */
+    suspend fun getStreamUrlAt(songId: String, positionMs: Long): Result<String> =
+        getStreamUrl(songId)
 
     /**
      * URL that forces transcoding to [format] server-side (Subsonic

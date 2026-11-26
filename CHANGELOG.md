@@ -4,6 +4,20 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.1.0 — 2026-11-26
+
+Lote de sincronización servidor + radio + listas del servidor:
+
+- **P0-73** · Favoritos con fuente de verdad en el servidor (restore tras reinstalar).
+- **P0-74** · Auth Navidrome por API key cuando el servidor la expone.
+- **P0-75** · Compatibilidad Jellyfin 12 (endpoints y DTOs nuevos).
+- **P0-76** · Playback Jellyfin (resume, transcodificación, letras).
+- **P1-16** · Continuidad de reproducción (cola del servidor, `saveQueue`/`restoreQueue`).
+- **P1-17** · Radio y autoplay (`getSimilarSongs2`/`InstantMix` + fallback local, `radio_autoplay`).
+- **P1-18** · Listas del servidor (`getAlbumsSorted`, `getTopSongsOfArtist`, `getSongsByGenre`; "Populares" en artista).
+- **P1-19** · Capacidades OpenSubsonic (`getOpenSubsonicExtensions` al autenticar, `formPost` para playlists grandes, `transcodeOffset` en seeks, `getTopSongs?id=`).
+- **QA Biblioteca** · Descargas reubicadas a la landing + descarga por pista; toggle grid/lista real en Pistas; refresh con timeout de 30 s y auto-descarte del mensaje (sin loader pegado).
+
 ## v1.0.9 — 2026-11-26
 
 ### P0-72 · Notificación: fondo con color de acento

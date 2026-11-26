@@ -54,6 +54,20 @@ class GenreDetailViewModel @Inject constructor(
 
     fun addToQueue(song: Song) = controller.addToQueue(listOf(song.toPlayable()))
 
+    /**
+     * P1-17: radio seeded by this genre (song menus use the song seed).
+     * Returns false when nothing found (queue untouched).
+     */
+    suspend fun startGenreRadio(): Boolean =
+        repository.startRadio(
+            com.sofi.music.provider.api.RadioSeed.Genre(genreName),
+        ) >= 0
+
+    suspend fun startSongRadio(song: Song): Boolean =
+        repository.startRadio(
+            com.sofi.music.provider.api.RadioSeed.Song(song.id, song.artist),
+        ) >= 0
+
     fun toggleFavorite(song: Song) {
         viewModelScope.launch { repository.toggleFavorite(song.id, !song.isFavorite) }
     }

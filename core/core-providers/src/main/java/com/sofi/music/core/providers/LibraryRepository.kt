@@ -6,16 +6,24 @@ import com.sofi.music.core.database.dao.PlaylistDao
 import com.sofi.music.core.database.mapper.remotePart
 import com.sofi.music.core.database.mapper.toDomain
 import com.sofi.music.core.database.mapper.toEntity
+import com.sofi.music.core.media.PlaybackController
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.Genre
+import com.sofi.music.core.model.PlaybackSource
+import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.model.Provider
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SortOption
 import com.sofi.music.core.model.SortOrder
+import com.sofi.music.core.model.toPlayable
+import com.sofi.music.provider.api.Bookmark
 import com.sofi.music.provider.api.MusicProvider
+import com.sofi.music.provider.api.PlayQueueSnapshot
+import com.sofi.music.provider.api.RadioSeed
 import com.sofi.music.provider.api.SearchResult
+import com.sofi.music.provider.api.ServerCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -51,6 +59,7 @@ class LibraryRepository @Inject constructor(
     private val dao: LibraryDao,
     private val playlistDao: PlaylistDao,
     private val providerManager: ProviderManager,
+    private val playbackController: PlaybackController,
 ) {
 
     // ---------- Reactive reads (Room, cache-first) ----------
@@ -223,6 +232,13 @@ class LibraryRepository @Inject constructor(
         val artists = (artistsResult as Result.Success).data
         val songsFromEndpoint = (songsResult as Result.Success).data
 
+        // Server favorite IDs as the source of truth for sync (restores after reinstall).
+        // Providers that don't expose favorites return `null` → keep local Room values.
+        val favoriteIds: MusicProvider.FavoriteIds? = (instance.getFavoriteIds() as? Result.Success)?.data
+        val favoriteSongs = favoriteIds?.songs ?: emptySet()
+        val favoriteAlbums = favoriteIds?.albums ?: emptySet()
+        val favoriteArtists = favoriteIds?.artists ?: emptySet()
+
         // Detailed songs (albums carry their tracks)
         val detailedSongs = albums.mapNotNull {
             (instance.getAlbum(it.id) as? Result.Success)?.data?.songs
@@ -230,33 +246,37 @@ class LibraryRepository @Inject constructor(
 
         val freshSongs = distinctBy(songsFromEndpoint, detailedSongs) { it.id }
 
-        // Merge local stats/favorites/ratings before replacing rows. Subsonic's
-        // artist index has no starred flag, so artist favorites must come from
-        // Room or they would be wiped on every sync (UC-06).
+        // Merge local stats/favorites/ratings before replacing rows.
         val mergedSongs = freshSongs.map { fresh ->
             val old = dao.getSong(fresh.id)?.toDomain()
+            val serverFavorite = fresh.id.remotePart() in favoriteSongs
             if (old != null) {
                 fresh.copy(
                     playCount = old.playCount.coerceAtLeast(fresh.playCount),
                     lastPlayed = old.lastPlayed ?: fresh.lastPlayed,
                     rating = fresh.rating ?: old.rating,
-                    isFavorite = fresh.isFavorite || old.isFavorite,
+                    isFavorite = serverFavorite || fresh.isFavorite || old.isFavorite,
                 )
-            } else fresh
+            } else fresh.copy(isFavorite = serverFavorite)
         }
         val mergedAlbums = albums.map { fresh ->
             val old = dao.getAlbum(fresh.id)?.toDomain()
+            val serverFavorite = fresh.id.remotePart() in favoriteAlbums
             if (old != null) {
                 fresh.copy(
                     rating = fresh.rating ?: old.rating,
-                    isFavorite = fresh.isFavorite || old.isFavorite,
+                    isFavorite = serverFavorite || fresh.isFavorite || old.isFavorite,
                 )
-            } else fresh
+            } else fresh.copy(isFavorite = serverFavorite)
         }
         val mergedArtists = artists.map { fresh ->
             val old = dao.getArtist(fresh.id)?.toDomain()
             // V1.1-1: preserve the cached biography (the index carries none).
-            if (old != null) fresh.copy(isFavorite = old.isFavorite, biography = fresh.biography ?: old.biography) else fresh
+            val serverFavorite = fresh.id.remotePart() in favoriteArtists
+            if (old != null) fresh.copy(
+                isFavorite = serverFavorite || old.isFavorite,
+                biography = fresh.biography ?: old.biography,
+            ) else fresh.copy(isFavorite = serverFavorite)
         }
 
         dao.deleteAlbumsOfProvider(provider.id)
@@ -292,17 +312,17 @@ class LibraryRepository @Inject constructor(
 
     suspend fun toggleFavorite(songId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         dao.setSongFavorite(songId, favorite)
-        instanceForId(songId)?.setFavorite(songId, favorite)
+        instanceForId(songId)?.setFavorite(songId, favorite, MusicProvider.FavoriteKind.SONG)
     }
 
     suspend fun toggleAlbumFavorite(albumId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         dao.setAlbumFavorite(albumId, favorite)
-        instanceForId(albumId)?.setFavorite(albumId, favorite)
+        instanceForId(albumId)?.setFavorite(albumId, favorite, MusicProvider.FavoriteKind.ALBUM)
     }
 
     suspend fun toggleArtistFavorite(artistId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         dao.setArtistFavorite(artistId, favorite)
-        instanceForId(artistId)?.setFavorite(artistId, favorite)
+        instanceForId(artistId)?.setFavorite(artistId, favorite, MusicProvider.FavoriteKind.ARTIST)
     }
 
     suspend fun setRating(songId: String, rating: Int?) = withContext(Dispatchers.IO) {
@@ -324,11 +344,240 @@ class LibraryRepository @Inject constructor(
         instanceForId(songId)?.scrobble(songId)
     }
 
-    suspend fun getStreamUrl(song: Song): Result<String> {
+    /** P0-76: live session reporting (no-ops for providers without support). */
+    suspend fun reportPlaybackStart(songId: String, playSessionId: String) {
+        instanceForId(songId)?.reportPlaybackStart(songId, playSessionId)
+    }
+
+    suspend fun reportPlaybackProgress(
+        songId: String,
+        playSessionId: String,
+        positionMs: Long,
+        paused: Boolean,
+    ) {
+        instanceForId(songId)?.reportPlaybackProgress(songId, playSessionId, positionMs, paused)
+    }
+
+    suspend fun reportPlaybackStopped(songId: String, playSessionId: String, positionMs: Long) {
+        instanceForId(songId)?.reportPlaybackStopped(songId, playSessionId, positionMs)
+    }
+
+    // ---------- P1-16: continuity across devices ----------
+
+    /** Server queue resolved to tracks already cached in Room. */
+    data class ServerQueue(
+        val tracks: List<PlayableTrack>,
+        val currentTrackId: String?,
+        val positionMs: Long,
+    )
+
+    /** Last snapshot successfully mirrored — avoids one HTTP call per transition. */
+    private var lastSavedQueueSignature: String? = null
+
+    private fun activeServerProvider(): MusicProvider? = providerManager.providers.value
+        .firstOrNull {
+            it.provider.type == ProviderType.NAVIDROME || it.provider.type == ProviderType.JELLYFIN
+        }?.instance
+
+    /**
+     * Best-effort mirror of the local queue. Only remote tracks are sent
+     * (Local ids have no meaning on a server), and Jellyfin's default is a
+     * no-op because it has no play-queue endpoint.
+     */
+    suspend fun saveServerQueue(
+        tracks: List<PlayableTrack>,
+        currentTrackId: String?,
+        positionMs: Long,
+    ) = withContext(Dispatchers.IO) {
+        val provider = activeServerProvider() ?: return@withContext
+        val remoteTracks = tracks.filter { it.trackId.startsWith("NAVIDROME_") || it.trackId.startsWith("JELLYFIN_") }
+        if (remoteTracks.isEmpty()) return@withContext
+        val snapshot = PlayQueueSnapshot(
+            songIds = remoteTracks.map { it.trackId },
+            currentSongId = currentTrackId?.takeIf { id -> remoteTracks.any { it.trackId == id } },
+            positionMs = positionMs,
+        )
+        val signature = "${snapshot.songIds.joinToString(",")}|${snapshot.currentSongId}|${positionMs / 1_000L}"
+        if (signature == lastSavedQueueSignature) return@withContext
+        if (provider.savePlayQueue(snapshot) is Result.Success) lastSavedQueueSignature = signature
+    }
+
+    /** Navidrome bookmarks; Jellyfin's resume position is reported by P0-76. */
+    suspend fun saveServerBookmark(songId: String, positionMs: Long) = withContext(Dispatchers.IO) {
+        if (!songId.startsWith("NAVIDROME_")) return@withContext
+        activeServerProvider()?.saveBookmark(songId, positionMs)
+    }
+
+    /** Server resume points, or empty when unsupported / offline / no user data. */
+    suspend fun getServerBookmarks(): List<Bookmark> = withContext(Dispatchers.IO) {
+        (activeServerProvider()?.getBookmarks() as? Result.Success)?.data.orEmpty()
+    }
+
+    /** Used by Settings to confirm before replacing a queue that is in use. */
+    fun hasActiveQueue(): Boolean = playbackController.queue.value.isNotEmpty()
+
+    /** Read-only: the caller decides whether to overwrite an active local queue. */
+    suspend fun loadServerQueue(): ServerQueue? = withContext(Dispatchers.IO) {
+        val provider = activeServerProvider() ?: return@withContext null
+        val snapshot = (provider.getPlayQueue() as? Result.Success)?.data ?: return@withContext null
+        val tracks = snapshot.songIds.mapNotNull { id -> dao.getSong(id)?.toDomain()?.toPlayable() }
+        if (tracks.isEmpty()) return@withContext null
+        val current = snapshot.currentSongId?.takeIf { id -> tracks.any { it.trackId == id } }
+        ServerQueue(tracks, current, snapshot.positionMs)
+    }
+
+    /**
+     * Explicit user action from Settings ("Restaurar cola del servidor"): the
+     * confirmation dialog is the "no pisar una cola local sin preguntar" gate.
+     * Returns the number of restored tracks, or -1 when there is nothing there.
+     */
+    suspend fun restoreServerQueue(): Int {
+        val queue = loadServerQueue() ?: return -1
+        val index = queue.currentTrackId
+            ?.let { id -> queue.tracks.indexOfFirst { it.trackId == id } }
+            ?.takeIf { it >= 0 } ?: 0
+        withContext(Dispatchers.Main) {
+            playbackController.loadMedia(queue.tracks, index, PlaybackSource.RESTORE, queue.positionMs)
+        }
+        lastSavedQueueSignature = null
+        return queue.tracks.size
+    }
+
+    /** Jump straight to a bookmark/resume point (autoplays, like a song tap). */
+    suspend fun resumeBookmark(songId: String, positionMs: Long): Boolean = withContext(Dispatchers.IO) {
+        val track = dao.getSong(songId)?.toDomain()?.toPlayable() ?: return@withContext false
+        withContext(Dispatchers.Main) {
+            playbackController.loadMedia(listOf(track), 0, PlaybackSource.SONG_CLICK, positionMs)
+        }
+        true
+    }
+
+    // ---------- P1-17: radio / autoplay ----------
+
+    /**
+     * Mix seeded by [seed]. Server first (InstantMix / similar / random scoped);
+     * empty or failure → local weighted shuffle (rating ×2 + playCount, favorites
+     * get a bonus) so the action is never dead. Never throws: returns empty only
+     * when the library itself is empty.
+     */
+    suspend fun getRadio(seed: RadioSeed, limit: Int = 25): List<Song> = withContext(Dispatchers.IO) {
+        val seedId = when (seed) {
+            is RadioSeed.Song -> seed.songId
+            is RadioSeed.Album -> seed.albumId
+            is RadioSeed.Artist -> seed.artistId
+            is RadioSeed.Genre -> null
+        }
+        val provider = seedId?.let { instanceForId(it) } ?: activeServerProvider()
+        val remote = provider?.let { (it.getRadio(seed, limit) as? Result.Success)?.data }.orEmpty()
+        if (remote.isNotEmpty()) return@withContext remote.filter { it.id != seedId }.take(limit)
+
+        // Local fallback: weighted shuffle over the cached library.
+        val all = dao.getAllSongs().map { it.toDomain() }.filter { it.id != seedId }
+        if (all.isEmpty()) return@withContext emptyList()
+        val seedSong = seedId?.let { id -> all.firstOrNull { it.id == id } }
+        val pool = when (seed) {
+            // Keep some affinity: same artist/genre first, then everything.
+            is RadioSeed.Artist -> (all.filter { it.artist == seed.name } + all).distinctBy { it.id }
+            is RadioSeed.Genre -> (all.filter { it.genre == seed.name } + all).distinctBy { it.id }
+            is RadioSeed.Album -> seedSong?.let { s ->
+                (all.filter { it.album == s.album } + all).distinctBy { it.id }
+            } ?: all
+            is RadioSeed.Song -> seedSong?.let { s ->
+                (all.filter { it.artist == s.artist || it.genre == s.genre } + all).distinctBy { it.id }
+            } ?: all
+        }
+        pool.shuffled()
+            .sortedByDescending { (it.rating ?: 0) * 2 + minOf(it.playCount, 10) + if (it.isFavorite) 3 else 0 }
+            .take(limit)
+    }
+
+    /**
+     * Explicit "Iniciar radio": replaces the queue with the mix. Returns the
+     * track count, or -1 when there is nothing to play.
+     */
+    suspend fun startRadio(seed: RadioSeed, limit: Int = 25): Int {
+        val songs = getRadio(seed, limit)
+        if (songs.isEmpty()) return -1
+        withContext(Dispatchers.Main) {
+            playbackController.loadMedia(
+                songs.map { it.toPlayable() }, 0, PlaybackSource.RADIO,
+            )
+        }
+        return songs.size
+    }
+
+    // ---------- P1-18: server-driven lists ----------
+
+    /**
+     * Albums in server order. Empty when the provider has no server
+     * (Local) or the fetch fails — callers show local data instead.
+     * The [providerType] selects the server; null = first active server.
+     */
+    suspend fun getServerAlbumsSorted(
+        sort: MusicProvider.AlbumSort,
+        limit: Int = 25,
+        genre: String? = null,
+        year: Int? = null,
+        providerType: ProviderType? = null,
+    ): List<Album> = withContext(Dispatchers.IO) {
+        val provider = providerType
+            ?.let { type -> providerManager.providers.value.firstOrNull { it.provider.type == type }?.instance }
+            ?: activeServerProvider()
+            ?: return@withContext emptyList()
+        (provider.getAlbumsSorted(sort, limit, genre, year) as? Result.Success)?.data.orEmpty()
+    }
+
+    /** "Populares de {artista}" — server-computed, empty when unsupported. */
+    suspend fun getArtistTopSongs(artistId: String, limit: Int = 10): List<Song> =
+        withContext(Dispatchers.IO) {
+            val provider = instanceForId(artistId) ?: return@withContext emptyList()
+            (provider.getTopSongsOfArtist(artistId, limit) as? Result.Success)?.data.orEmpty()
+        }
+
+    /** Genre listing straight from the server (large-library escape hatch). */
+    suspend fun getServerSongsByGenre(genreName: String, limit: Int = 100): List<Song> =
+        withContext(Dispatchers.IO) {
+            val provider = activeServerProvider() ?: return@withContext emptyList()
+            (provider.getSongsByGenre(genreName, limit) as? Result.Success)?.data.orEmpty()
+        }
+
+    /**
+     * Queue exhausted with autoplay on: append a mix seeded by the last track
+     * and keep playing. Best-effort — a failure is silence, never an error.
+     * Tracks already in the queue are skipped.
+     */
+    suspend fun autoplayNext(lastTrackId: String, limit: Int = 25) {
+        val inQueue = withContext(Dispatchers.Main) {
+            playbackController.queue.value.map { it.trackId }.toSet()
+        }
+        val song = withContext(Dispatchers.IO) { dao.getSong(lastTrackId)?.toDomain() }
+        val seed = RadioSeed.Song(lastTrackId, song?.artist)
+        val fresh = getRadio(seed, limit).filter { it.id !in inQueue }
+        if (fresh.isEmpty()) return
+        withContext(Dispatchers.Main) {
+            playbackController.addToQueue(fresh.map { it.toPlayable() })
+            playbackController.seekToNext()
+            playbackController.play()
+        }
+    }
+
+    suspend fun getStreamUrl(song: Song, positionMs: Long = 0): Result<String> {
         val instance = instanceForId(song.id)
             ?: return Result.Error(IllegalStateException("Provider unavailable"))
-        return instance.getStreamUrl(song.id)
+        return if (positionMs > 0) {
+            instance.getStreamUrlAt(song.id, positionMs)
+        } else {
+            instance.getStreamUrl(song.id)
+        }
     }
+
+    /** P1-19: capabilities of the server behind this song (empty if unknown). */
+    suspend fun capabilitiesForSong(songId: String): ServerCapabilities =
+        instanceForId(songId)?.capabilities() ?: ServerCapabilities()
+
+    /** P1-19: capabilities of the first active server (Settings display). */
+    suspend fun serverCapabilities(): ServerCapabilities =
+        activeServerProvider()?.capabilities() ?: ServerCapabilities()
 
     /** Resolve the registered instance whose type matches the id prefix. */
     private fun instanceForId(id: String): MusicProvider? {

@@ -70,6 +70,14 @@ class MusicPlaybackService : MediaSessionService() {
                 runCatching { statsSink.get().onTrackPlayed(songId) }
             }
         }
+        // P1-17: queue consumed → radio autoplay (the sink checks the pref).
+        serviceScope.launch {
+            holder.queueEnded.collect { songId ->
+                runCatching { statsSink.get().onQueueEnded(songId) }
+            }
+        }
+        // P0-76: live session reporting (dashboard Now Playing + resume).
+        observePlaybackReporting()
     }
 
     private fun createNotificationChannel() {
@@ -163,6 +171,75 @@ class MusicPlaybackService : MediaSessionService() {
         val accent: Int?,
         val positionMs: Long,
     )
+
+    // ---------- P0-76: server session reporting ----------
+
+    private var reportSessionId: String? = null
+    private var reportSongId: String? = null
+    private var reportLastPosMs: Long = 0L
+    private var reportWasPlaying: Boolean = false
+
+    /**
+     * One stable PlaySessionId per track. Start on track change, Progress
+     * every 15 s while playing (+ paused/resumed flaps), Stopped when the
+     * track is replaced or cleared. Natural completion is NOT stopped here —
+     * it goes through scrobble → markPlayed (single counting path).
+     * Everything is fire-and-forget: reporting never blocks playback.
+     */
+    private fun observePlaybackReporting() {
+        serviceScope.launch {
+            holder.nowPlaying.collect { track ->
+                val prevId = reportSongId
+                val prevSession = reportSessionId
+                if (track == null) {
+                    // Queue ended / cleared / manual stop: close the session.
+                    if (prevId != null && prevSession != null) {
+                        runCatching {
+                            statsSink.get().onPlaybackStopped(prevId, prevSession, reportLastPosMs)
+                        }
+                    }
+                    reportSongId = null
+                    reportSessionId = null
+                } else if (track.trackId != prevId) {
+                    // New track (incl. auto-advance): the previous one is
+                    // counted via scrobble → markPlayed, never Stopped here.
+                    reportSongId = track.trackId
+                    val session = java.util.UUID.randomUUID().toString()
+                    reportSessionId = session
+                    reportLastPosMs = 0L
+                    runCatching { statsSink.get().onPlaybackStart(track.trackId, session) }
+                }
+            }
+        }
+        serviceScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(15_000)
+                val id = reportSongId ?: continue
+                val session = reportSessionId ?: continue
+                if (!holder.isPlaying.value) continue
+                val pos = holder.position.value
+                reportLastPosMs = pos
+                runCatching { statsSink.get().onPlaybackProgress(id, session, pos, false) }
+            }
+        }
+        serviceScope.launch {
+            holder.isPlaying.collect { playing ->
+                val was = reportWasPlaying
+                reportWasPlaying = playing
+                val id = reportSongId ?: return@collect
+                val session = reportSessionId ?: return@collect
+                if (was && !playing) {
+                    val pos = holder.position.value
+                    reportLastPosMs = pos
+                    runCatching { statsSink.get().onPlaybackProgress(id, session, pos, true) }
+                } else if (!was && playing) {
+                    val pos = holder.position.value
+                    reportLastPosMs = pos
+                    runCatching { statsSink.get().onPlaybackProgress(id, session, pos, false) }
+                }
+            }
+        }
+    }
 
     // P0-63: progress continuity — the player's sampled position is only used
     // for track changes/seeks; between ticks we advance from elapsed realtime.
