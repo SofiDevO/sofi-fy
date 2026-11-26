@@ -4,7 +4,7 @@
     android:id="@+id/card_root"
     android:layout_width="match_parent"
     android:layout_height="72dp"
-    android:background="@drawable/notification_bg_card">
+    android:background="@drawable/notification_card_light">
 
     <!-- Enlarged + downsampled-blurred cover at the right edge (Symfonium look). -->
     <ImageView

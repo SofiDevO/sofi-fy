@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- P0-63: expanded Symfonium-style card — blurred cover, transport, thin bar. -->
+<!-- P0-63/P0-71: expanded Symfonium-style card — blurred cover, transport,
+     themed playhead pinned to the bottom. FIXED height: on Android 10-12 the
+     wrap_content + match_parent cover stretched the card to the notification's
+     AT_MOST limit (~200dp), producing the giant empty white card. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/card_root"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@drawable/notification_bg_card">
+    android:layout_height="92dp"
+    android:background="@drawable/notification_card_light">
 
+    <!-- Enlarged + downsampled-blurred cover at the right edge (Symfonium look). -->
     <ImageView
         android:id="@+id/cover_bg"
         android:layout_width="160dp"
@@ -16,12 +20,13 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="76dp"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -96,12 +101,30 @@
                 android:src="@drawable/ic_media_stop" />
         </LinearLayout>
 
-        <ProgressBar
-            android:id="@+id/progress"
-            style="?android:attr/progressBarStyleHorizontal"
+        <!-- P0-71: two playheads, one per card theme; only one is made
+             visible (the system default bar colors were invisible on the
+             light card). -->
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:max="1000"
-            android:progress="0" />
+            android:layout_height="3dp">
+
+            <ProgressBar
+                android:id="@+id/progress_light"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:max="1000"
+                android:progress="0"
+                android:progressDrawable="@drawable/notification_progress_light" />
+
+            <ProgressBar
+                android:id="@+id/progress_dark"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:max="1000"
+                android:progress="0"
+                android:progressDrawable="@drawable/notification_progress_dark" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>

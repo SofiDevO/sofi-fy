@@ -229,22 +229,32 @@ class MusicPlaybackService : MediaSessionService() {
         return android.graphics.Bitmap.createScaledBitmap(small, bitmap.width, bitmap.height, true)
     }
 
+    /** P0-71: dark card when the accent is light (Symfonium-style). */
+    private fun isDarkCard(accent: Int): Boolean =
+        androidx.core.graphics.ColorUtils.calculateLuminance(accent) > 0.5f
+
     /**
-     * P0-63: dynamic card theme (Symfonium-style). Light artwork → dark card
-     * with light text; dark artwork → light card with dark text. The accent
-     * stays on the edge strip, play icon and progress bar.
+     * P0-63/P0-71: dynamic card theme (Symfonium-style). Light artwork → dark
+     * card with light text; dark artwork → light card with dark text. The
+     * accent stays on the edge strip and transport icons. The background is
+     * swapped via setBackgroundResource: setBackgroundColor (P0-63) replaced
+     * the rounded drawable with a square ColorDrawable, and on Android 10-12
+     * that flat fill read as a static white slab.
      */
     private fun applyCardTheme(views: android.widget.RemoteViews, accent: Int) {
-        val luminance = androidx.core.graphics.ColorUtils.calculateLuminance(accent)
-        val darkCard = luminance > 0.5f
-        val bg = if (darkCard) 0xFF17171A.toInt() else 0xFFF1F1F1.toInt()
+        val darkCard = isDarkCard(accent)
         val titleColor = if (darkCard) 0xFFF2F2F2.toInt() else 0xFF1A1A1A.toInt()
         val subtitleColor = if (darkCard) 0xFFBFBFBF.toInt() else 0xFF666666.toInt()
-        views.setInt(R.id.card_root, "setBackgroundColor", bg)
+        views.setInt(
+            R.id.card_root,
+            "setBackgroundResource",
+            if (darkCard) R.drawable.notification_card_dark else R.drawable.notification_card_light,
+        )
         views.setTextColor(R.id.title, titleColor)
         views.setTextColor(R.id.artist, subtitleColor)
         val iconTint = if (darkCard) titleColor else subtitleColor
-        listOf(R.id.btn_prev, R.id.btn_toggle, R.id.btn_next, R.id.btn_stop).forEach { id ->
+        // btn_stop only exists in the big layout; it is tinted there (P0-71).
+        listOf(R.id.btn_prev, R.id.btn_toggle, R.id.btn_next).forEach { id ->
             views.setInt(id, "setColorFilter", iconTint)
         }
     }
@@ -303,10 +313,6 @@ class MusicPlaybackService : MediaSessionService() {
             // Keep lock-screen media controls alive via the session token,
             // without the decorated template's extra action row. No setColor:
             // it painted a solid accent wash instead of the glass gradient.
-            .setCustomContentView(buildCompactView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover))
-            .setCustomBigContentView(
-                buildBigView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover, positionMs, durationMs),
-            )
 
         runCatching {
             mediaSession?.platformToken?.let { token ->
@@ -359,6 +365,12 @@ class MusicPlaybackService : MediaSessionService() {
     ): android.widget.RemoteViews {
         val views = android.widget.RemoteViews(packageName, R.layout.notification_player_big)
         applyCardTheme(views, accent)
+        // btn_stop exists only in this layout (P0-71).
+        views.setInt(
+            R.id.btn_stop,
+            "setColorFilter",
+            if (isDarkCard(accent)) 0xFFF2F2F2.toInt() else 0xFF1A1A1A.toInt(),
+        )
         views.setTextViewText(R.id.title, track.title)
         views.setTextViewText(R.id.artist, track.artist)
         views.setInt(R.id.accent_strip, "setColorFilter", accent)
@@ -377,13 +389,25 @@ class MusicPlaybackService : MediaSessionService() {
         views.setOnClickPendingIntent(R.id.btn_toggle, servicePendingIntent(ACTION_TOGGLE_PLAYBACK, 12))
         views.setOnClickPendingIntent(R.id.btn_next, servicePendingIntent(ACTION_NEXT, 13))
         views.setOnClickPendingIntent(R.id.btn_stop, servicePendingIntent(ACTION_STOP, 14))
-        // Thin determinate bar; no thumb pin by design.
+        // P0-71: thin determinate playhead — two themed bars, only the one
+        // matching the card theme is visible (the system default colors were
+        // invisible on the light card: "no playhead" on Android 10-12).
+        val darkCard = isDarkCard(accent)
         if (durationMs > 0) {
             val progress = ((positionMs.toFloat() / durationMs) * 1000).toInt().coerceIn(0, 1000)
-            views.setProgressBar(R.id.progress, 1000, progress, false)
-            views.setViewVisibility(R.id.progress, android.view.View.VISIBLE)
+            views.setProgressBar(R.id.progress_light, 1000, progress, false)
+            views.setProgressBar(R.id.progress_dark, 1000, progress, false)
+            views.setViewVisibility(
+                R.id.progress_light,
+                if (darkCard) android.view.View.GONE else android.view.View.VISIBLE,
+            )
+            views.setViewVisibility(
+                R.id.progress_dark,
+                if (darkCard) android.view.View.VISIBLE else android.view.View.GONE,
+            )
         } else {
-            views.setViewVisibility(R.id.progress, android.view.View.INVISIBLE)
+            views.setViewVisibility(R.id.progress_light, android.view.View.GONE)
+            views.setViewVisibility(R.id.progress_dark, android.view.View.GONE)
         }
         return views
     }
