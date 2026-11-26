@@ -65,6 +65,13 @@ val LocalPlayerBottomPadding: ProvidableCompositionLocal<Dp> =
     compositionLocalOf { 0.dp }
 
 /**
+ * V1.1-3: global animations switch (UC-09). When false, marquees stay static,
+ * equalizer bars render frozen mid-state and animated transitions snap.
+ */
+val LocalAnimationsEnabled: ProvidableCompositionLocal<Boolean> =
+    staticCompositionLocalOf { true }
+
+/**
  * Optional Haze state for real backdrop blur (Fase 7). Provided by the app
  * shell; GlassSurface only consumes it when `blurBackdrop = true`, so cards
  * inside scrolling lists never pay the rendering cost.
@@ -96,6 +103,7 @@ fun SoFiTheme(
     customBaseColor: Color? = null,
     accent: Color = DefaultAccent,
     glassSettings: GlassSettings = GlassSettings(),
+    animationsEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val colors = BaseThemeColors(
@@ -122,6 +130,7 @@ fun SoFiTheme(
         LocalAccent provides accent,
         LocalBaseThemeColors provides colors,
         LocalGlassSettings provides glassSettings,
+        LocalAnimationsEnabled provides animationsEnabled,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

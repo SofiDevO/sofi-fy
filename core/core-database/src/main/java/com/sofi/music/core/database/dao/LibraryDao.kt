@@ -168,6 +168,10 @@ interface LibraryDao {
     @Query("UPDATE artists SET isFavorite = :favorite WHERE id = :artistId")
     suspend fun setArtistFavorite(artistId: String, favorite: Boolean)
 
+    /** V1.1-1: cache the server biography fetched on demand. */
+    @Query("UPDATE artists SET biography = :biography WHERE id = :artistId")
+    suspend fun setArtistBiography(artistId: String, biography: String?)
+
     @Query("UPDATE songs SET rating = :rating WHERE id = :songId")
     suspend fun setSongRating(songId: String, rating: Int?)
 

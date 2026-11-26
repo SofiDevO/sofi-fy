@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.theme.InterFontFamily
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import kotlinx.coroutines.delay
 
@@ -91,6 +94,13 @@ fun LyricsScreen(
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     val listState = rememberLazyListState()
+
+    // P0-66: keep the device awake while lyrics are visible; released on close.
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
 
     val lines: List<Pair<Long, String>> = remember(lyrics) {
         val current = lyrics ?: return@remember emptyList<Pair<Long, String>>()
@@ -257,23 +267,33 @@ private fun LyricsList(
             val isPast = index < currentIndex
 
             // GPU-accelerated transitions for scale and opacity.
+            // V1.1-3: snap to targets when animations are disabled.
+            val animationsEnabled = LocalAnimationsEnabled.current
             val targetScale = if (isActive) 1.05f else 1.0f
-            val scale by animateFloatAsState(
-                targetValue = targetScale,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                label = "lineScale",
-            )
+            val scale by if (animationsEnabled) {
+                animateFloatAsState(
+                    targetValue = targetScale,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                    label = "lineScale",
+                )
+            } else {
+                remember(targetScale) { mutableFloatStateOf(targetScale) }
+            }
 
             val targetAlpha = when {
                 isActive -> 1.0f
                 isPast -> 0.7f
                 else -> 0.45f
             }
-            val alpha by animateFloatAsState(
-                targetValue = targetAlpha,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy),
-                label = "lineAlpha",
-            )
+            val alpha by if (animationsEnabled) {
+                animateFloatAsState(
+                    targetValue = targetAlpha,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy),
+                    label = "lineAlpha",
+                )
+            } else {
+                remember(targetAlpha) { mutableFloatStateOf(targetAlpha) }
+            }
 
             // Progressive blur for future lines (closer = less blur).
             val targetBlur = if (!isActive && !isPast) {

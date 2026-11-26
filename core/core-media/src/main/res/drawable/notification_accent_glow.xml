@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P0-63: white radial glow; tinted with the track accent + low alpha. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:gradientRadius="240dp"
+        android:centerColor="#FFFFFFFF"
+        android:endColor="#00FFFFFF"
+        android:type="radial" />
+</shape>

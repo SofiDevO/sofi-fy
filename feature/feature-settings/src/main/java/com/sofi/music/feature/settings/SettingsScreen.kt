@@ -79,6 +79,7 @@ fun SettingsScreen(
     val cacheLimit by viewModel.cacheLimitMb.collectAsStateWithLifecycle()
     val format by viewModel.downloadFormat.collectAsStateWithLifecycle()
     val highContrast by viewModel.highContrast.collectAsStateWithLifecycle()
+    val animationsEnabled by viewModel.animationsEnabled.collectAsStateWithLifecycle()
     val customColor by viewModel.customBaseColor.collectAsStateWithLifecycle()
     val usedBytes by viewModel.cacheUsedBytes.collectAsStateWithLifecycle()
     val providers by viewModel.providers.collectAsStateWithLifecycle()
@@ -344,6 +345,26 @@ fun SettingsScreen(
                         Switch(
                             checked = highContrast,
                             onCheckedChange = viewModel::setHighContrast,
+                            colors = SwitchDefaults.colors(checkedThumbColor = accent),
+                        )
+                    }
+                    // V1.1-3: global animations switch (UC-09).
+                    Spacer(Modifier.size(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Animaciones", color = colors.textPrimary)
+                            Text(
+                                "Marquesinas, ecualizador y transiciones de letras.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = animationsEnabled,
+                            onCheckedChange = viewModel::setAnimationsEnabled,
                             colors = SwitchDefaults.colors(checkedThumbColor = accent),
                         )
                     }

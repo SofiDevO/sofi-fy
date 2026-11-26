@@ -242,7 +242,8 @@ class JellyfinProvider(
         name = Name,
         albumCount = ChildCount ?: 0,
         songCount = 0,
-        biography = null,
+        // V1.1-1: Jellyfin exposes the artist bio as Overview, like albums.
+        biography = Overview?.takeIf { it.isNotBlank() },
         imageUrl = client.imageUrl(Id, imageTags?.get("Primary")),
         coverArtUrl = client.imageUrl(Id, imageTags?.get("Primary")),
         isFavorite = UserData?.IsFavorite == true,

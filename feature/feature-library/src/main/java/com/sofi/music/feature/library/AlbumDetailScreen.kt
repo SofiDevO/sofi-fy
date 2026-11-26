@@ -85,6 +85,7 @@ fun AlbumDetailScreen(
         songs.groupBy { it.discNumber ?: 1 }.toSortedMap()
     }
     val moreAlbums by viewModel.moreAlbums.collectAsStateWithLifecycle()
+    val suggestedAlbums by viewModel.suggestedAlbums.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
     var actionSong by remember { mutableStateOf<Song?>(null) }
@@ -347,6 +348,55 @@ fun AlbumDetailScreen(
                 }
             }
 
+            // ---- Suggested albums (P0-67: same genre, other artists) ----
+            if (suggestedAlbums.isNotEmpty()) {
+                item(key = "suggested-header") {
+                    Text(
+                        "Álbumes sugeridos",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = LocalBaseThemeColors.current.textPrimary,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                    )
+                }
+                item(key = "suggested-carousel") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(suggestedAlbums, key = { it.id }) { other ->
+                            Column(
+                                modifier = Modifier
+                                    .width(130.dp)
+                                    .clickable { onAlbumClick(other.id) },
+                            ) {
+                                CoverImage(
+                                    url = other.coverArtUrl,
+                                    contentDescription = other.name,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(12.dp)),
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    other.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = LocalBaseThemeColors.current.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    other.year?.toString() ?: other.artist,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LocalBaseThemeColors.current.textSecondary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // ---- About ----
             item(key = "about") {
                 Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
@@ -408,13 +458,36 @@ fun AlbumDetailScreen(
             title = state.album?.name ?: "",
             onDismissRequest = { showCoverMenu = false },
             actions = listOf(
-                SheetAction("Descargar álbum", Icons.Default.Download) {
+                SheetAction("Ver álbum", Icons.Default.Album) { showCoverMenu = false },
+                SheetAction("Reproducir", Icons.Default.PlayArrow) {
                     showCoverMenu = false
-                    onDownloadAlbum()
+                    viewModel.playAt(0)
+                },
+                SheetAction("Reproducción aleatoria", Icons.Default.Shuffle) {
+                    showCoverMenu = false
+                    viewModel.shufflePlay()
+                },
+                SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
+                    showCoverMenu = false
+                    viewModel.addAlbumToQueue()
                 },
                 SheetAction("Agregar a playlist", Icons.AutoMirrored.Filled.QueueMusic) {
                     showCoverMenu = false
                     addAlbumTarget = true
+                },
+                SheetAction("Descargar álbum", Icons.Default.Download) {
+                    showCoverMenu = false
+                    onDownloadAlbum()
+                },
+                SheetAction(
+                    if (state.album?.isFavorite == true) "Quitar de favoritos" else "Añadir a favoritos",
+                    if (state.album?.isFavorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                ) {
+                    viewModel.toggleFavorite()
+                },
+                SheetAction("Ir al artista", Icons.Default.Person) {
+                    showCoverMenu = false
+                    state.album?.artistId?.let(onArtistClick)
                 },
             ),
         )

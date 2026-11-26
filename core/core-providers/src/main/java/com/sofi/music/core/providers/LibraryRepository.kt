@@ -166,6 +166,18 @@ class LibraryRepository @Inject constructor(
         }
     }
 
+    /** V1.1-1: fetch the server biography once and cache it in Room (no-op when present). */
+    suspend fun refreshArtistBiography(artistId: String): String? = withContext(Dispatchers.IO) {
+        val entity = dao.getArtist(artistId) ?: return@withContext null
+        if (!entity.biography.isNullOrBlank()) return@withContext entity.biography
+        val provider = providerManager.instanceFor(entity.providerId) ?: return@withContext null
+        val bio = (provider.getArtist(entity.remoteId) as? Result.Success)?.data?.biography
+            ?.takeIf { it.isNotBlank() }
+            ?: return@withContext null
+        dao.setArtistBiography(artistId, bio)
+        bio
+    }
+
     suspend fun getSong(songId: String): Song? = withContext(Dispatchers.IO) {
         dao.getSong(songId)?.toDomain()
     }
@@ -243,7 +255,8 @@ class LibraryRepository @Inject constructor(
         }
         val mergedArtists = artists.map { fresh ->
             val old = dao.getArtist(fresh.id)?.toDomain()
-            if (old != null) fresh.copy(isFavorite = old.isFavorite) else fresh
+            // V1.1-1: preserve the cached biography (the index carries none).
+            if (old != null) fresh.copy(isFavorite = old.isFavorite, biography = fresh.biography ?: old.biography) else fresh
         }
 
         dao.deleteAlbumsOfProvider(provider.id)

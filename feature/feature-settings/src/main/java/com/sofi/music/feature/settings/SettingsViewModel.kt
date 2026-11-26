@@ -54,6 +54,10 @@ class SettingsViewModel @Inject constructor(
     val highContrast: StateFlow<Boolean> = settings.observeHighContrast()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** V1.1-3: global animations switch (UC-09). */
+    val animationsEnabled: StateFlow<Boolean> = settings.observeAnimationsEnabled()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     /** ARGB background used by the Custom base theme. */
     val customBaseColor: StateFlow<Long> = settings.observeCustomBaseColor()
         .stateIn(
@@ -84,6 +88,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setHighContrast(enabled: Boolean) = viewModelScope.launch {
         settings.setHighContrast(enabled)
+    }
+
+    /** V1.1-3: global animations switch (UC-09). */
+    fun setAnimationsEnabled(enabled: Boolean) = viewModelScope.launch {
+        settings.setAnimationsEnabled(enabled)
     }
 
     fun setCustomBaseColor(argb: Long) = viewModelScope.launch {

@@ -80,7 +80,10 @@ class NavidromeProvider(
         }
 
     override suspend fun getArtist(id: String): Result<Artist> = resultOf {
-        client.getArtist(remoteId(id))?.toDomain(providerId) ?: error("Artist not found")
+        val artist = client.getArtist(remoteId(id))?.toDomain(providerId) ?: error("Artist not found")
+        // V1.1-1: biography comes from getArtistInfo2 (same call as similars).
+        val bio = client.getArtistInfo2(remoteId(id))?.biography?.takeIf { it.isNotBlank() }
+        if (bio != null) artist.copy(biography = bio) else artist
     }
 
     override suspend fun search(query: String): Result<SearchResult> = resultOf {

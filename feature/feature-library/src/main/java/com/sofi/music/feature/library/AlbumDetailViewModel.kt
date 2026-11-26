@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -57,6 +58,23 @@ class AlbumDetailViewModel @Inject constructor(
 
     /** P0-31: current track from the player, used for the active-row indicator. */
     val nowPlaying: StateFlow<PlayableTrack?> = controller.nowPlaying
+
+    /**
+     * P0-67: suggested albums from OTHER artists sharing this album's genre.
+     * Hidden when the album has no genre or nothing else matches.
+     */
+    val suggestedAlbums: StateFlow<List<Album>> = combine(
+        repository.observeAlbums(),
+        state,
+    ) { all, current ->
+        val album = current.album ?: return@combine emptyList()
+        val genre = album.genre?.trim()?.takeIf { it.isNotBlank() } ?: return@combine emptyList()
+        all.filter {
+            it.id != album.id &&
+                it.artistId != album.artistId &&
+                it.genre?.equals(genre, ignoreCase = true) == true
+        }.take(10)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
         viewModelScope.launch {
@@ -121,6 +139,14 @@ class AlbumDetailViewModel @Inject constructor(
     /** P1-14: append a song to the current queue. */
     fun addToQueue(song: Song) {
         controller.addToQueue(listOf(song.toPlayable()))
+    }
+
+    /** P0-65: append every track of this album to the current queue. */
+    fun addAlbumToQueue() {
+        viewModelScope.launch {
+            val tracks = repository.observeAlbumWithSongs(albumId).first()?.second.orEmpty()
+            if (tracks.isNotEmpty()) controller.addToQueue(tracks.map { it.toPlayable() })
+        }
     }
 
     fun toggleFavorite() {

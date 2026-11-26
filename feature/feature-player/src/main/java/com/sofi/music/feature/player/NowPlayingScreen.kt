@@ -90,6 +90,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.model.PlayableTrack
@@ -138,10 +139,14 @@ fun NowPlayingScreen(
       var minimizeDrag by remember { mutableFloatStateOf(0f) }
       var minimizeDragging by remember { mutableStateOf(false) }
       val minimizeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
-      val minimizeTranslation by animateFloatAsState(
-          targetValue = if (minimizeDragging) minimizeDrag.coerceAtLeast(0f) else 0f,
-          label = "minimizeTranslation",
-      )
+      val animationsEnabled = LocalAnimationsEnabled.current
+      val minimizeTarget = if (minimizeDragging) minimizeDrag.coerceAtLeast(0f) else 0f
+      // V1.1-3: snap without animation when animations are disabled.
+      val minimizeTranslation by if (animationsEnabled) {
+          animateFloatAsState(targetValue = minimizeTarget, label = "minimizeTranslation")
+      } else {
+          remember(minimizeTarget) { mutableFloatStateOf(minimizeTarget) }
+      }
       Box(
           modifier = Modifier
               .fillMaxSize()
@@ -761,12 +766,22 @@ private fun MarqueeText(
     // overflows the available width, static otherwise. Handles measurement,
     // overflow detection and looping internally (replaces the broken manual
     // implementation whose conditional animateFloat violated Compose rules).
+    // V1.1-3: static text when animations are disabled.
+    val animationsEnabled = LocalAnimationsEnabled.current
     Text(
         text = text,
         style = style,
         color = color,
         maxLines = 1,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
-        modifier = modifier.basicMarquee(iterations = Int.MAX_VALUE),
+        overflow = if (animationsEnabled) {
+            androidx.compose.ui.text.style.TextOverflow.Clip
+        } else {
+            androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        },
+        modifier = if (animationsEnabled) {
+            modifier.basicMarquee(iterations = Int.MAX_VALUE)
+        } else {
+            modifier
+        },
     )
 }

@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.sofi.music.core.model.PlayableTrack
+import com.sofi.music.core.model.Song
 import java.io.File
 import java.io.FileOutputStream
 import javax.inject.Inject
@@ -119,6 +120,29 @@ class ShareManager @Inject constructor(
         }
         val chooser = Intent.createChooser(intent, "Compartir con sofi-fy")
         chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            context.startActivity(chooser)
+        } catch (e: ActivityNotFoundException) {
+            // No shareable app available; fail silently (no crash).
+        }
+    }
+
+    /** V1.1-2: playlist as text — name + numbered song lines (no streaming link, per UC-08). */
+    fun buildPlaylistShareText(name: String, songs: List<Song>): String = buildString {
+        appendLine(name.ifBlank { "Playlist" })
+        songs.forEachIndexed { index, song ->
+            val line = if (song.artist.isBlank()) song.title else "${song.title} — ${song.artist}"
+            appendLine("${index + 1}. $line")
+        }
+    }.trimEnd()
+
+    /** V1.1-2: text-only share (playlists carry no artwork payload). */
+    fun shareText(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val chooser = Intent.createChooser(intent, "Compartir con sofi-fy")
         try {
             context.startActivity(chooser)
         } catch (e: ActivityNotFoundException) {

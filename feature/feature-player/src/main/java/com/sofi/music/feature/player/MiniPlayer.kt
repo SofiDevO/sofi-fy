@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
 
@@ -136,7 +137,17 @@ fun MiniPlayer(
                         color = colors.textPrimary,
                         maxLines = 1,
                         // P0-24: infinite marquee when the title overflows.
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                        // V1.1-3: static ellipsis when animations are disabled.
+                        modifier = if (LocalAnimationsEnabled.current) {
+                            Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                        } else {
+                            Modifier
+                        },
+                        overflow = if (LocalAnimationsEnabled.current) {
+                            TextOverflow.Clip
+                        } else {
+                            TextOverflow.Ellipsis
+                        },
                     )
                     Text(
                         current.artist,

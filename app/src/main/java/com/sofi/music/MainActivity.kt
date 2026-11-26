@@ -65,6 +65,9 @@ class MainActivity : ComponentActivity() {
             // Custom base color (Fase 7): only applied while BaseTheme.Custom is active.
             val customBaseColor by settingsStore.observeCustomBaseColor()
                 .collectAsStateWithLifecycle(initialValue = SettingsStore.DEFAULT_CUSTOM_BASE_COLOR)
+            // V1.1-3: global animations switch (UC-09).
+            val animationsEnabled by settingsStore.observeAnimationsEnabled()
+                .collectAsStateWithLifecycle(initialValue = true)
 
             // Cold start: never flash the auth form when a provider was restored.
             val startState by appViewModel.startState.collectAsStateWithLifecycle()
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 customBaseColor = if (baseTheme == BaseTheme.Custom) Color(customBaseColor.toInt()) else null,
                 accent = accent,
                 glassSettings = GlassSettings(highContrast = highContrast),
+                animationsEnabled = animationsEnabled,
             ) {
                 when (startState) {
                     AppStartState.LOADING -> SplashScreen()

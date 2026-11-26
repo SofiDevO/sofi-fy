@@ -120,6 +120,9 @@ class ArtistDetailViewModel @Inject constructor(
                 }
             }
         }
+        // V1.1-1: biography is server-fetched on demand and cached in Room;
+        // the observeArtist flow above re-emits once it lands.
+        viewModelScope.launch { repository.refreshArtistBiography(artistId) }
     }
 
     override fun onCleared() {

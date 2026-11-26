@@ -147,6 +147,16 @@ class SettingsStore @Inject constructor(
     private val customBaseColorKey = androidx.datastore.preferences.core.longPreferencesKey("custom_base_color")
     private val homeSectionsKey = androidx.datastore.preferences.core.stringPreferencesKey("home_sections")
 
+    /** V1.1-3: global animations switch (UC-09). */
+    private val animationsEnabledKey = androidx.datastore.preferences.core.booleanPreferencesKey("animations_enabled")
+
+    fun observeAnimationsEnabled(): Flow<Boolean> =
+        context.settingsDataStore.data.map { prefs -> prefs[animationsEnabledKey] ?: true }
+
+    suspend fun setAnimationsEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[animationsEnabledKey] = enabled }
+    }
+
     companion object {
         /** 2 GB reserved for the smart cache by default. */
         const val DEFAULT_CACHE_LIMIT_MB = 2048

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
@@ -279,6 +280,10 @@ fun PlaylistsScreen(
                     renameName = playlist.name
                     renameTarget = playlist
                 },
+                SheetAction("Compartir", Icons.Default.Share) {
+                    viewModel.sharePlaylist(playlist)
+                    actionPlaylist = null
+                },
                 SheetAction("Eliminar", Icons.Default.Delete) { viewModel.remove(playlist.id) },
             ),
         )
@@ -453,6 +458,13 @@ fun PlaylistDetailScreen(
                             icon = Icons.Default.Edit,
                             contentDescription = "Renombrar",
                             onClick = { newName = current.name; rename = true },
+                            size = 36,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        GlassIconButton(
+                            icon = Icons.Default.Share,
+                            contentDescription = "Compartir",
+                            onClick = { viewModel.sharePlaylist(current) },
                             size = 36,
                         )
                     }

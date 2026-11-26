@@ -10,6 +10,7 @@ import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.DownloadRepository
+import com.sofi.music.feature.share.ShareManager
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.ProviderManager
 import com.sofi.music.core.providers.SmartPlaylistEngine
@@ -29,11 +30,22 @@ class PlaylistsViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val libraryRepository: LibraryRepository,
     private val downloads: DownloadRepository,
+    private val shareManager: ShareManager,
     private val providerManager: ProviderManager,
 ) : ViewModel() {
 
     // P0-53: offline badge in the playlist's song rows.
     val downloadStatuses = downloads.downloadStatuses
+
+    /** V1.1-2: share the playlist as text (name + numbered songs). */
+    fun sharePlaylist(playlist: Playlist) {
+        viewModelScope.launch {
+            val songs = playlist.songs.ifEmpty {
+                repository.observePlaylist(playlist.id).first()?.songs.orEmpty()
+            }
+            shareManager.shareText(shareManager.buildPlaylistShareText(playlist.name, songs))
+        }
+    }
 
     val playlists: StateFlow<List<Playlist>> = repository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

@@ -2,6 +2,7 @@ package com.sofi.music.feature.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
+import com.sofi.music.core.providers.stripHtmlTags
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.ui.components.DownloadBadge
@@ -151,17 +153,34 @@ fun ArtistDetailScreen(
             }
 
             // ---- Biography from the server (if any) ----
-            val bio = current.biography?.trim()
+            // P0-68: clamp to 3 lines with a "Ver más" link; HTML is stripped.
+            val bio = current.biography?.stripHtmlTags()?.takeIf { it.isNotBlank() }
             if (!bio.isNullOrBlank()) {
                 item(key = "bio") {
-                    Text(
-                        bio,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                    )
+                    var expanded by remember { mutableStateOf(false) }
+                    var overflows by remember { mutableStateOf(false) }
+                    Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
+                        Text(
+                            bio,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                            maxLines = if (expanded) Int.MAX_VALUE else 3,
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { result ->
+                                if (!expanded) overflows = result.hasVisualOverflow
+                            },
+                        )
+                        if (overflows || expanded) {
+                            Text(
+                                text = if (expanded) "Mostrar menos" else "Ver más",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = LocalAccent.current,
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .clickable { expanded = !expanded },
+                            )
+                        }
+                    }
                 }
             }
 
@@ -306,12 +325,7 @@ private fun ArtistBanner(
                 .padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CoverImage(
-                url = coverUrl,
-                contentDescription = artistName,
-                modifier = Modifier.size(110.dp).clip(CircleShape),
-            )
-            Spacer(Modifier.height(10.dp))
+            // P0-64: no separate circular avatar — the banner photo IS the artist.
             Text(
                 artistName,
                 style = MaterialTheme.typography.headlineMedium,

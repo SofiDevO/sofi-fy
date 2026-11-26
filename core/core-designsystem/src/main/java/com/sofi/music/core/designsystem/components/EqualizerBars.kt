@@ -24,10 +24,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 
 /**
  * P0-31: Symfonium-style animated equalizer bars used on the currently
  * playing track row (replaces the static track number).
+ * V1.1-3: frozen mid-state when animations are disabled.
  */
 @Composable
 fun EqualizerBars(
@@ -36,6 +38,7 @@ fun EqualizerBars(
     color: Color = LocalAccent.current,
     maxHeight: Dp = 14.dp,
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
     val infiniteTransition = rememberInfiniteTransition(label = "equalizerBars")
     Row(
         modifier = modifier.height(maxHeight),
@@ -43,16 +46,21 @@ fun EqualizerBars(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         repeat(barCount) { index ->
-            val barAnim by infiniteTransition.animateFloat(
-                initialValue = 0.35f,
-                targetValue = 0.95f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 420 + index * 160, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-                label = "equalizerBar-$index",
-            )
-            val animatedHeight = with(LocalDensity.current) { (maxHeight.toPx() * barAnim).toDp() }
+            // V1.1-3: static mid-height bars when animations are off.
+            val animatedHeight = if (!animationsEnabled) {
+                maxHeight * (0.55f + index * 0.1f)
+            } else {
+                val barAnim by infiniteTransition.animateFloat(
+                    initialValue = 0.35f,
+                    targetValue = 0.95f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 420 + index * 160, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                    label = "equalizerBar-$index",
+                )
+                with(LocalDensity.current) { (maxHeight.toPx() * barAnim).toDp() }
+            }
             Box(
                 modifier = Modifier
                     .width(3.dp)

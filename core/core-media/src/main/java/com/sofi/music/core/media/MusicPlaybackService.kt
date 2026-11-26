@@ -10,8 +10,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.graphics.drawable.IconCompat
-import androidx.media.app.NotificationCompat.DecoratedMediaCustomViewStyle
+import androidx.media.app.NotificationCompat.MediaStyle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -142,16 +141,17 @@ class MusicPlaybackService : MediaSessionService() {
                         .cancel(MEDIA_NOTIFICATION_ID)
                     return@collect
                 }
+                // P0-63: position is cosmetic — let the player own it and post
+                // at most 2 Hz so the bar advances smoothly without resets.
                 val cover = withContext(Dispatchers.IO) { fetchArtwork(track.coverArtUrl) }
                 val notification = buildMediaNotification(
                     track = track,
                     isPlaying = playing,
                     accentArgb = accent,
                     cover = cover,
-                    positionMs = position,
+                    positionMs = displayPosition(track, playing, position),
                     durationMs = holder.duration.value,
                 )
-                // Same id as the placeholder → seamless replacement.
                 promoteToForeground(notification)
             }
         }
@@ -163,6 +163,32 @@ class MusicPlaybackService : MediaSessionService() {
         val accent: Int?,
         val positionMs: Long,
     )
+
+    // P0-63: progress continuity — the player's sampled position is only used
+    // for track changes/seeks; between ticks we advance from elapsed realtime.
+    private var progressTrackId: String? = null
+    private var progressAnchorMs = 0L
+    private var progressTickMs = 0L
+
+    private fun displayPosition(track: PlayableTrack, playing: Boolean, reportedMs: Long): Long {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (progressTrackId != track.trackId) {
+            progressTrackId = track.trackId
+            progressAnchorMs = reportedMs
+            progressTickMs = now
+            return reportedMs
+        }
+        val candidate = progressAnchorMs + if (playing) (now - progressTickMs).coerceAtLeast(0) else 0L
+        // A seek (>2 s divergence) or an actual jump re-anchors the bar.
+        if (kotlin.math.abs(reportedMs - candidate) > 2_000) {
+            progressAnchorMs = reportedMs
+            progressTickMs = now
+            return reportedMs
+        }
+        progressAnchorMs = candidate
+        progressTickMs = now
+        return candidate
+    }
 
     /** P0-61: small in-memory artwork cache for the notification cover. */
     private val artworkCache = object : LinkedHashMap<String, android.graphics.Bitmap>(16, 0.75f, true) {
@@ -192,6 +218,35 @@ class MusicPlaybackService : MediaSessionService() {
         }.getOrNull() ?: return null
         synchronized(artworkCache) { artworkCache[url] = bitmap }
         return bitmap
+    }
+
+    /** P0-63: cheap blur via down/upscale (no RenderScript, no dependency). */
+    private fun blurredCover(bitmap: android.graphics.Bitmap?): android.graphics.Bitmap? {
+        bitmap ?: return null
+        val w = (bitmap.width / 8).coerceAtLeast(1)
+        val h = (bitmap.height / 8).coerceAtLeast(1)
+        val small = android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true)
+        return android.graphics.Bitmap.createScaledBitmap(small, bitmap.width, bitmap.height, true)
+    }
+
+    /**
+     * P0-63: dynamic card theme (Symfonium-style). Light artwork → dark card
+     * with light text; dark artwork → light card with dark text. The accent
+     * stays on the edge strip, play icon and progress bar.
+     */
+    private fun applyCardTheme(views: android.widget.RemoteViews, accent: Int) {
+        val luminance = androidx.core.graphics.ColorUtils.calculateLuminance(accent)
+        val darkCard = luminance > 0.5f
+        val bg = if (darkCard) 0xFF17171A.toInt() else 0xFFF1F1F1.toInt()
+        val titleColor = if (darkCard) 0xFFF2F2F2.toInt() else 0xFF1A1A1A.toInt()
+        val subtitleColor = if (darkCard) 0xFFBFBFBF.toInt() else 0xFF666666.toInt()
+        views.setInt(R.id.card_root, "setBackgroundColor", bg)
+        views.setTextColor(R.id.title, titleColor)
+        views.setTextColor(R.id.artist, subtitleColor)
+        val iconTint = if (darkCard) titleColor else subtitleColor
+        listOf(R.id.btn_prev, R.id.btn_toggle, R.id.btn_next, R.id.btn_stop).forEach { id ->
+            views.setInt(id, "setColorFilter", iconTint)
+        }
     }
 
     private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent =
@@ -229,21 +284,6 @@ class MusicPlaybackService : MediaSessionService() {
         positionMs: Long,
         durationMs: Long,
     ): Notification {
-        fun action(icon: Int, title: String, action: String, requestCode: Int): NotificationCompat.Action {
-            val intent = Intent(this, MusicPlaybackService::class.java).setAction(action)
-            val pending = PendingIntent.getService(
-                this,
-                requestCode,
-                intent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            return NotificationCompat.Action.Builder(
-                IconCompat.createWithResource(this, icon),
-                title,
-                pending,
-            ).build()
-        }
-
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_media_play)
             .setContentTitle(track.title)
@@ -254,41 +294,28 @@ class MusicPlaybackService : MediaSessionService() {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setOngoing(isPlaying)
-            .setColor(accentArgb ?: DEFAULT_ACCENT)
-            .addAction(
-                action(R.drawable.ic_media_previous, getString(R.string.notification_previous), ACTION_PREVIOUS, 11),
+            // P0-63: no compat actions — the custom RemoteViews own the
+            // controls; mixing both duplicated the buttons in the shade.
+            .setCustomContentView(buildCompactView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover))
+            .setCustomBigContentView(
+                buildBigView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover, positionMs, durationMs),
             )
-            .addAction(
-                action(
-                    if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play,
-                    getString(if (isPlaying) R.string.notification_pause else R.string.notification_play),
-                    ACTION_TOGGLE_PLAYBACK,
-                    12,
-                ),
-            )
-            .addAction(
-                action(R.drawable.ic_media_next, getString(R.string.notification_next), ACTION_NEXT, 13),
-            )
-            .addAction(
-                action(R.drawable.ic_media_stop, getString(R.string.notification_stop), ACTION_STOP, 14),
+            // Keep lock-screen media controls alive via the session token,
+            // without the decorated template's extra action row. No setColor:
+            // it painted a solid accent wash instead of the glass gradient.
+            .setCustomContentView(buildCompactView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover))
+            .setCustomBigContentView(
+                buildBigView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover, positionMs, durationMs),
             )
 
-        // Attach the session token when available: enables lock-screen controls
-        // and the system media output picker.
-        val style = androidx.media.app.NotificationCompat.DecoratedMediaCustomViewStyle()
         runCatching {
             mediaSession?.platformToken?.let { token ->
-                style.setMediaSession(
-                    android.support.v4.media.session.MediaSessionCompat.Token.fromToken(token),
+                builder.setStyle(
+                    MediaStyle()
+                        .setMediaSession(android.support.v4.media.session.MediaSessionCompat.Token.fromToken(token)),
                 )
             }
         }
-
-        builder.setStyle(style)
-        builder.setCustomContentView(buildCompactView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover))
-        builder.setCustomBigContentView(
-            buildBigView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover, positionMs, durationMs),
-        )
 
         return builder.build()
     }
@@ -301,9 +328,12 @@ class MusicPlaybackService : MediaSessionService() {
         cover: android.graphics.Bitmap?,
     ): android.widget.RemoteViews {
         val views = android.widget.RemoteViews(packageName, R.layout.notification_player)
+        applyCardTheme(views, accent)
         views.setTextViewText(R.id.title, track.title)
         views.setTextViewText(R.id.artist, track.artist)
         views.setInt(R.id.accent_strip, "setColorFilter", accent)
+        // P0-63: Symfonium look — enlarged, downsampled-blurred cover on the right.
+        blurredCover(cover)?.let { views.setImageViewBitmap(R.id.cover_bg, it) }
         if (cover != null) {
             views.setImageViewBitmap(R.id.cover, cover)
         } else {
@@ -328,9 +358,12 @@ class MusicPlaybackService : MediaSessionService() {
         durationMs: Long,
     ): android.widget.RemoteViews {
         val views = android.widget.RemoteViews(packageName, R.layout.notification_player_big)
+        applyCardTheme(views, accent)
         views.setTextViewText(R.id.title, track.title)
         views.setTextViewText(R.id.artist, track.artist)
         views.setInt(R.id.accent_strip, "setColorFilter", accent)
+        // P0-63: Symfonium look — enlarged, downsampled-blurred cover on the right.
+        blurredCover(cover)?.let { views.setImageViewBitmap(R.id.cover_bg, it) }
         if (cover != null) {
             views.setImageViewBitmap(R.id.cover, cover)
         } else {

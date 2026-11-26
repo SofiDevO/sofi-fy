@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":core:core-media"))
     implementation(project(":core:core-ui"))
     implementation(project(":core:core-designsystem"))
+    implementation(project(":feature:feature-share"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

@@ -179,8 +179,8 @@ fun HomeScreen(
                             onPlayAt = viewModel::playRecentlyPlayedAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
-                            visibleCount = visibleSongCounts[key] ?: 5,
-                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            visibleCount = visibleSongCounts[key] ?: 3,
+                            onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
                             downloadStatuses = downloadStatuses,
                         )
 
@@ -246,8 +246,8 @@ fun HomeScreen(
                             onPlayAt = viewModel::playRecentlyPlayedAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
-                            visibleCount = visibleSongCounts[key] ?: 5,
-                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            visibleCount = visibleSongCounts[key] ?: 3,
+                            onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
                             downloadStatuses = downloadStatuses,
                         )
 
@@ -261,8 +261,8 @@ fun HomeScreen(
                             onPlayAt = viewModel::playTopAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
-                            visibleCount = visibleSongCounts[key] ?: 5,
-                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            visibleCount = visibleSongCounts[key] ?: 3,
+                            onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
                             downloadStatuses = downloadStatuses,
                         )
 
@@ -313,8 +313,8 @@ fun HomeScreen(
                             onPlayAt = viewModel::playFavoritesAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
-                            visibleCount = visibleSongCounts[key] ?: 5,
-                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            visibleCount = visibleSongCounts[key] ?: 3,
+                            onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
                             downloadStatuses = downloadStatuses,
                         )
 
@@ -328,8 +328,8 @@ fun HomeScreen(
                             onPlayAt = viewModel::playTopRatedAt,
                             onAlbumClick = onAlbumClick,
                             onSongActions = { actionSong = it },
-                            visibleCount = visibleSongCounts[key] ?: 5,
-                            onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            visibleCount = visibleSongCounts[key] ?: 3,
+                            onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
                             downloadStatuses = downloadStatuses,
                         )
                 }
