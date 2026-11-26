@@ -88,6 +88,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
@@ -186,26 +187,8 @@ fun NowPlayingScreen(
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // ---- top bar ----
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.Default.ExpandMore,
-                        contentDescription = "Collapse",
-                        tint = colors.textPrimary,
-                    )
-                }
-                // P0-37: only the collapse chevron stays — queue / lyrics / share
-                // moved to the artwork context menu for a cleaner UI.
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
+            // P0-70: no top bar row — the collapse chevron floats over the
+            // cover's top-left corner below (saves ~60dp of vertical space).
 
             // ---- artwork (P0-23) ----
             // Simple: horizontal swipe = same as the next/previous buttons.
@@ -258,6 +241,16 @@ fun NowPlayingScreen(
                         cornerRadius = 12,
                     )
                 }
+                // P0-70: collapse chevron floating over the cover's corner.
+                GlassIconButton(
+                    icon = Icons.Default.ExpandMore,
+                    contentDescription = "Collapse",
+                    onClick = onBack,
+                    size = 38,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 6.dp, start = 6.dp),
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
