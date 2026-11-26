@@ -287,13 +287,17 @@ class PlayerHolder @Inject constructor(
                     sinceSaveMs = 0
                     val id = player.currentMediaItem?.mediaId
                     val pos = player.contentPosition
+                    // v1.1.1: snapshot main-thread-only player state BEFORE
+                    // hopping to IO — Media3 kills the app ("Player is
+                    // accessed on the wrong thread") if touched off-main.
+                    val index = player.currentMediaItemIndex
                     scope.launch(Dispatchers.IO) {
                         persistence.savePosition(id, pos)
                         // P1-16: bookmark only long tracks (audiobook-like) and
                         // at most every 30 s — a server bookmark per 5 s would
                         // be abusive. Failures are swallowed in the sink.
                         sinceBookmarkMs += 5_000L
-                        val track = _queue.value.getOrNull(player.currentMediaItemIndex)
+                        val track = _queue.value.getOrNull(index)
                         if (id != null && track != null &&
                             track.durationMs >= LONG_TRACK_MS && sinceBookmarkMs >= 30_000L
                         ) {

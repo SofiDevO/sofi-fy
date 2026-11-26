@@ -4,6 +4,17 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.1.1 — 2026-11-26
+
+Hotfix de crash:
+
+- **Crash "Player is accessed on the wrong thread"**: el loop de progreso
+  leía `player.currentMediaItemIndex` dentro de un `Dispatchers.IO`
+  (guardado de posición/bookmark P1-16). Media3 cierra la app si el player
+  se toca fuera del hilo main — pasaba a los pocos minutos de reproducir
+  y a veces al abrir con restauración de cola. El índice ahora se captura
+  en main antes de saltar a IO.
+
 ## v1.1.0 — 2026-11-26
 
 Lote de sincronización servidor + radio + listas del servidor:
