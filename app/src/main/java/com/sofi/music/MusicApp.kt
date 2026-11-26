@@ -298,6 +298,7 @@ fun MusicApp(
                     PlaylistsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenPlaylist = { id -> navController.navigate(Routes.playlist(id)) },
+                        onDownloadPlaylist = { id, name -> downloadSheetVm.openPlaylist(id, name) },
                     )
                 }
 
@@ -310,6 +311,7 @@ fun MusicApp(
                         playlistId = playlistId,
                         onBack = { navController.popBackStack() },
                         onDownloadSong = downloadSheetVm::openSong,
+                        onDownloadPlaylist = { id, name -> downloadSheetVm.openPlaylist(id, name) },
                         onAlbumClick = { id -> navController.navigate(Routes.album(id)) },
                         onArtistClick = { id -> navController.navigate(Routes.artist(id)) },
                     )

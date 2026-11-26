@@ -178,7 +178,9 @@ class DownloadRepository @Inject constructor(
             .build()
         workManager.enqueueUniqueWork(
             W.UNIQUE_PREFIX + songId,
-            ExistingWorkPolicy.KEEP,
+            // P0-52: REPLACE so a retry actually re-runs a previously failed
+            // download (KEEP left the old failed WorkRequest untouched).
+            ExistingWorkPolicy.REPLACE,
             request,
         )
     }

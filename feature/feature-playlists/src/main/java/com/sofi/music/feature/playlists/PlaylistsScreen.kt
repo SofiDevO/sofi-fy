@@ -84,6 +84,7 @@ private enum class PlaylistTab { SERVER, LOCAL, SMART }
 fun PlaylistsScreen(
     onBack: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onDownloadPlaylist: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
@@ -269,10 +270,10 @@ fun PlaylistsScreen(
                 SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.play(playlist) },
                 SheetAction("Aleatorio", Icons.Default.Shuffle) { viewModel.shuffle(playlist) },
                 SheetAction(
-                    "Descargar para offline",
+                    "Descargar",
                     Icons.Default.Download,
                     enabled = playlist.songCount > 0,
-                ) { viewModel.download(playlist) },
+                ) { onDownloadPlaylist(playlist.id, playlist.name) },
                 SheetAction("Renombrar", Icons.Default.Edit) {
                     renameName = playlist.name
                     renameTarget = playlist
@@ -351,6 +352,7 @@ fun PlaylistDetailScreen(
     playlistId: String,
     onBack: () -> Unit,
     onDownloadSong: (String) -> Unit = {},
+    onDownloadPlaylist: (String, String) -> Unit = { _, _ -> },
     onAlbumClick: (String) -> Unit = {},
     onArtistClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -433,8 +435,8 @@ fun PlaylistDetailScreen(
                         Spacer(Modifier.width(10.dp))
                         GlassIconButton(
                             icon = Icons.Default.Download,
-                            contentDescription = "Descargar offline",
-                            onClick = { viewModel.download(current) },
+                            contentDescription = "Descargar",
+                            onClick = { onDownloadPlaylist(current.id, current.name) },
                             size = 36,
                         )
                         Spacer(Modifier.width(10.dp))

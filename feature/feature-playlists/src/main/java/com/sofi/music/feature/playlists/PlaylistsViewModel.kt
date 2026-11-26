@@ -8,7 +8,6 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.SmartPlaylist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
-import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.ProviderManager
@@ -28,7 +27,6 @@ class PlaylistsViewModel @Inject constructor(
     private val smartEngine: SmartPlaylistEngine,
     private val controller: PlaybackController,
     private val libraryRepository: LibraryRepository,
-    private val downloads: DownloadRepository,
     private val providerManager: ProviderManager,
 ) : ViewModel() {
 
@@ -120,20 +118,6 @@ class PlaylistsViewModel @Inject constructor(
             playlist.songs.indices.random(),
             PlaybackSource.PLAYLIST,
         )
-    }
-
-    /** Offline copy: every song becomes a PERMANENT download (UC-04). */
-    fun download(playlist: Playlist) {
-        viewModelScope.launch {
-            // P0-49: list rows come from observePlaylists() (no songs); fall
-            // back to the full playlist so the download never silently no-ops.
-            val songs = playlist.songs.ifEmpty {
-                repository.observePlaylist(playlist.id).first()?.songs.orEmpty()
-            }
-            if (songs.isEmpty()) return@launch
-            val format = downloads.defaultFormat()
-            downloads.enqueuePermanent(songs, format)
-        }
     }
 
     /** P0-31: current track from the player, used for the active-row indicator. */

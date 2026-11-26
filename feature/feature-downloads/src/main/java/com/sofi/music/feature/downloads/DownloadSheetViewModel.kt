@@ -7,6 +7,7 @@ import com.sofi.music.core.model.DownloadDestination
 import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.providers.PlaylistRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +42,7 @@ data class DownloadSheetState(
 class DownloadSheetViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val libraryRepository: LibraryRepository,
+    private val playlistRepository: PlaylistRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DownloadSheetState())
@@ -93,6 +95,28 @@ class DownloadSheetViewModel @Inject constructor(
                     subtitle = "${songs.size} songs · ${artist.ifBlank { songs.first().artist }}",
                     songIds = songs.map { s -> s.id },
                     albumId = albumId,
+                    format = it.defaultFormat,
+                    kind = DownloadKind.PERMANENT,
+                    message = null,
+                )
+            }
+        }
+    }
+
+    /** P0-52: open the same sheet for a playlist (full song list from Room). */
+    fun openPlaylist(playlistId: String, title: String) {
+        viewModelScope.launch {
+            val songs = playlistRepository.observePlaylist(playlistId).first()?.songs.orEmpty()
+            if (songs.isEmpty()) {
+                _state.update { it.copy(visible = true, message = "Playlist not cached yet — open it first") }
+                return@launch
+            }
+            _state.update {
+                it.copy(
+                    visible = true,
+                    title = title.ifBlank { "Playlist" },
+                    subtitle = "${songs.size} songs",
+                    songIds = songs.map { s -> s.id },
                     format = it.defaultFormat,
                     kind = DownloadKind.PERMANENT,
                     message = null,
