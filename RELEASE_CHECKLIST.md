@@ -12,11 +12,17 @@ Ejecutar en orden antes de publicar cada versión (regla: liberar cada
    items del lote).
 4. **Build verde** —
    `./gradlew clean assembleDebug lintDebug` sin errores.
-5. **Release firmado** — `./gradlew assembleRelease` → APK firmado con
-   `keystore/sofi-fy-release.keystore` vía `keystore.properties`
-   (ambos locales y gitignored; si faltan, el release sale **sin firmar**
-   — nunca se firma en silencio con la clave de debug).
-   Verificar: `keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk`.
+5. **Release firmado** — `./gradlew assembleRelease --no-configuration-cache`
+   → APK firmado con `keystore/sofi-fy-release.keystore` vía
+   `keystore.properties` (ambos locales y gitignored; si faltan, el
+   release sale **sin firmar** — nunca se firma en silencio con la clave
+   de debug). El `--no-configuration-cache` es obligatorio: la decisión
+   `if (keystorePropertiesFile.exists())` queda congelada en la caché de
+   configuración de un run anterior y el APK saldría sin firmar.
+   Verificar con apksigner (NO keytool/jarsigner: solo ven firma v1 y dan
+   falsos negativos):
+   `~/Android/Sdk/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk`
+   (debe mostrar `CN=sofi-fy`).
 6. **Commit + push** — `git pull --rebase origin main` antes del push
    (el repo recibe commits externos).
 7. **Asset** — copiar el APK como `sofi-fy-<versión>.apk` (nunca
