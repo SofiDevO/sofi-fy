@@ -12,6 +12,7 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.ProviderManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,8 +32,13 @@ class HomeViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
     private val controller: PlaybackController,
     private val settingsStore: SettingsStore,
+    private val downloads: DownloadRepository,
     providerManager: ProviderManager,
 ) : ViewModel() {
+
+    // P0-53: offline availability for song rows / album covers.
+    val downloadStatuses = downloads.downloadStatuses
+    val downloadedAlbumIds = downloads.downloadedAlbumIds
 
     val recentlyAdded = repository.observeRecentlyAdded(limit = 12)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

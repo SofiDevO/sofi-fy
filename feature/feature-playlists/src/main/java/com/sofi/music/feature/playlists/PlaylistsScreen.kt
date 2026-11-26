@@ -76,6 +76,7 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
 import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.ui.components.DownloadBadge
 
 private enum class PlaylistTab { SERVER, LOCAL, SMART }
 
@@ -360,6 +361,7 @@ fun PlaylistDetailScreen(
 ) {
     val flow = remember(playlistId) { viewModel.playlist(playlistId) }
     val playlist by flow.collectAsStateWithLifecycle(null)
+    val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
     val allPlaylists by viewModel.playlists.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
@@ -517,6 +519,7 @@ fun PlaylistDetailScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        DownloadBadge(status = downloadStatuses[song.id])
                     }
                     GlassIconButton(
                         icon = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,

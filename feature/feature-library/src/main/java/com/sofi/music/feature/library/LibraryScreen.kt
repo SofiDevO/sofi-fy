@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.DownloadStatus
 import com.sofi.music.core.model.GridSize
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.ViewMode
@@ -82,6 +83,7 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.ui.components.DownloadBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +103,8 @@ fun LibraryScreen(
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
+    val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
@@ -235,6 +239,7 @@ fun LibraryScreen(
                                 bottomPadding = bottomPadding,
                                 onClick = onAlbumClick,
                                 onActions = { actionAlbum = it },
+                                downloadedAlbumIds = downloadedAlbumIds,
                             )
                             ViewMode.LIST -> AlbumList(
                                 albums = albums,
@@ -253,6 +258,7 @@ fun LibraryScreen(
                             bottomPadding = bottomPadding,
                             onPlayAt = { index -> viewModel.playSongs(songs, index) },
                             onActions = { actionSong = it },
+                            downloadStatuses = downloadStatuses,
                         )
                         LibraryCategory.GENRES -> GenreList(
                             genres = genres,
@@ -586,6 +592,7 @@ private fun AlbumGrid(
     bottomPadding: Dp,
     onClick: (String) -> Unit,
     onActions: (Album) -> Unit,
+    downloadedAlbumIds: Set<String> = emptySet(),
 ) {
     val columns = when (gridSize) {
         GridSize.SMALL -> 3
@@ -609,15 +616,23 @@ private fun AlbumGrid(
                         onLongClick = { onActions(album) },
                     ),
             ) {
-                CoverImage(
-                    url = album.coverArtUrl,
-                    contentDescription = album.name,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(18.dp)),
-                    cornerRadius = 18,
-                )
+                Box {
+                    CoverImage(
+                        url = album.coverArtUrl,
+                        contentDescription = album.name,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(18.dp)),
+                        cornerRadius = 18,
+                    )
+                    if (album.id in downloadedAlbumIds) {
+                        DownloadBadge(
+                            status = DownloadStatus.COMPLETED,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     album.name,
@@ -750,6 +765,7 @@ private fun SongList(
     bottomPadding: Dp,
     onPlayAt: (Int) -> Unit,
     onActions: (Song) -> Unit,
+    downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
 ) {
     val colors = LocalBaseThemeColors.current
     LazyColumn(
@@ -789,6 +805,7 @@ private fun SongList(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    DownloadBadge(status = downloadStatuses[song.id])
                 }
                 if (song.rating != null) {
                     Text(

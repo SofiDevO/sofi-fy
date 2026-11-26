@@ -308,8 +308,8 @@ private fun LyricsList(
                     // P0-40: modern bundled Inter instead of serif + larger size.
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontFamily = InterFontFamily,
-                        fontSize = if (isActive) 22.sp else 18.sp,
-                        lineHeight = if (isActive) 30.sp else 26.sp,
+                        fontSize = if (isActive) 24.sp else 20.sp,
+                        lineHeight = if (isActive) 32.sp else 28.sp,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                     ),
                     color = when {

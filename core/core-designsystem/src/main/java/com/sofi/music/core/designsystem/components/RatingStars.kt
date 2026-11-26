@@ -22,11 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sofi.music.core.designsystem.theme.LocalAccent
 import kotlin.math.roundToInt
+
+/** P0-54: rating stars are the one fixed-color element in the app. */
+private val RatingGold = Color(0xFFFFC93C)
 
 /**
  * P0-32: 5-star rating with horizontal swipe support and half-star values.
@@ -39,7 +42,6 @@ fun RatingStars(
     modifier: Modifier = Modifier,
     starSize: Dp = 26.dp,
 ) {
-    val accent = LocalAccent.current
     var value by remember { mutableStateOf(rating?.toFloat() ?: 0f) }
     var dragValue by remember { mutableStateOf<Float?>(null) }
     var rowWidth by remember { mutableStateOf(0f) }
@@ -102,7 +104,7 @@ fun RatingStars(
                     Icon(
                         imageVector = if (showStar) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         contentDescription = "Rate $star stars",
-                        tint = accent.copy(alpha = alpha),
+                        tint = RatingGold.copy(alpha = alpha),
                         modifier = Modifier.size(starSize),
                     )
                 }

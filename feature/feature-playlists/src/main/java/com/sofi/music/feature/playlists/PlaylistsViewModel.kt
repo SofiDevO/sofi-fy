@@ -9,6 +9,7 @@ import com.sofi.music.core.model.SmartPlaylist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.ProviderManager
 import com.sofi.music.core.providers.SmartPlaylistEngine
@@ -27,8 +28,12 @@ class PlaylistsViewModel @Inject constructor(
     private val smartEngine: SmartPlaylistEngine,
     private val controller: PlaybackController,
     private val libraryRepository: LibraryRepository,
+    private val downloads: DownloadRepository,
     private val providerManager: ProviderManager,
 ) : ViewModel() {
+
+    // P0-53: offline badge in the playlist's song rows.
+    val downloadStatuses = downloads.downloadStatuses
 
     val playlists: StateFlow<List<Playlist>> = repository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

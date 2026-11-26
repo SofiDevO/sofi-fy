@@ -69,10 +69,12 @@ import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.Genre
+import com.sofi.music.core.model.DownloadStatus
 import com.sofi.music.core.model.HomeSectionStyle
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.ui.components.DownloadBadge
 import androidx.compose.material3.ExperimentalMaterial3Api
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,6 +100,8 @@ fun HomeScreen(
     val randomArtists by viewModel.randomArtists.collectAsStateWithLifecycle()
     val randomAlbums by viewModel.randomAlbums.collectAsStateWithLifecycle()
     val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
+    val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
+    val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val featured by viewModel.featuredAlbum.collectAsStateWithLifecycle()
@@ -176,6 +180,7 @@ fun HomeScreen(
                             onSongActions = { actionSong = it },
                             visibleCount = visibleSongCounts[key] ?: 5,
                             onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            downloadStatuses = downloadStatuses,
                         )
 
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_ARTISTS ->
@@ -213,6 +218,7 @@ fun HomeScreen(
                             onPlay = { id -> viewModel.playAlbum(id) },
                             onAlbumActions = { actionAlbum = it },
                             onSeeAll = { onSeeAll(section.type) },
+                            downloadedAlbumIds = downloadedAlbumIds,
                         )
 
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_ALBUMS ->
@@ -226,6 +232,7 @@ fun HomeScreen(
                             onPlay = { id -> viewModel.playAlbum(id) },
                             onAlbumActions = { actionAlbum = it },
                             onSeeAll = { onSeeAll(section.type) },
+                            downloadedAlbumIds = downloadedAlbumIds,
                         )
 
                     com.sofi.music.core.model.HomeSectionType.RECENTLY_PLAYED ->
@@ -240,6 +247,7 @@ fun HomeScreen(
                             onSongActions = { actionSong = it },
                             visibleCount = visibleSongCounts[key] ?: 5,
                             onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            downloadStatuses = downloadStatuses,
                         )
 
                     com.sofi.music.core.model.HomeSectionType.TOP_SONGS ->
@@ -254,6 +262,7 @@ fun HomeScreen(
                             onSongActions = { actionSong = it },
                             visibleCount = visibleSongCounts[key] ?: 5,
                             onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            downloadStatuses = downloadStatuses,
                         )
 
                     com.sofi.music.core.model.HomeSectionType.PLAYLISTS ->
@@ -290,6 +299,7 @@ fun HomeScreen(
                             onPlay = { id -> viewModel.playAlbum(id) },
                             onAlbumActions = { actionAlbum = it },
                             onSeeAll = { onSeeAll(section.type) },
+                            downloadedAlbumIds = downloadedAlbumIds,
                         )
 
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_SONGS ->
@@ -304,6 +314,7 @@ fun HomeScreen(
                             onSongActions = { actionSong = it },
                             visibleCount = visibleSongCounts[key] ?: 5,
                             onSeeMore = { visibleSongCounts[key] = (visibleSongCounts[key] ?: 5) + 5 },
+                            downloadStatuses = downloadStatuses,
                         )
                 }
             }
@@ -533,6 +544,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
     onPlay: (String) -> Unit,
     onAlbumActions: (Album) -> Unit,
     onSeeAll: (() -> Unit)? = null,
+    downloadedAlbumIds: Set<String> = emptySet(),
 ) {
     // P0-14: hide empty sections completely (product decision).
     // Only show when there's data; user-enabled state is checked by the caller.
@@ -562,6 +574,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                                 onClick = { onAlbumClick(album.id) },
                                 onPlay = { onPlay(album.id) },
                                 onActions = { onAlbumActions(album) },
+                                downloaded = album.id in downloadedAlbumIds,
                             )
                         }
                     }
@@ -583,6 +596,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                             onClick = { onAlbumClick(album.id) },
                             onPlay = { onPlay(album.id) },
                             onActions = { onAlbumActions(album) },
+                            downloaded = album.id in downloadedAlbumIds,
                         )
                     }
                 }
@@ -605,6 +619,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                                     onClick = { onAlbumClick(album.id) },
                                     onPlay = { onPlay(album.id) },
                                     onActions = { onAlbumActions(album) },
+                                    downloaded = album.id in downloadedAlbumIds,
                                 )
                             }
                             repeat(size.gridColumns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -646,6 +661,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                         onPlay = { onPlay(album.id) },
                         onActions = { onAlbumActions(album) },
                         coverSizeDp = size.rowCoverDp,
+                        downloaded = album.id in downloadedAlbumIds,
                     )
                 }
             }
@@ -725,6 +741,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     onSongActions: (Song) -> Unit,
     visibleCount: Int = 5,
     onSeeMore: (() -> Unit)? = null,
+    downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
 ) {
     // P0-14: hide empty sections completely.
     if (songs.isEmpty()) return
@@ -755,12 +772,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(songs.take(visibleCount), key = { it.id }) { song ->
-                    SongCard(
-                        song = song,
-                        onPlay = { onPlayAt(songs.indexOf(song)) },
-                        onActions = { onSongActions(song) },
-                        widthDp = size.cardWidthDp,
-                    )
+                    Box {
+                        SongCard(
+                            song = song,
+                            onPlay = { onPlayAt(songs.indexOf(song)) },
+                            onActions = { onSongActions(song) },
+                            widthDp = size.cardWidthDp,
+                        )
+                        DownloadBadge(
+                            status = downloadStatuses[song.id],
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                        )
+                    }
                 }
             }
         }
@@ -772,6 +795,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                     onPlay = { onPlayAt(songs.indexOf(song)) },
                     onActions = { onSongActions(song) },
                     coverSizeDp = size.rowCoverDp,
+                    downloadStatus = downloadStatuses[song.id],
                 )
             }
         }
@@ -946,6 +970,7 @@ private fun AlbumCard(
     onClick: () -> Unit,
     onPlay: () -> Unit,
     onActions: () -> Unit,
+    downloaded: Boolean = false,
 ) {
     val colors = LocalBaseThemeColors.current
     Column(
@@ -956,11 +981,19 @@ private fun AlbumCard(
                 onLongClick = onActions,
             ),
     ) {
-        ArtworkPlayable(
-            coverUrl = album.coverArtUrl,
-            title = album.name,
-            onPlay = onPlay,
-        )
+        Box {
+            ArtworkPlayable(
+                coverUrl = album.coverArtUrl,
+                title = album.name,
+                onPlay = onPlay,
+            )
+            if (downloaded) {
+                DownloadBadge(
+                    status = DownloadStatus.COMPLETED,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             album.name,
@@ -1143,6 +1176,7 @@ private fun AlbumRow(
     onPlay: () -> Unit,
     onActions: () -> Unit,
     coverSizeDp: Int = 52,
+    downloaded: Boolean = false,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
@@ -1159,6 +1193,7 @@ private fun AlbumRow(
                 .size(coverSizeDp.dp)
                 .clip(RoundedCornerShape(10.dp)),
         )
+        if (downloaded) DownloadBadge(status = DownloadStatus.COMPLETED)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -1228,6 +1263,7 @@ private fun SongRow(
     onPlay: () -> Unit,
     onActions: () -> Unit,
     coverSizeDp: Int = 48,
+    downloadStatus: DownloadStatus? = null,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
@@ -1266,6 +1302,7 @@ private fun SongRow(
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary,
         )
+        DownloadBadge(status = downloadStatus)
         IconButton(onClick = onActions) {
             Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
         }

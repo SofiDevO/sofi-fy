@@ -23,10 +23,15 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import com.sofi.music.core.providers.DownloadWorker.Companion as W
 
@@ -126,6 +131,20 @@ class DownloadRepository @Inject constructor(
 
     fun observeDownloads(): Flow<List<com.sofi.music.core.model.DownloadItem>> =
         downloadDao.observeAll().map { list -> list.map { it.toDownloadItem() } }
+
+    // ---------- P0-53: offline badges ----------
+
+    private val statusScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Per-song download status for list/cover badges. */
+    val downloadStatuses: StateFlow<Map<String, DownloadStatus>> = observeDownloads()
+        .map { items -> items.associate { it.songId to it.status } }
+        .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Albums with at least one completed offline copy. */
+    val downloadedAlbumIds: StateFlow<Set<String>> = observeDownloads()
+        .map { items -> items.filter { it.status == DownloadStatus.COMPLETED }.mapNotNull { it.albumId }.toSet() }
+        .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     private fun DownloadEntity.toDownloadItem() = com.sofi.music.core.model.DownloadItem(
         songId = songId,
