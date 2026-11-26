@@ -9,6 +9,7 @@ import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
+import com.sofi.music.core.model.StreamQuality
 
 interface MusicProvider {
     val type: ProviderType
@@ -238,6 +239,29 @@ interface MusicProvider {
     /** Revoke a public link. */
     suspend fun deleteShare(shareId: String): Result<Unit> =
         Result.Error(NotImplementedError("deleteShare"))
+
+    // ---- P1-21: streaming quality + enriched metadata ----
+
+    /** Stream URL capped to [quality]. Defaults ignore the preference. */
+    suspend fun getStreamUrl(songId: String, quality: StreamQuality): Result<String> =
+        getStreamUrl(songId)
+
+    /** Quality-aware variant of [getStreamUrlAt]. */
+    suspend fun getStreamUrlAt(
+        songId: String,
+        positionMs: Long,
+        quality: StreamQuality,
+    ): Result<String> = getStreamUrlAt(songId, positionMs)
+
+    /** Codec/bitrate/moods/BPM/… for the technical sheet. Empty = unsupported. */
+    suspend fun getAudioMetadata(songId: String): Result<AudioMetadata> =
+        Result.Success(AudioMetadata())
+
+    /** Backdrop/banner of an artist or album (Jellyfin `BackdropImageTags`). */
+    suspend fun getBackdropUrl(itemId: String): Result<String?> = Result.Success(null)
+
+    /** Theme song of an artist or album, if the server exposes one. */
+    suspend fun getThemeSong(itemId: String): Result<Song?> = Result.Success(null)
 }
 
 data class ProviderCredentials(

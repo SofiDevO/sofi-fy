@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.model.DownloadKind
+import com.sofi.music.core.model.StreamQuality
 import com.sofi.music.core.providers.AdminRepository
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
@@ -72,6 +73,10 @@ class SettingsViewModel @Inject constructor(
 
     val downloadFormat: StateFlow<String> = settings.observeDefaultDownloadFormat()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "OPUS")
+
+    /** P1-21: streaming quality; downloads are unaffected. */
+    val streamQuality: StateFlow<StreamQuality> = settings.observeStreamQuality()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StreamQuality.ORIGINAL)
 
     // ---------- Personalización (UC-09 / Fase 7) ----------
 
@@ -179,6 +184,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setDownloadFormat(format: String) =
         viewModelScope.launch { settings.setDefaultDownloadFormat(format) }
+
+    /** P1-21: applies to the next stream URL resolved (never to downloads). */
+    fun setStreamQuality(quality: StreamQuality) =
+        viewModelScope.launch { settings.setStreamQuality(quality) }
 
     fun setCacheLimitMb(mb: Int) = viewModelScope.launch {
         downloads.setCacheLimitMb(mb)

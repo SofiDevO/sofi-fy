@@ -88,6 +88,7 @@ fun LyricsScreen(
     modifier: Modifier = Modifier,
 ) {
     val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
+    val status by viewModel.status.collectAsStateWithLifecycle()
     val positionState by viewModel.position.collectAsStateWithLifecycle()
     val lyrics = lyricsState
     val position = positionState
@@ -188,30 +189,21 @@ fun LyricsScreen(
         )
 
         when {
-            lyrics == null -> Box(
+            status == LyricsStatus.LOADING -> Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = accent)
             }
 
-            lyrics.text.isBlank() && lyrics.syncedLines.isNullOrEmpty() -> Box(
+            // v1.1.6: a failed lookup (or an empty payload) no longer spins
+            // forever — the user gets the agreed message.
+            status == LyricsStatus.NO_LYRICS || lines.isEmpty() -> Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "No se encontraron letras para esta canción.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
-            }
-
-            lines.isEmpty() -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Esta canción no tiene letras disponibles.",
+                    text = "Aún no tenemos estas letras",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                 )

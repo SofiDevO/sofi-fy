@@ -55,6 +55,10 @@ data class JellyfinItem(
     val Container: String? = null,
     val Bitrate: Int? = null,
     @SerialName("ImageTags") val imageTags: Map<String, String>? = null,
+    /** P1-21: full-bleed artist/album banners. */
+    @SerialName("BackdropImageTags") val backdropImageTags: List<String>? = null,
+    @SerialName("Tags") val tags: List<String>? = null,
+    @SerialName("ProviderIds") val providerIds: Map<String, String>? = null,
     val AlbumPrimaryImageTag: String? = null,
     val UserData: JellyfinUserData? = null,
     val ChildCount: Int? = null,
@@ -121,6 +125,39 @@ data class JellyfinPlaybackStopInfo(
     val ItemId: String,
     val PlaySessionId: String,
     val PositionTicks: Long,
+)
+
+// ---- P1-21: playback info (ficha técnica) ----
+
+@Serializable
+data class JellyfinPlaybackInfoRequest(
+    val UserId: String,
+    val MaxStreamingBitrate: Long = 140_000_000L,
+    val StartTimeTicks: Long = 0L,
+    val AutoOpenLiveStream: Boolean = false,
+)
+
+@Serializable
+data class JellyfinPlaybackInfoResponse(
+    @SerialName("MediaSources") val mediaSources: List<JellyfinMediaSource> = emptyList(),
+)
+
+@Serializable
+data class JellyfinMediaSource(
+    val Id: String? = null,
+    val Container: String? = null,
+    val Bitrate: Int? = null,
+    @SerialName("MediaStreams") val mediaStreams: List<JellyfinMediaStream> = emptyList(),
+)
+
+@Serializable
+data class JellyfinMediaStream(
+    val Type: String? = null,
+    val Codec: String? = null,
+    val Channels: Int? = null,
+    val SampleRate: Int? = null,
+    val BitDepth: Int? = null,
+    val BitRate: Int? = null,
 )
 
 // ---- P1-20: server administration ----

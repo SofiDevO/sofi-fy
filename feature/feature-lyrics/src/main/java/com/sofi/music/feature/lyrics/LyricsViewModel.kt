@@ -2,13 +2,16 @@ package com.sofi.music.feature.lyrics
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sofi.music.core.common.Result
 import com.sofi.music.core.media.PlaybackController
 import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.providers.LyricsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -22,6 +25,10 @@ import javax.inject.Inject
  * - Exposes the current line for a playback position, so the UI can highlight
  *   and auto-scroll without recomputing from a wall clock.
  */
+/** v1.1.6: the sheet needs an explicit "no lyrics" state — before this,
+ * a failed fetch stayed `null` forever and showed an endless spinner. */
+enum class LyricsStatus { LOADING, READY, NO_LYRICS }
+
 @HiltViewModel
 class LyricsViewModel @Inject constructor(
     private val controller: PlaybackController,
@@ -41,6 +48,9 @@ class LyricsViewModel @Inject constructor(
         track?.trackId?.let { cache[it] }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private val _status = MutableStateFlow(LyricsStatus.LOADING)
+    val status: StateFlow<LyricsStatus> = _status.asStateFlow()
+
     init {
         // Reload lyrics whenever the active track changes (cache miss or new song).
         viewModelScope.launch {
@@ -54,14 +64,26 @@ class LyricsViewModel @Inject constructor(
     fun loadLyrics(trackId: String? = null, artist: String? = null, title: String? = null) {
         val track = currentTrack.value
         val id = trackId ?: track?.trackId ?: return
+        _status.value = LyricsStatus.LOADING
         viewModelScope.launch {
             // v1.1.3: artist/title feed the classic fallback for servers
             // without the `songLyrics` extension.
-            lyricsRepository.getLyrics(
+            val result = lyricsRepository.getLyrics(
                 songId = id,
                 artist = artist ?: track?.artist,
                 title = title ?: track?.title,
             )
+            // A slow fetch for a previous track must not overwrite the state
+            // of the song that is playing now.
+            if (currentTrack.value?.trackId != id) return@launch
+            val data = (result as? Result.Success)?.data
+            _status.value = if (
+                data != null && (data.text.isNotBlank() || !data.syncedLines.isNullOrEmpty())
+            ) {
+                LyricsStatus.READY
+            } else {
+                LyricsStatus.NO_LYRICS
+            }
         }
     }
 

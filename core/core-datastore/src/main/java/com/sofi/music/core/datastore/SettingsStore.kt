@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.sofi.music.core.model.StreamQuality
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -165,6 +166,16 @@ class SettingsStore @Inject constructor(
 
     suspend fun setRadioAutoplay(enabled: Boolean) {
         context.settingsDataStore.edit { it[radioAutoplayKey] = enabled }
+    }
+
+    /** P1-21: streaming quality (downloads keep their own format). */
+    private val streamQualityKey = androidx.datastore.preferences.core.stringPreferencesKey("stream_quality")
+
+    fun observeStreamQuality(): Flow<StreamQuality> =
+        context.settingsDataStore.data.map { prefs -> StreamQuality.from(prefs[streamQualityKey]) }
+
+    suspend fun setStreamQuality(quality: StreamQuality) {
+        context.settingsDataStore.edit { it[streamQualityKey] = quality.name }
     }
 
     /** P1-20: selected library/folder ID; null = all libraries. */

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Share
@@ -89,6 +90,8 @@ fun ArtistDetailScreen(
     val similarArtists by viewModel.similarArtists.collectAsStateWithLifecycle()
     val topSongs by viewModel.topSongs.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val backdropUrl by viewModel.backdropUrl.collectAsStateWithLifecycle()
+    val themeSong by viewModel.themeSong.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
@@ -122,7 +125,8 @@ fun ArtistDetailScreen(
             item(key = "banner") {
                 ArtistBanner(
                     artistName = current.name,
-                    coverUrl = current.coverArtUrl,
+                    // P1-21: real Jellyfin backdrop when available.
+                    coverUrl = backdropUrl ?: current.coverArtUrl,
                     songCount = stats.tracks,
                     albumCount = stats.albums,
                     totalDurationMs = stats.durationMs,
@@ -168,6 +172,15 @@ fun ArtistDetailScreen(
                         },
                         size = 38,
                     )
+                    // P1-21: theme song, only shown when the server exposes it.
+                    if (themeSong != null) {
+                        GlassIconButton(
+                            icon = Icons.Default.MusicNote,
+                            contentDescription = "Escuchar tema del artista",
+                            onClick = viewModel::playTheme,
+                            size = 38,
+                        )
+                    }
                 }
             }
 

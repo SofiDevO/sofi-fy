@@ -60,6 +60,25 @@ class ArtistDetailViewModel @Inject constructor(
         emit(repository.getArtistTopSongs(artistId))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** P1-21: Jellyfin backdrop for the banner; null falls back to cover art. */
+    val backdropUrl: StateFlow<String?> = flow {
+        emit(repository.getBackdropUrl(artistId))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** P1-21: artist theme song, only offered when the server has one. */
+    val themeSong: StateFlow<Song?> = flow {
+        emit(repository.getThemeSong(artistId))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun playTheme() {
+        val song = themeSong.value ?: return
+        controller.loadMedia(
+            listOf(song.toPlayable()),
+            0,
+            PlaybackSource.ARTIST,
+        )
+    }
+
     /** Play a Populares row (queue = the top list). */
     fun playTopSongAt(index: Int) {
         val songs = topSongs.value

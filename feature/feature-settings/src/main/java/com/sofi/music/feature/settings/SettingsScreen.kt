@@ -64,6 +64,7 @@ import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.BaseTheme
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.model.ProviderType
+import com.sofi.music.core.model.StreamQuality
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
@@ -86,6 +87,7 @@ fun SettingsScreen(
     val radioAutoplay by viewModel.radioAutoplay.collectAsStateWithLifecycle()
     val cacheLimit by viewModel.cacheLimitMb.collectAsStateWithLifecycle()
     val format by viewModel.downloadFormat.collectAsStateWithLifecycle()
+    val streamQuality by viewModel.streamQuality.collectAsStateWithLifecycle()
     val highContrast by viewModel.highContrast.collectAsStateWithLifecycle()
     val animationsEnabled by viewModel.animationsEnabled.collectAsStateWithLifecycle()
     val customColor by viewModel.customBaseColor.collectAsStateWithLifecycle()
@@ -505,6 +507,28 @@ fun SettingsScreen(
                             colors = SwitchDefaults.colors(checkedThumbColor = accent),
                         )
                     }
+                    // P1-21: streaming quality. Downloads keep their own format.
+                    Spacer(Modifier.size(12.dp))
+                    Text("Calidad de streaming", color = colors.textPrimary)
+                    Text(
+                        "Se aplica al reproducir; no afecta las descargas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        StreamQuality.entries.forEach { quality ->
+                            GlassChip(
+                                label = quality.label,
+                                selected = streamQuality == quality,
+                                onClick = { viewModel.setStreamQuality(quality) },
+                            )
+                        }
+                    }
+
                     // P1-17: radio autoplay when the queue ends.
                     Spacer(Modifier.size(12.dp))
                     Row(

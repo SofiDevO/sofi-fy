@@ -4,6 +4,34 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.1.6 — 2026-11-26
+
+P1-21 · Calidad/transcodificación y metadatos enriquecidos, más un fix de letras:
+
+- **Calidad de streaming:** selector en Settings → Playback
+  (`Original / 320 / 192 / 128 kbps`). Navidrome usa `stream?maxBitRate=&format=`;
+  Jellyfin cambia a `stream.mp3?MaxStreamingBitrate=`. Se lee al resolver cada
+  URL, así que aplica a la siguiente pista sin reiniciar. **Las descargas no
+  se tocan**: siguen con su formato Opus/MP3 propio.
+- **Ficha técnica:** acción «Ficha técnica» en el menú del reproductor.
+  Consulta `getSong` (Navidrome) o `POST /Items/{id}/PlaybackInfo` (Jellyfin)
+  y muestra contenedor, códec, bitrate, muestreo, canales, profundidad, BPM,
+  moods y MusicBrainz; cada fila se oculta si el servidor no la expone.
+- **Corrección de parseo:** Navidrome devuelve `bitRate`/`samplingRate`
+  (antes se leía `bitrate`/`sampleRate` y siempre quedaba vacío).
+- **Banners y tema:** en Jellyfin, backdrops reales en la página de artista
+  (`BackdropImageTags`) y botón para reproducir el tema del artista
+  (`/Items/{id}/ThemeSongs`) cuando existe. Navidrome degrada limpio.
+- **Fix letras:** si no hay letras (o falla la consulta) el panel muestra
+  **«Aún no tenemos estas letras»** en lugar del loader infinito.
+- **Fix navegación en My Library:** el segundo nivel (Géneros, Álbumes,
+  Artistas…) ahora se guarda por destino: al volver del detalle de un género,
+  álbum o artista se regresa a esa lista, no al landing de «My Library».
+- **«Archivos / Compositores» reemplazado:** la tarjeta vacía pasa a
+  **«Bibliotecas»**, con las carpetas/vistas reales del servidor
+  (`getMusicFolders` / `/UserViews`); elegir una filtra la próxima
+  sincronización. «Listas» ahora abre directamente la pantalla de playlists.
+
 ## v1.1.5 — 2026-11-26
 
 P1-20 · Administración del servidor, en Settings:

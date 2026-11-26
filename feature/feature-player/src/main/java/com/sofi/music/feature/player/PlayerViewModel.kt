@@ -8,9 +8,12 @@ import com.sofi.music.core.media.RepeatModeUi
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.ui.color.ArtworkColorExtractor
 import com.sofi.music.core.ui.color.DynamicAccentState
+import com.sofi.music.provider.api.AudioMetadata
 import com.sofi.music.provider.api.RadioSeed
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -114,5 +117,16 @@ class PlayerViewModel @Inject constructor(
 
     fun setRating(trackId: String, rating: Int?) {
         viewModelScope.launch { libraryRepository.setRating(trackId, rating) }
+    }
+
+    // ---------- P1-21: ficha técnica ----------
+
+    private val _audioMetadata = MutableStateFlow<AudioMetadata?>(null)
+    val audioMetadata: StateFlow<AudioMetadata?> = _audioMetadata.asStateFlow()
+
+    /** Fetched on demand; never persisted, so server edits show immediately. */
+    fun loadAudioMetadata(songId: String) {
+        _audioMetadata.value = null
+        viewModelScope.launch { _audioMetadata.value = libraryRepository.getAudioMetadata(songId) }
     }
 }

@@ -19,7 +19,9 @@ import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SortOption
 import com.sofi.music.core.model.SortOrder
 import com.sofi.music.core.model.toPlayable
+import com.sofi.music.provider.api.AudioMetadata
 import com.sofi.music.provider.api.Bookmark
+import com.sofi.music.provider.api.MusicFolder
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.PlayQueueSnapshot
 import com.sofi.music.provider.api.RadioSeed
@@ -580,11 +582,36 @@ class LibraryRepository @Inject constructor(
     suspend fun getStreamUrl(song: Song, positionMs: Long = 0): Result<String> {
         val instance = instanceForId(song.id)
             ?: return Result.Error(IllegalStateException("Provider unavailable"))
+        // P1-21: read at resolve time so a Settings change applies to the very
+        // next track without restarting. Downloads never go through here —
+        // they keep their AudioFormat. DataStore.first() suspends, not blocks.
+        val quality = settings.observeStreamQuality().first()
         return if (positionMs > 0) {
-            instance.getStreamUrlAt(song.id, positionMs)
+            instance.getStreamUrlAt(song.id, positionMs, quality)
         } else {
-            instance.getStreamUrl(song.id)
+            instance.getStreamUrl(song.id, quality)
         }
+    }
+
+    /** P1-21: on-demand technical sheet; empty metadata degrades to a hint. */
+    suspend fun getAudioMetadata(songId: String): AudioMetadata = withContext(Dispatchers.IO) {
+        (instanceForId(songId)?.getAudioMetadata(songId) as? Result.Success)?.data
+            ?: AudioMetadata()
+    }
+
+    /** P1-21: banner image for an artist/album page (Jellyfin backdrops). */
+    suspend fun getBackdropUrl(itemId: String): String? = withContext(Dispatchers.IO) {
+        (instanceForId(itemId)?.getBackdropUrl(itemId) as? Result.Success)?.data
+    }
+
+    /** P1-21: artist/album theme song, if the server exposes one. */
+    suspend fun getThemeSong(itemId: String): Song? = withContext(Dispatchers.IO) {
+        (instanceForId(itemId)?.getThemeSong(itemId) as? Result.Success)?.data
+    }
+
+    /** P1-21: libraries/folders exposed by the active server (Library landing). */
+    suspend fun getMusicFolders(): List<MusicFolder> = withContext(Dispatchers.IO) {
+        (activeServerProvider()?.getMusicFolders() as? Result.Success)?.data.orEmpty()
     }
 
     /** P1-19: capabilities of the server behind this song (empty if unknown). */

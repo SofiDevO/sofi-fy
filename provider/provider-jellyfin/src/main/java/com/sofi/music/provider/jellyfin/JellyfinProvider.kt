@@ -13,7 +13,9 @@ import com.sofi.music.core.model.LyricsSource
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
+import com.sofi.music.core.model.StreamQuality
 import com.sofi.music.core.model.SyncState
+import com.sofi.music.provider.api.AudioMetadata
 import com.sofi.music.provider.api.Bookmark
 import com.sofi.music.provider.api.MusicFolder
 import com.sofi.music.provider.api.MusicProvider
@@ -303,6 +305,62 @@ class JellyfinProvider(
 
     override suspend fun getStreamUrl(songId: String): Result<String> =
         resultOf { client.streamUrl(remoteId(songId)) }
+
+    /** P1-21: streaming quality; downloads keep their own format. */
+    override suspend fun getStreamUrl(songId: String, quality: StreamQuality): Result<String> =
+        resultOf { client.streamUrl(remoteId(songId), quality.maxBitRateKbps) }
+
+    /** Jellyfin seeks via HTTP Range, so the offset stays ignored. */
+    override suspend fun getStreamUrlAt(
+        songId: String,
+        positionMs: Long,
+        quality: StreamQuality,
+    ): Result<String> = getStreamUrl(songId, quality)
+
+    /** P1-21: technical sheet from PlaybackInfo + item tags/backdrops. */
+    override suspend fun getAudioMetadata(songId: String): Result<AudioMetadata> = resultOf {
+        val id = remoteId(songId)
+        val item = client.getItem(id)
+        val playback = runCatching { client.playbackInfo(id) }.getOrNull()
+        val source = playback?.mediaSources?.firstOrNull()
+        val audio = source?.mediaStreams?.firstOrNull { stream ->
+            stream.Type.equals("Audio", ignoreCase = true)
+        }
+        AudioMetadata(
+            container = source?.Container ?: item?.Container,
+            codec = (audio?.Codec ?: item?.Container)?.uppercase(),
+            bitrateKbps = audio?.BitRate?.let { it / 1000 }
+                ?: source?.Bitrate?.let { it / 1000 }
+                ?: item?.Bitrate,
+            sampleRateHz = audio?.SampleRate,
+            channels = audio?.Channels,
+            bitDepth = audio?.BitDepth,
+            moods = item?.tags.orEmpty(),
+            bpm = null,
+            musicBrainzId = item?.providerIds?.let { ids ->
+                ids["MusicBrainzTrack"] ?: ids["MusicBrainzAlbum"] ?: ids["MusicBrainzArtist"]
+            },
+            backdropUrl = item?.backdropImageTags?.firstOrNull()?.let { tag ->
+                client.backdropUrl(id, tag)
+            },
+        )
+    }
+
+    /** P1-21: full-bleed banner for artist/album pages. */
+    override suspend fun getBackdropUrl(itemId: String): Result<String?> = resultOf {
+        val id = remoteId(itemId)
+        client.getItem(id)?.backdropImageTags?.firstOrNull()?.let { tag ->
+            client.backdropUrl(id, tag)
+        }
+    }
+
+    /** P1-21: artist/album theme, playable through the normal queue. */
+    override suspend fun getThemeSong(itemId: String): Result<Song?> = resultOf {
+        val id = remoteId(itemId)
+        client.themeSongs(id)
+            .firstOrNull { it.Type.equals("Audio", ignoreCase = true) }
+            ?.toSong(providerId, client)
+    }
 
     override suspend fun getDownloadUrl(songId: String, format: AudioFormat): Result<String> = resultOf {
         when (format) {

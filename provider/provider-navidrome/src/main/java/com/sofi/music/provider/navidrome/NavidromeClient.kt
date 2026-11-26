@@ -439,13 +439,28 @@ class NavidromeClient(
      * server doesn't advertise the extension (plain HTTP Range seeking still
      * works there, so adding it unconditionally would be harmless but noisy).
      */
-    suspend fun streamUrl(songId: String, timeOffsetMs: Long = 0): String {
+    suspend fun streamUrl(
+        songId: String,
+        timeOffsetMs: Long = 0,
+        maxBitRateKbps: Int? = null,
+    ): String {
         val params = mutableMapOf("id" to songId)
         if (timeOffsetMs > 0 && supports(OpenSubsonicExtension.TRANSCODE_OFFSET)) {
             params["timeOffset"] = (timeOffsetMs / 1_000L).toString()
         }
+        // P1-21: cap streaming bitrate server-side. `format=mp3` guarantees a
+        // playable container when the server has to transcode; ORIGINAL sends
+        // neither parameter and keeps the source file untouched.
+        if (maxBitRateKbps != null) {
+            params["maxBitRate"] = maxBitRateKbps.toString()
+            params["format"] = "mp3"
+        }
         return buildUrl("stream", params)
     }
+
+    /** P1-21: full song record — `getSong` carries bitrate/channels/moods/BPM. */
+    suspend fun getSong(songId: String) =
+        request("getSong", mapOf("id" to songId)).subsonicResponse.song
 
     /**
      * v1.1.3 — the OpenSubsonic endpoint is `getLyricsBySongId?id=` (the

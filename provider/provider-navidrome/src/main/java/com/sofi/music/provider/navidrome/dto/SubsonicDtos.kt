@@ -7,6 +7,7 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -172,6 +173,16 @@ data class SubsonicSong(
     @SerialName("coverArt") val coverArt: String? = null,
     val path: String? = null,
     @SerialName("playCount") val playCount: Int = 0,
+    /** P1-21: real field names on Navidrome are bitRate/samplingRate. */
+    @SerialName("bitRate") val bitRate: Int? = null,
+    @SerialName("samplingRate") val samplingRate: Int? = null,
+    @SerialName("channelCount") val channelCount: Int? = null,
+    @SerialName("bitDepth") val bitDepth: Int? = null,
+    @SerialName("suffix") val suffix: String? = null,
+    @SerialName("bpm") val bpm: Int? = null,
+    /** Some servers send strings, others objects — parse leniently upstream. */
+    @SerialName("moods") val moods: List<JsonElement> = emptyList(),
+    @SerialName("musicBrainzId") val musicBrainzId: String? = null,
     val created: String? = null,
     val starred: String? = null,
     @SerialName("contentType") val contentType: String? = null,

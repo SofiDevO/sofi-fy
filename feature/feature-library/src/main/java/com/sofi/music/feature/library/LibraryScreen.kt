@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
@@ -60,6 +61,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +90,7 @@ import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.ui.components.DownloadBadge
+import com.sofi.music.provider.api.MusicFolder
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +121,8 @@ fun LibraryScreen(
     val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val selectedFolderId by viewModel.selectedFolderId.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
     var actionSong by remember { mutableStateOf<Song?>(null) }
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
@@ -126,12 +131,21 @@ fun LibraryScreen(
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
 
-    // P1-12: two-level navigation — categories landing (null) vs content of a category (non-null)
-    var selectedCategory by remember { mutableStateOf<LibraryCategory?>(null) }
+    // P1-12: two-level navigation — categories landing (null) vs content of a
+    // category (non-null). P1-21: saved per destination, so returning from a
+    // genre/album/artist detail (or switching tabs) restores the category
+    // instead of jumping back to "My Library". Stored as a name to keep the
+    // saver trivial (no enum serialization concerns).
+    var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedCategory = remember(selectedCategoryName) {
+        selectedCategoryName?.let { name ->
+            runCatching { LibraryCategory.valueOf(name) }.getOrNull()
+        }
+    }
 
     // Intercept system back: return to categories instead of leaving the screen
     BackHandler(enabled = selectedCategory != null) {
-        selectedCategory = null
+        selectedCategoryName = null
     }
 
     Scaffold(
@@ -146,13 +160,15 @@ fun LibraryScreen(
             // ---- Level 1: Categories landing (P1-12) ----
             LibraryCategories(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                onCategoryClick = { selectedCategory = it },
+                onCategoryClick = { selectedCategoryName = it.name },
                 onDownloadsClick = onDownloadsClick,
+                onPlaylistsClick = onPlaylistsClick,
                 albumsCount = albums.size,
                 artistsCount = artists.size,
                 genresCount = genres.size,
                 songsCount = songs.size,
                 playlistsCount = playlists.size,
+                librariesCount = folders.size,
             )
         } else {
             // ---- Level 2: Content of the selected category ----
@@ -169,7 +185,7 @@ fun LibraryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    IconButton(onClick = { selectedCategory = null }) {
+                    IconButton(onClick = { selectedCategoryName = null }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                     Text(
@@ -296,21 +312,12 @@ fun LibraryScreen(
                                 )
                             }
                         }
-                        LibraryCategory.FILES -> {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                Text(
-                                    text = "Archivos / Compositores",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = LocalBaseThemeColors.current.textSecondary,
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Próximamente",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LocalBaseThemeColors.current.textSecondary,
-                                )
-                            }
-                        }
+                        LibraryCategory.LIBRARIES -> FolderList(
+                            folders = folders,
+                            selectedId = selectedFolderId,
+                            onSelect = viewModel::selectFolder,
+                            bottomPadding = bottomPadding,
+                        )
                         else -> Unit
                     }
                 }
@@ -492,11 +499,13 @@ private fun LibraryCategories(
     modifier: Modifier = Modifier,
     onCategoryClick: (LibraryCategory) -> Unit,
     onDownloadsClick: () -> Unit = {},
+    onPlaylistsClick: () -> Unit = {},
     albumsCount: Int,
     artistsCount: Int,
     genresCount: Int,
     songsCount: Int,
     playlistsCount: Int,
+    librariesCount: Int,
 ) {
     val colors = LocalBaseThemeColors.current
 
@@ -563,15 +572,15 @@ private fun LibraryCategories(
                     category = LibraryCategory.PLAYLISTS,
                     label = LibraryCategory.PLAYLISTS.label,
                     subtitle = "Listas · $playlistsCount",
-                    onClick = { onCategoryClick(LibraryCategory.PLAYLISTS) },
+                    onClick = onPlaylistsClick,
                 )
             }
             item {
                 CategoryCard(
-                    category = LibraryCategory.FILES,
-                    label = LibraryCategory.FILES.label,
-                    subtitle = "Archivos / Compositores",
-                    onClick = { onCategoryClick(LibraryCategory.FILES) },
+                    category = LibraryCategory.LIBRARIES,
+                    label = LibraryCategory.LIBRARIES.label,
+                    subtitle = "Bibliotecas · $librariesCount",
+                    onClick = { onCategoryClick(LibraryCategory.LIBRARIES) },
                 )
             }
         }
@@ -592,7 +601,7 @@ private fun CategoryCard(
         LibraryCategory.GENRES -> Icons.Default.Palette
         LibraryCategory.SONGS -> Icons.Default.MusicNote
         LibraryCategory.PLAYLISTS -> Icons.AutoMirrored.Filled.QueueMusic
-        LibraryCategory.FILES -> Icons.Default.Album
+        LibraryCategory.LIBRARIES -> Icons.Default.Folder
     }
     GlassSurface(
         style = GlassPresets.Card,
@@ -989,6 +998,108 @@ private fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPaddi
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * P1-21: replaces the empty "Archivos / Compositores" placeholder with the
+ * libraries the server actually exposes (Navidrome musicFolders / Jellyfin
+ * user views). Selecting one scopes the next library sync.
+ */
+@Composable
+private fun FolderList(
+    folders: List<MusicFolder>,
+    selectedId: String?,
+    onSelect: (String?) -> Unit,
+    bottomPadding: Dp,
+) {
+    if (folders.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = "Este servidor no expone bibliotecas.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalBaseThemeColors.current.textSecondary,
+            )
+        }
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 8.dp,
+            bottom = bottomPadding + 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "ALL") {
+            FolderRow(
+                name = "Todas las bibliotecas",
+                subtitle = "Sin filtro de carpeta",
+                selected = selectedId == null,
+                onClick = { onSelect(null) },
+            )
+        }
+        items(folders, key = { it.id }) { folder ->
+            FolderRow(
+                name = folder.name,
+                subtitle = "Biblioteca del servidor",
+                selected = selectedId == folder.id,
+                onClick = { onSelect(folder.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderRow(
+    name: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    GlassSurface(
+        style = GlassPresets.Card,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(76.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Default.Folder,
+                contentDescription = null,
+                tint = if (selected) accent else colors.textSecondary,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+            if (selected) {
+                Text(
+                    "Activa",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent,
+                )
             }
         }
     }

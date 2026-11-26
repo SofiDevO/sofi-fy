@@ -13,7 +13,9 @@ import com.sofi.music.core.model.LyricsSource
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
+import com.sofi.music.core.model.StreamQuality
 import com.sofi.music.core.model.SyncState
+import com.sofi.music.provider.api.AudioMetadata
 import com.sofi.music.provider.api.Bookmark
 import com.sofi.music.provider.api.MusicFolder
 import com.sofi.music.provider.api.MusicProvider
@@ -36,6 +38,7 @@ import com.sofi.music.provider.navidrome.dto.SubsonicScanStatus
 import com.sofi.music.provider.navidrome.dto.SubsonicShare
 import com.sofi.music.provider.navidrome.dto.SubsonicResponseBody
 import com.sofi.music.provider.navidrome.dto.SubsonicSong
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * MusicProvider backed by the Subsonic API (Navidrome).
@@ -342,9 +345,38 @@ class NavidromeProvider(
     override suspend fun getStreamUrl(songId: String): Result<String> =
         resultOf { client.streamUrl(remoteId(songId)) }
 
+    /** P1-21: streaming quality (downloads keep their own format). */
+    override suspend fun getStreamUrl(songId: String, quality: StreamQuality): Result<String> =
+        resultOf { client.streamUrl(remoteId(songId), maxBitRateKbps = quality.maxBitRateKbps) }
+
     /** P1-19: `timeOffset` only when the server advertises transcodeOffset. */
     override suspend fun getStreamUrlAt(songId: String, positionMs: Long): Result<String> =
         resultOf { client.streamUrl(remoteId(songId), positionMs) }
+
+    /** P1-21: quality + seek offset in the same URL. */
+    override suspend fun getStreamUrlAt(
+        songId: String,
+        positionMs: Long,
+        quality: StreamQuality,
+    ): Result<String> = resultOf {
+        client.streamUrl(remoteId(songId), positionMs, quality.maxBitRateKbps)
+    }
+
+    /** P1-21: technical sheet from OpenSubsonic `getSong` (empty = hidden). */
+    override suspend fun getAudioMetadata(songId: String): Result<AudioMetadata> = resultOf {
+        val song = client.getSong(remoteId(songId)) ?: error("Song not found")
+        AudioMetadata(
+            container = song.suffix?.uppercase(),
+            codec = song.contentType?.substringAfter('/')?.uppercase(),
+            bitrateKbps = song.bitRate ?: song.bitrate,
+            sampleRateHz = song.samplingRate ?: song.sampleRate,
+            channels = song.channelCount,
+            bitDepth = song.bitDepth?.takeIf { it > 0 },
+            moods = song.moods.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { m -> m.isNotBlank() } },
+            bpm = song.bpm?.takeIf { it > 0 },
+            musicBrainzId = song.musicBrainzId?.takeIf { it.isNotBlank() },
+        )
+    }
 
     /**
      * Opus → /rest/stream?format=opus, MP3 → format=mp3&maxBitRate=192

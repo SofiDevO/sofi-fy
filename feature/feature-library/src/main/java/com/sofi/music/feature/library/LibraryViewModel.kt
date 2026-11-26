@@ -12,13 +12,17 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.provider.api.RadioSeed
+import com.sofi.music.core.datastore.SettingsStore
+import com.sofi.music.core.providers.AdminRepository
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.ProviderManager
+import com.sofi.music.provider.api.MusicFolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +50,8 @@ enum class LibraryCategory(val label: String) {
     GENRES("Géneros"),
     SONGS("Pistas"),
     PLAYLISTS("Listas"),
-    FILES("Archivos / Compositores"),
+    /** Replaces the empty "Archivos / Compositores" with real server libraries. */
+    LIBRARIES("Bibliotecas"),
 }
 
 data class LibraryUiState(
@@ -68,6 +73,8 @@ class LibraryViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
     private val controller: PlaybackController,
     private val downloads: DownloadRepository,
+    private val settings: SettingsStore,
+    private val adminRepository: AdminRepository,
     providerManager: ProviderManager,
 ) : ViewModel() {
 
@@ -92,6 +99,22 @@ class LibraryViewModel @Inject constructor(
     val genres = repository.observeGenres()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** P1-21: server-provided libraries (Navidrome folders / Jellyfin views). */
+    private val _folders = MutableStateFlow<List<MusicFolder>>(emptyList())
+    val folders: StateFlow<List<MusicFolder>> = _folders.asStateFlow()
+
+    val selectedFolderId: StateFlow<String?> = settings.observeMusicFolderId()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun selectFolder(folderId: String?) = viewModelScope.launch {
+        adminRepository.selectFolder(folderId)
+        sync() // the next sync is scoped to the chosen library
+    }
+
+    private suspend fun refreshFolders() {
+        _folders.value = runCatching { repository.getMusicFolders() }.getOrDefault(emptyList())
+    }
+
     /** Targets for the "add to playlist" action sheet. */
     val playlists: StateFlow<List<Playlist>> = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -108,6 +131,7 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             providerManager.ready.first { it }
             if (providerManager.providers.value.isNotEmpty()) {
+                refreshFolders()
                 sync(silent = true)
             }
         }

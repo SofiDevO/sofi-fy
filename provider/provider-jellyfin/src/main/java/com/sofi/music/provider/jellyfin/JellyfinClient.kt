@@ -5,6 +5,8 @@ import com.sofi.music.provider.jellyfin.dto.JellyfinAuthRequest
 import com.sofi.music.provider.jellyfin.dto.JellyfinAuthResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
 import com.sofi.music.provider.jellyfin.dto.JellyfinItemsResponse
+import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackInfoRequest
+import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackInfoResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackProgressInfo
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackStartInfo
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackStopInfo
@@ -149,6 +151,33 @@ class JellyfinClient(
     } catch (e: Exception) {
         null
     }
+
+    /** P1-21: full item (BackdropImageTags, Tags, ProviderIds…). */
+    suspend fun getItem(id: String): JellyfinItem? = try {
+        get<JellyfinItem>("/Items/$id", mapOf("userId" to userId))
+    } catch (e: Exception) {
+        null
+    }
+
+    fun backdropUrl(itemId: String, tag: String): String =
+        "$baseUrl/Items/$itemId/Images/Backdrop/0?tag=$tag&maxWidth=1200&quality=90&api_key=$accessToken"
+
+    /** Theme songs of an artist/album (`/Items/{id}/ThemeSongs`). */
+    suspend fun themeSongs(itemId: String): List<JellyfinItem> = try {
+        val response: JellyfinItemsResponse = get(
+            "/Items/$itemId/ThemeSongs",
+            mapOf("UserId" to userId),
+        )
+        response.items
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** `POST /Items/{id}/PlaybackInfo` → MediaSources/MediaStreams. */
+    suspend fun playbackInfo(itemId: String): JellyfinPlaybackInfoResponse = post(
+        "/Items/$itemId/PlaybackInfo",
+        JellyfinPlaybackInfoRequest(UserId = userId),
+    )
 
     suspend fun getItemsOfAlbum(albumId: String): List<JellyfinItem> {
         val response: JellyfinItemsResponse = get(
@@ -328,13 +357,26 @@ class JellyfinClient(
 
     // ---- Playback ----
 
-    fun streamUrl(itemId: String): String {
+    /**
+     * P1-21: ORIGINAL keeps the static/direct universal stream; a bitrate cap
+     * switches to the transcoded `stream.mp3` endpoint (the same one downloads
+     * use, so a server that can't transcode simply falls back to the source).
+     */
+    fun streamUrl(itemId: String, maxBitRateKbps: Int? = null): String {
+        if (maxBitRateKbps == null) {
+            val params = listOf(
+                "Static=true",
+                "api_key=$accessToken",
+                "DeviceId=$deviceId",
+            ).joinToString("&")
+            return "$baseUrl/Audio/$itemId/universal?$params"
+        }
         val params = listOf(
-            "Static=true",
             "api_key=$accessToken",
             "DeviceId=$deviceId",
+            "MaxStreamingBitrate=${maxBitRateKbps * 1000}",
         ).joinToString("&")
-        return "$baseUrl/Audio/$itemId/universal?$params"
+        return "$baseUrl/Audio/$itemId/stream.mp3?$params"
     }
 
     /**

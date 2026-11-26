@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 
@@ -126,6 +127,8 @@ fun NowPlayingScreen(
     val lyricsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showShare by remember { mutableStateOf(false) }
     val shareSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showTechInfo by remember { mutableStateOf(false) }
+    val audioMetadata by viewModel.audioMetadata.collectAsStateWithLifecycle()
     var showArtworkActions by remember { mutableStateOf(false) }
     // P0-19: playlist picker opened from the artwork action sheet.
     var addSongTarget by remember { mutableStateOf<PlayableTrack?>(null) }
@@ -158,6 +161,14 @@ fun NowPlayingScreen(
         ) {
             showArtworkActions = false
             showLyrics = true
+        },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Ficha técnica",
+            Icons.Default.Info,
+        ) {
+            showArtworkActions = false
+            showTechInfo = true
+            viewModel.loadAudioMetadata(current.trackId)
         },
         com.sofi.music.core.designsystem.components.SheetAction(
             if (artworkFav) "Quitar de favoritos" else "Añadir a favoritos",
@@ -548,6 +559,66 @@ fun NowPlayingScreen(
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = { radioFailed = false }) {
                     Text("OK", color = accent)
+                }
+            },
+        )
+    }
+
+    // P1-21: technical sheet — on-demand, hides any field the server omits.
+    if (showTechInfo) {
+        val rows = remember(audioMetadata) {
+            buildList<Pair<String, String>> {
+                audioMetadata?.container?.let { add("Contenedor" to it) }
+                audioMetadata?.codec?.let { add("Códec" to it) }
+                audioMetadata?.bitrateKbps?.let { add("Bitrate" to "$it kbps") }
+                audioMetadata?.sampleRateHz?.let { add("Muestreo" to "$it Hz") }
+                audioMetadata?.channels?.let { add("Canales" to it.toString()) }
+                audioMetadata?.bitDepth?.let { add("Profundidad" to "$it bit") }
+                audioMetadata?.bpm?.let { add("BPM" to it.toString()) }
+                audioMetadata?.musicBrainzId?.let { add("MusicBrainz" to it) }
+                audioMetadata?.moods.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                    add("Moods" to it.joinToString(", "))
+                }
+            }
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showTechInfo = false },
+            title = { Text("Ficha técnica") },
+            text = {
+                Column {
+                    when {
+                        audioMetadata == null -> Text(
+                            "Consultando al servidor…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                        )
+                        rows.isEmpty() -> Text(
+                            "Este servidor no expone detalles técnicos para esta pista.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                        )
+                        else -> rows.forEach { (label, value) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(label, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    value,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showTechInfo = false }) {
+                    Text("Cerrar", color = accent)
                 }
             },
         )
