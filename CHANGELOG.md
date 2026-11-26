@@ -4,6 +4,14 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.0.9 — 2026-11-26
+
+### P0-72 · Notificación: fondo con color de acento
+- El mini reproductor de notificación ahora usa un fondo con gradiente
+  atenuado derivado del color de acento de la carátula (en vez del fondo
+  blanco/gris estático), manteniendo esquinas redondeadas y contraste de
+  texto/iconos en Android 10+.
+
 ## v1.0.8 — 2026-11-26
 
 ### V1.1-4 · Licencias + firma de release + changelog

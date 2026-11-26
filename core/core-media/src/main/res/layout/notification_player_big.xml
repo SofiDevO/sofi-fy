@@ -7,7 +7,14 @@
     android:id="@+id/card_root"
     android:layout_width="match_parent"
     android:layout_height="92dp"
-    android:background="@drawable/notification_card_light">
+    android:background="@android:color/transparent">
+
+    <!-- Accent-tinted background (generated at runtime for rounded corners). -->
+    <ImageView
+        android:id="@+id/card_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY" />
 
     <!-- Enlarged + downsampled-blurred cover at the right edge (Symfonium look). -->
     <ImageView

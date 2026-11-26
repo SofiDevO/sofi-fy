@@ -229,27 +229,54 @@ class MusicPlaybackService : MediaSessionService() {
         return android.graphics.Bitmap.createScaledBitmap(small, bitmap.width, bitmap.height, true)
     }
 
-    /** P0-71: dark card when the accent is light (Symfonium-style). */
+    /** Muted accent used as the notification card background. */
+    private fun mutedAccentBackground(accent: Int): Int =
+        androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF161618.toInt(), 0.45f)
+
+    /** Dark card when the muted accent background is dark (light text on top). */
     private fun isDarkCard(accent: Int): Boolean =
-        androidx.core.graphics.ColorUtils.calculateLuminance(accent) > 0.5f
+        androidx.core.graphics.ColorUtils.calculateLuminance(mutedAccentBackground(accent)) < 0.5f
 
     /**
-     * P0-63/P0-71: dynamic card theme (Symfonium-style). Light artwork → dark
-     * card with light text; dark artwork → light card with dark text. The
-     * accent stays on the edge strip and transport icons. The background is
-     * swapped via setBackgroundResource: setBackgroundColor (P0-63) replaced
-     * the rounded drawable with a square ColorDrawable, and on Android 10-12
-     * that flat fill read as a static white slab.
+     * Rounded accent-tinted background bitmap. RemoteViews cannot tint shape
+     * drawables, so we generate the bitmap at runtime (fitXY scales it; corners
+     * scale proportionally).
      */
-    private fun applyCardTheme(views: android.widget.RemoteViews, accent: Int) {
+    private fun cardBackgroundBitmap(
+        accent: Int,
+        widthPx: Int = 720,
+        heightPx: Int = 276,
+        radiusPx: Float = 60f,
+    ): android.graphics.Bitmap {
+        val start = androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF141416.toInt(), 0.40f)
+        val end = androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF222228.toInt(), 0.55f)
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            widthPx, heightPx, android.graphics.Bitmap.Config.ARGB_8888,
+        )
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(
+                0f, 0f, widthPx.toFloat(), heightPx.toFloat(),
+                start, end, android.graphics.Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRoundRect(
+            0f, 0f, widthPx.toFloat(), heightPx.toFloat(), radiusPx, radiusPx, paint,
+        )
+        return bitmap
+    }
+
+    /**
+     * P0-63/P0-71: dynamic card theme. The background is an accent-tinted
+     * muted gradient (runtime bitmap) so the cover art color shows through
+     * while keeping text readable. Accent stays on the edge strip and
+     * transport icons.
+     */
+    private fun applyCardTheme(views: android.widget.RemoteViews, accent: Int): Boolean {
         val darkCard = isDarkCard(accent)
         val titleColor = if (darkCard) 0xFFF2F2F2.toInt() else 0xFF1A1A1A.toInt()
         val subtitleColor = if (darkCard) 0xFFBFBFBF.toInt() else 0xFF666666.toInt()
-        views.setInt(
-            R.id.card_root,
-            "setBackgroundResource",
-            if (darkCard) R.drawable.notification_card_dark else R.drawable.notification_card_light,
-        )
+        views.setImageViewBitmap(R.id.card_bg, cardBackgroundBitmap(accent))
         views.setTextColor(R.id.title, titleColor)
         views.setTextColor(R.id.artist, subtitleColor)
         val iconTint = if (darkCard) titleColor else subtitleColor
@@ -257,6 +284,7 @@ class MusicPlaybackService : MediaSessionService() {
         listOf(R.id.btn_prev, R.id.btn_toggle, R.id.btn_next).forEach { id ->
             views.setInt(id, "setColorFilter", iconTint)
         }
+        return darkCard
     }
 
     private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent =
@@ -364,12 +392,12 @@ class MusicPlaybackService : MediaSessionService() {
         durationMs: Long,
     ): android.widget.RemoteViews {
         val views = android.widget.RemoteViews(packageName, R.layout.notification_player_big)
-        applyCardTheme(views, accent)
+        val darkCard = applyCardTheme(views, accent)
         // btn_stop exists only in this layout (P0-71).
         views.setInt(
             R.id.btn_stop,
             "setColorFilter",
-            if (isDarkCard(accent)) 0xFFF2F2F2.toInt() else 0xFF1A1A1A.toInt(),
+            if (darkCard) 0xFFF2F2F2.toInt() else 0xFF1A1A1A.toInt(),
         )
         views.setTextViewText(R.id.title, track.title)
         views.setTextViewText(R.id.artist, track.artist)
@@ -390,9 +418,7 @@ class MusicPlaybackService : MediaSessionService() {
         views.setOnClickPendingIntent(R.id.btn_next, servicePendingIntent(ACTION_NEXT, 13))
         views.setOnClickPendingIntent(R.id.btn_stop, servicePendingIntent(ACTION_STOP, 14))
         // P0-71: thin determinate playhead — two themed bars, only the one
-        // matching the card theme is visible (the system default colors were
-        // invisible on the light card: "no playhead" on Android 10-12).
-        val darkCard = isDarkCard(accent)
+        // matching the card theme is visible.
         if (durationMs > 0) {
             val progress = ((positionMs.toFloat() / durationMs) * 1000).toInt().coerceIn(0, 1000)
             views.setProgressBar(R.id.progress_light, 1000, progress, false)
