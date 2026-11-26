@@ -53,6 +53,11 @@ class PlaylistRepository @Inject constructor(
     fun observePlaylists(): Flow<List<Playlist>> =
         dao.observePlaylists().map { rows -> rows.map { it.toDomain() } }
 
+    /** P0-59: local playlist name search (playlists are local-first). */
+    suspend fun searchPlaylists(query: String): List<Playlist> = withContext(Dispatchers.IO) {
+        dao.searchPlaylists(query).map { it.toDomain() }
+    }
+
     /** Songs are read through the explicit position-ordered JOIN. */
     fun observePlaylist(playlistId: String): Flow<Playlist?> = combine(
         dao.observePlaylist(playlistId),

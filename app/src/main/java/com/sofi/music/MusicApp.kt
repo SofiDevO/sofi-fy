@@ -221,6 +221,8 @@ fun MusicApp(
                     SearchScreen(
                         onBack = { navController.popBackStack() },
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
+                        onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
+                        onPlaylistClick = { id -> navController.navigate(Routes.playlist(id)) },
                     )
                 }
 

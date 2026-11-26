@@ -48,6 +48,10 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY name COLLATE NOCASE ASC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
 
+    /** P0-59: local playlist name search. */
+    @Query("SELECT * FROM playlists WHERE name LIKE '%' || :query || '%' ORDER BY name COLLATE NOCASE ASC")
+    suspend fun searchPlaylists(query: String): List<PlaylistEntity>
+
     @Query("SELECT * FROM playlists WHERE id = :playlistId")
     fun observePlaylist(playlistId: String): Flow<PlaylistEntity?>
 

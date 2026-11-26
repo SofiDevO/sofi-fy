@@ -110,6 +110,36 @@ class SettingsStore @Inject constructor(
     }
 
     private val cacheLimitKey = androidx.datastore.preferences.core.intPreferencesKey("cache_limit_mb")
+    private val recentSearchesKey = androidx.datastore.preferences.core.stringPreferencesKey("recent_searches")
+    private val maxRecentSearches = 10
+
+    /** P0-59: recent searches, most-recent-first, persisted across restarts. */
+    fun observeRecentSearches(): Flow<List<String>> =
+        context.settingsDataStore.data.map { prefs ->
+            prefs[recentSearchesKey]?.split('\u001F')?.filter { it.isNotBlank() }.orEmpty()
+        }
+
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim()
+        if (q.length < 2) return
+        context.settingsDataStore.edit { prefs ->
+            val current = prefs[recentSearchesKey]?.split('\u001F')?.filter { it.isNotBlank() }.orEmpty()
+            prefs[recentSearchesKey] = (listOf(q) + current.filter { !it.equals(q, ignoreCase = true) })
+                .take(maxRecentSearches)
+                .joinToString("\u001F")
+        }
+    }
+
+    suspend fun removeRecentSearch(query: String) {
+        context.settingsDataStore.edit { prefs ->
+            val current = prefs[recentSearchesKey]?.split('\u001F')?.filter { it.isNotBlank() }.orEmpty()
+            prefs[recentSearchesKey] = current.filter { !it.equals(query, ignoreCase = true) }.joinToString("\u001F")
+        }
+    }
+
+    suspend fun clearRecentSearches() {
+        context.settingsDataStore.edit { it.remove(recentSearchesKey) }
+    }
     private val downloadFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("download_format")
     private val shareTextFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("share_text_format")
     private val glassIntensityKey = androidx.datastore.preferences.core.floatPreferencesKey("glass_intensity")
