@@ -2,6 +2,7 @@ package com.sofi.music.feature.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -37,6 +38,8 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
@@ -117,6 +120,7 @@ fun LibraryScreen(
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
     val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
@@ -200,21 +204,7 @@ fun LibraryScreen(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        // P1-21-fix: Downloads moved out of the per-category
-                        // toolbar (it looked like a "download this song"
-                        // button) into the Library landing as its own entry
-                        // point. Per-item download lives in the row action.
-                        if (selectedCategory in listOf(
-                            LibraryCategory.ALBUMS,
-                            LibraryCategory.SONGS,
-                        )) {
-                            GlassIconButton(
-                                icon = if (uiState.viewMode == ViewMode.GRID) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
-                                contentDescription = "Toggle view",
-                                onClick = viewModel::toggleViewMode,
-                                size = 38,
-                            )
-                        }
+                        // La vista de cada categoría es fija: no hay toggle Grid/List.
                         GlassIconButton(
                             icon = Icons.AutoMirrored.Filled.Sort,
                             contentDescription = "Cycle sort (${uiState.sort.name})",
@@ -258,45 +248,27 @@ fun LibraryScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     when (selectedCategory) {
-                        LibraryCategory.ALBUMS -> when (uiState.viewMode) {
-                            ViewMode.GRID -> AlbumGrid(
-                                albums = albums,
-                                gridSize = uiState.gridSize,
-                                bottomPadding = bottomPadding,
-                                onClick = onAlbumClick,
-                                onActions = { actionAlbum = it },
-                                downloadedAlbumIds = downloadedAlbumIds,
-                            )
-                            ViewMode.LIST -> AlbumList(
-                                albums = albums,
-                                bottomPadding = bottomPadding,
-                                onClick = onAlbumClick,
-                                onActions = { actionAlbum = it },
-                            )
-                        }
+                        LibraryCategory.ALBUMS -> AlbumGrid(
+                            albums = albums,
+                            gridSize = uiState.gridSize,
+                            bottomPadding = bottomPadding,
+                            onClick = onAlbumClick,
+                            onActions = { actionAlbum = it },
+                            downloadedAlbumIds = downloadedAlbumIds,
+                        )
                         LibraryCategory.ARTISTS -> ArtistList(
                             artists = artists,
                             bottomPadding = bottomPadding,
                             onClick = onArtistClick,
                         )
-                        LibraryCategory.SONGS -> when (uiState.viewMode) {
-                            ViewMode.GRID -> SongGrid(
-                                songs = songs,
-                                bottomPadding = bottomPadding,
-                                onPlayAt = { index -> viewModel.playSongs(songs, index) },
-                                onActions = { actionSong = it },
-                                onDownload = onDownloadSong,
-                                downloadStatuses = downloadStatuses,
-                            )
-                            ViewMode.LIST -> SongList(
-                                songs = songs,
-                                bottomPadding = bottomPadding,
-                                onPlayAt = { index -> viewModel.playSongs(songs, index) },
-                                onActions = { actionSong = it },
-                                onDownload = onDownloadSong,
-                                downloadStatuses = downloadStatuses,
-                            )
-                        }
+                        LibraryCategory.SONGS -> SongList(
+                            songs = songs,
+                            bottomPadding = bottomPadding,
+                            nowPlayingTrackId = nowPlaying?.trackId,
+                            onPlayAt = { index -> viewModel.playSongs(songs, index) },
+                            onActions = { actionSong = it },
+                            onFavorite = { song, fav -> viewModel.toggleSongFavorite(song.id, fav) },
+                        )
                         LibraryCategory.GENRES -> GenreList(
                             genres = genres,
                             bottomPadding = bottomPadding,
@@ -655,11 +627,8 @@ private fun AlbumGrid(
     onActions: (Album) -> Unit,
     downloadedAlbumIds: Set<String> = emptySet(),
 ) {
-    val columns = when (gridSize) {
-        GridSize.SMALL -> 3
-        GridSize.MEDIUM -> 2
-        GridSize.LARGE -> 1
-    }
+    // Rediseño: siempre 2 columnas → cards más grandes, mismo tamaño de texto.
+    val columns = 2
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
@@ -684,7 +653,8 @@ private fun AlbumGrid(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(18.dp)),
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(width = 6.dp, color = MaterialTheme.colorScheme.outline),
                         cornerRadius = 18,
                     )
                     if (album.id in downloadedAlbumIds) {
@@ -899,15 +869,19 @@ private fun SongList(
     bottomPadding: Dp,
     onPlayAt: (Int) -> Unit,
     onActions: (Song) -> Unit,
+    nowPlayingTrackId: String? = null,
+    onFavorite: (Song, Boolean) -> Unit = { _, _ -> },
     onDownload: (Song) -> Unit = {},
     downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
 ) {
     val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+            // Misma fila que AlbumList: portada 56dp, título titleMedium y ⋯.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -915,44 +889,40 @@ private fun SongList(
                         onClick = { onPlayAt(index) },
                         onLongClick = { onActions(song) },
                     )
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.Default.MusicNote,
-                    null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(20.dp),
+                CoverImage(
+                    url = song.coverArtUrl,
+                    contentDescription = song.title,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(12.dp)),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(Modifier.weight(1f)) {
                     Text(
                         song.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.textPrimary,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (song.id == nowPlayingTrackId) accent else colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${song.artist} · ${song.album}",
+                        if (song.id == nowPlayingTrackId) "♫ Reproduciendo · ${song.artist}" else "· ${song.artist}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
+                        color = if (song.id == nowPlayingTrackId) accent else colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    DownloadBadge(status = downloadStatuses[song.id])
                 }
-                if (song.rating != null) {
-                    Text(
-                        "★ ${song.rating}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                // Corazón (favorito) y menú de tres puntos, igual que en la lista de álbumes.
+                IconButton(onClick = { onFavorite(song, !song.isFavorite) }) {
+                    Icon(
+                        if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = if (song.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                        tint = if (song.isFavorite) MaterialTheme.colorScheme.primary else colors.textSecondary,
                     )
-                }
-                // P1-21-fix: direct per-song download (the old toolbar icon
-                // only opened the Downloads screen, never downloaded).
-                IconButton(onClick = { onDownload(song) }) {
-                    Icon(Icons.Default.Download, "Descargar ${song.title}", tint = colors.textSecondary)
                 }
                 IconButton(onClick = { onActions(song) }) {
                     Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)

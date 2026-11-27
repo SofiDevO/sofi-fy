@@ -15,14 +15,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +68,12 @@ fun MiniPlayer(
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
+
+    // Favorito de la pista actual (mismo patrón optimista que el reproductor ampliado).
+    var favorite by remember { mutableStateOf(false) }
+    LaunchedEffect(track?.trackId) {
+        track?.let { favorite = viewModel.isFavorite(it.trackId) }
+    }
 
     val current = track ?: return
 
@@ -155,6 +165,18 @@ fun MiniPlayer(
                         color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                // Favorito sin abrir el reproductor ampliado.
+                IconButton(onClick = {
+                    favorite = !favorite
+                    viewModel.toggleFavorite(current.trackId, favorite)
+                }) {
+                    Icon(
+                        imageVector = if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+                        tint = if (favorite) accent else colors.textSecondary,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
                 MiniTransportRow(

@@ -36,6 +36,9 @@ class ArtistDetailViewModel @Inject constructor(
 
     private val artistId: String = savedStateHandle["artistId"] ?: error("artistId required")
 
+    /** Pista en reproducción, para marcar la canción activa en "Populares". */
+    val nowPlaying: StateFlow<com.sofi.music.core.model.PlayableTrack?> = controller.nowPlaying
+
     val artist = repository.observeArtist(artistId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

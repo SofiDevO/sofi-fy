@@ -222,6 +222,14 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /** Pista en reproducción, para el indicador de "now playing" en las listas. */
+    val nowPlaying: StateFlow<com.sofi.music.core.model.PlayableTrack?> = controller.nowPlaying
+
+    /** Favorito optimista (Room primero, proveedor detrás), igual que en el reproductor. */
+    fun toggleSongFavorite(songId: String, favorite: Boolean) {
+        viewModelScope.launch { repository.toggleFavorite(songId, favorite) }
+    }
+
     /** Context-menu actions shared by songs and albums. */
     fun addToQueue(song: Song) = controller.addToQueue(listOf(song.toPlayable()))
 

@@ -89,6 +89,7 @@ fun ArtistDetailScreen(
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val similarArtists by viewModel.similarArtists.collectAsStateWithLifecycle()
     val topSongs by viewModel.topSongs.collectAsStateWithLifecycle()
+    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val backdropUrl by viewModel.backdropUrl.collectAsStateWithLifecycle()
     val themeSong by viewModel.themeSong.collectAsStateWithLifecycle()
@@ -229,6 +230,7 @@ fun ArtistDetailScreen(
                 // v1.1.2: index-qualified key — the server may repeat a song
                 // in getTopSongs and duplicate keys kill the app on recompose.
                 itemsIndexed(topSongs, key = { index, s -> "top-$index-${s.id}" }) { index, song ->
+                    val isCurrent = nowPlaying?.trackId == song.id
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -240,21 +242,21 @@ fun ArtistDetailScreen(
                         Text(
                             "${index + 1}",
                             style = MaterialTheme.typography.labelLarge,
-                            color = colors.textSecondary,
+                            color = if (isCurrent) LocalAccent.current else colors.textSecondary,
                             modifier = Modifier.width(26.dp),
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 song.title,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = colors.textPrimary,
+                                color = if (isCurrent) LocalAccent.current else colors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                song.album,
+                                if (isCurrent) "♫ Reproduciendo · ${song.album}" else song.album,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
+                                color = if (isCurrent) LocalAccent.current else colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

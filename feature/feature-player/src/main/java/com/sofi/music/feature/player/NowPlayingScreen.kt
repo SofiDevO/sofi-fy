@@ -862,9 +862,9 @@ private fun QueueSheet(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            item.artist,
+                            if (playing) "♫ Reproduciendo · ${item.artist}" else item.artist,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
+                            color = if (playing) accent else colors.textSecondary,
                             maxLines = 1,
                         )
                     }
