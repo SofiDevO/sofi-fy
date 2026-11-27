@@ -148,12 +148,13 @@ abstract class LibraryDatabase : RoomDatabase() {
                         `name` TEXT NOT NULL,
                         `knownAlbumIds` TEXT NOT NULL DEFAULT '',
                         `notifiedAt` INTEGER NOT NULL DEFAULT 0,
-                        PRIMARY KEY(`artistId`, `providerId`)
+                        `isFavorite` INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY(`artistId`)
                     )
                     """.trimIndent(),
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_providerId` ON `followed_artists` (`providerId`)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_knownAlbumIds` ON `followed_artists` (`knownAlbumIds`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_isFavorite` ON `followed_artists` (`isFavorite`)")
             }
         }
     }

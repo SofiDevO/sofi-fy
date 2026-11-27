@@ -4,6 +4,24 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.1.9 — 2026-11-27
+
+- **Reproductor ampliado:** el kebab ⋯ junto al rating vuelve a verse y abre el menú (`RatingStars` usaba `fillMaxWidth()` y lo dejaba en 0dp).
+- **Artista → «Populares»:** menú contextual con Reproducir, cola, playlist, Descargar, radio, favorito e Ir al álbum/artista.
+- **Fix favoritos del servidor:** `NavidromeProvider.getFavoriteIds()` lanzaba `ClassCastException` (`as Set` sobre `toList`) y vaciaba los artistas favoritos tras reinstalar.
+- **Fix Room:** migración 5→6 registrada y corregida (PK simple + `isFavorite`); DAO de artistas seguidos movido dentro del interface.
+
+## v1.1.8 — 2026-11-27
+
+- **Rediseño de My Library:** vistas fijas — Pistas solo lista (portada 56dp, corazón y ⋯, «♫ Reproduciendo»), Álbumes grid 2 columnas con borde 6dp, Artistas lista, Playlists grid compacta; sin toggle Grid/Lista.
+- **Mini player:** corazón de favorito sin abrir el reproductor ampliado.
+- **«♫ Reproduciendo»** en la cola del reproductor, la página de artista y la lista de pistas.
+
+## v1.1.7 — 2026-11-27
+
+- **Base P1-15 (artistas seguidos):** entidad Room `FollowedArtist`, migración 5→6 y DAO. Solo capa de datos: UI de «seguir» y notificaciones pendiente.
+- **Keystore de release restaurado:** nueva huella SHA-256 del certificado; desinstalar antes de actualizar desde v1.1.6 o anterior.
+
 ## v1.1.6 — 2026-11-26
 
 P1-21 · Calidad/transcodificación y metadatos enriquecidos, más un fix de letras:

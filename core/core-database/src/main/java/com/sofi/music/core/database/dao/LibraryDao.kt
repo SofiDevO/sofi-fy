@@ -11,7 +11,6 @@ import com.sofi.music.core.database.entity.ArtistEntity
 import com.sofi.music.core.database.entity.SongEntity
 import com.sofi.music.core.database.entity.FollowedArtist
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 
 @Dao
 interface LibraryDao {
@@ -224,35 +223,28 @@ interface LibraryDao {
 
     @Query("DELETE FROM songs")
     suspend fun clearSongs()
+
+    // ---- Followed Artists (P1-15) ----
+
+    @Query("SELECT * FROM followed_artists WHERE providerId = :providerId ORDER BY name COLLATE NOCASE ASC")
+    fun observeFollowedArtists(providerId: String?): Flow<List<FollowedArtist>>
+
+    @Query("SELECT * FROM followed_artists WHERE artistId = :artistId AND providerId = :providerId")
+    fun observeFollowedArtist(artistId: String, providerId: String): Flow<FollowedArtist?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFollowedArtists(followedArtists: List<FollowedArtist>)
+
+    @Query("DELETE FROM followed_artists WHERE providerId = :providerId")
+    suspend fun deleteFollowedArtistsOfProvider(providerId: String)
+
+    @Query("DELETE FROM followed_artists")
+    suspend fun clearFollowedArtists()
+
+    @Query("UPDATE followed_artists SET notifiedAt = :now WHERE artistId = :artistId AND providerId = :providerId")
+    suspend fun setFollowedArtistNotified(artistId: String, providerId: String, now: Long)
 }
 
-
-    
-    // ---- Followed Artists (P1-15) ----
-    
-    @Query("SELECT * FROM followed_artists WHERE providerId = :providerId ORDER BY name COLLATE NOCASE ASC")
-    fun observeFollowedArtists(providerId: String?): Flow<List<FollowedArtist>> = flow {
-        // Room will handle the query result
-    }
-    
-    @Query("SELECT * FROM followed_artists WHERE artistId = :artistId AND providerId = :providerId")
-    fun observeFollowedArtist(artistId: String, providerId: String): Flow<FollowedArtist?> = flow {
-        // Room will handle the query result
-    }
-    
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertFollowedArtists(followedArtists: List<FollowedArtist>) {
-        // Upsert operation - Room handles onConflictStrategy
-    }
-    
-    @Query("DELETE FROM followed_artists WHERE providerId = :providerId")
-    fun deleteFollowedArtistsOfProvider(providerId: String) { /* no-op */ }
-    
-    @Query("DELETE FROM followed_artists")
-    fun clearFollowedArtists() { /* no-op */ }
-    
-    @Query("UPDATE followed_artists SET notifiedAt = :now WHERE artistId = :artistId AND providerId = :providerId")
-    fun setFollowedArtistNotified(artistId: String, providerId: String, now: Long) { /* no-op */ }
 data class GenreRow(
     val name: String,
     val songCount: Int,
