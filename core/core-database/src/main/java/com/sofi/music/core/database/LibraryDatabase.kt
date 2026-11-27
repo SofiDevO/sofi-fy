@@ -16,12 +16,14 @@ import com.sofi.music.core.database.entity.PlaylistSongEntity
 import com.sofi.music.core.database.entity.SmartPlaylistEntity
 import com.sofi.music.core.database.entity.SongEntity
 import com.sofi.music.core.database.entity.SyncQueueEntry
+import com.sofi.music.core.database.entity.FollowedArtist
 
 @Database(
     entities = [
         SongEntity::class,
         AlbumEntity::class,
         ArtistEntity::class,
+        FollowedArtist::class,
         PlaylistEntity::class,
         PlaylistSongEntity::class,
         DownloadEntity::class,
@@ -29,7 +31,7 @@ import com.sofi.music.core.database.entity.SyncQueueEntry
         SyncQueueEntry::class,
         LyricsCacheEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -131,6 +133,27 @@ abstract class LibraryDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
+            }
+        }
+
+        /** v1.1.6 + P1-15: table of followed artists + snapshot of known releases. */
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `followed_artists` (
+                        `artistId` TEXT NOT NULL,
+                        `providerId` TEXT NOT NULL,
+                        `remoteId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `knownAlbumIds` TEXT NOT NULL DEFAULT '',
+                        `notifiedAt` INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY(`artistId`, `providerId`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_providerId` ON `followed_artists` (`providerId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_knownAlbumIds` ON `followed_artists` (`knownAlbumIds`)")
             }
         }
     }

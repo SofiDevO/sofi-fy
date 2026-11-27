@@ -29,6 +29,20 @@ data class AlbumEntity(
 )
 
 @Entity(
+    tableName = "followed_artists",
+    indices = [Index("providerId"), Index("isFavorite")]
+)
+data class FollowedArtist(
+    @PrimaryKey val artistId: String,
+    val providerId: String,
+    val remoteId: String,
+    val name: String,
+    val knownAlbumIds: String = "",
+    val notifiedAt: Long = 0L,
+    val isFavorite: Boolean = false
+)
+
+@Entity(
     tableName = "artists",
     indices = [Index("providerId"), Index("isFavorite")],
 )
