@@ -149,6 +149,36 @@ class ArtistDetailViewModel @Inject constructor(
         }
     }
 
+    // ---- Populares: acciones por canción (menú contextual) ----
+
+    fun addSongToQueue(song: Song) = controller.addToQueue(listOf(song.toPlayable()))
+
+    fun toggleSongFavorite(song: Song) {
+        viewModelScope.launch { repository.toggleFavorite(song.id, !song.isFavorite) }
+    }
+
+    suspend fun startSongRadio(song: Song): Boolean =
+        repository.startRadio(
+            com.sofi.music.provider.api.RadioSeed.Song(song.id, song.artist),
+        ) >= 0
+
+    fun addToPlaylist(playlistId: String, trackId: String) {
+        viewModelScope.launch { playlistRepo.addSongs(playlistId, listOf(trackId)) }
+    }
+
+    fun createPlaylistWithSong(name: String, trackId: String) {
+        viewModelScope.launch {
+            val playlist = playlistRepo.createPlaylist(name)
+            playlistRepo.addSongs(playlist.id, listOf(trackId))
+        }
+    }
+
+    fun downloadSong(song: Song) {
+        viewModelScope.launch {
+            downloads.enqueuePermanent(listOf(song), downloads.defaultFormat())
+        }
+    }
+
     fun downloadAlbum(albumId: String) {
         viewModelScope.launch {
             val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch

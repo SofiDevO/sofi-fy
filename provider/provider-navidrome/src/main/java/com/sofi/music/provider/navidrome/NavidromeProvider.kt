@@ -572,16 +572,17 @@ class NavidromeProvider(
      * Return type must be [MusicProvider.FavoriteIds?] to match the interface.
      */
     override suspend fun getFavoriteIds(): Result<MusicProvider.FavoriteIds?> = resultOf {
-        @Suppress("UNCHECKED_CAST")
         val starred2: com.sofi.music.provider.navidrome.dto.SubsonicStarred2? = client.getStarred2()
         if (starred2 == null) {
             null
         } else {
-            @Suppress("UNCHECKED_CAST")
+            // Un `toList()` devuelve ArrayList; el `as Set<String>` lanzaba
+            // ClassCastException y descartaba todos los favoritos del servidor
+            // (la sección de artistas favoritos quedaba vacía tras reinstalar).
             MusicProvider.FavoriteIds(
-                songs = starred2.song.map { it.id }.toSet().toList() as Set<String>,
-                albums = starred2.album.map { it.id }.toSet().toList() as Set<String>,
-                artists = starred2.artist.map { it.id }.toSet().toList() as Set<String>,
+                songs = starred2.song.map { it.id }.toSet(),
+                albums = starred2.album.map { it.id }.toSet(),
+                artists = starred2.artist.map { it.id }.toSet(),
             )
         }
     }

@@ -27,11 +27,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Share
@@ -68,6 +70,7 @@ import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.providers.stripHtmlTags
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.ui.components.DownloadBadge
 
@@ -82,6 +85,7 @@ fun ArtistDetailScreen(
     onBack: () -> Unit,
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit = {},
+    onDownloadSong: (String) -> Unit = {},
     viewModel: ArtistDetailViewModel = hiltViewModel(),
 ) {
     val artist by viewModel.artist.collectAsStateWithLifecycle()
@@ -97,6 +101,10 @@ fun ArtistDetailScreen(
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
+    var actionSong by remember { mutableStateOf<Song?>(null) }
+    var addSongTarget by remember { mutableStateOf<Song?>(null) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
     // P1-17: radio failure notice (queue is only replaced on success).
     var radioFailed by remember { mutableStateOf(false) }
     val radioScope = rememberCoroutineScope()
@@ -234,7 +242,10 @@ fun ArtistDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { viewModel.playTopSongAt(index) }
+                            .combinedClickable(
+                                onClick = { viewModel.playTopSongAt(index) },
+                                onLongClick = { actionSong = song },
+                            )
                             .padding(horizontal = 24.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -363,6 +374,108 @@ fun ArtistDetailScreen(
                     viewModel.toggleAlbumFavorite(album.id, fav)
                 },
             ),
+        )
+    }
+
+    // ---- Populares: menú contextual (long-press) con las acciones ya existentes ----
+    actionSong?.let { song ->
+        ActionSheet(
+            visible = true,
+            title = song.title,
+            onDismissRequest = { actionSong = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) {
+                    viewModel.playTopSongAt(topSongs.indexOf(song).coerceAtLeast(0))
+                    actionSong = null
+                },
+                SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
+                    viewModel.addSongToQueue(song)
+                    actionSong = null
+                },
+                SheetAction("Agregar a playlist", Icons.AutoMirrored.Filled.QueueMusic) {
+                    addSongTarget = song
+                    actionSong = null
+                },
+                SheetAction("Descargar", Icons.Default.Download) {
+                    onDownloadSong(song.id)
+                    actionSong = null
+                },
+                SheetAction("Iniciar radio", Icons.Default.Radio) {
+                    actionSong = null
+                    radioScope.launch {
+                        if (!viewModel.startSongRadio(song)) radioFailed = true
+                    }
+                },
+                SheetAction(
+                    if (song.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                    if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                ) {
+                    viewModel.toggleSongFavorite(song)
+                    actionSong = null
+                },
+                SheetAction(
+                    "Ir al álbum",
+                    Icons.Default.Album,
+                    enabled = song.albumId != null,
+                ) { song.albumId?.let(onAlbumClick); actionSong = null },
+                SheetAction(
+                    "Ir al artista",
+                    Icons.Default.Person,
+                    enabled = song.artistId != null,
+                ) { song.artistId?.let(onArtistClick); actionSong = null },
+            ),
+        )
+    }
+
+    // ---- Selector de playlist para "Agregar a playlist" ----
+    addSongTarget?.let { song ->
+        ActionSheet(
+            visible = true,
+            title = "Agregar a playlist",
+            onDismissRequest = { addSongTarget = null },
+            actions = listOf(
+                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                    showCreatePlaylist = true
+                },
+            ) + if (playlists.isEmpty()) {
+                listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
+            } else {
+                playlists.map { playlist ->
+                    SheetAction(playlist.name, Icons.AutoMirrored.Filled.QueueMusic) {
+                        viewModel.addToPlaylist(playlist.id, song.id)
+                        addSongTarget = null
+                    }
+                }
+            },
+        )
+    }
+
+    if (showCreatePlaylist) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCreatePlaylist = false },
+            title = { Text("Nueva playlist") },
+            text = {
+                OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Nombre") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val name = newPlaylistName.trim()
+                    addSongTarget?.let { viewModel.createPlaylistWithSong(name, it.id) }
+                    newPlaylistName = ""
+                    addSongTarget = null
+                    showCreatePlaylist = false
+                }) { Text("Crear", color = accent) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showCreatePlaylist = false }) {
+                    Text("Cancelar")
+                }
+            },
         )
     }
 

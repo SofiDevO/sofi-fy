@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -341,14 +342,16 @@ fun NowPlayingScreen(
 
             // Rating row: stars stay centered, kebab opens the same
             // long-press menu for users who never discover long-press.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(modifier = Modifier.weight(1f))
-                RatingControl(viewModel)
+            // Box layout so RatingStars' internal fillMaxWidth() can't push
+            // the kebab off-screen (it was rendering at 0dp width).
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    RatingControl(viewModel)
+                }
                 Box(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.CenterEnd),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     IconButton(onClick = { showArtworkActions = true }) {
@@ -722,7 +725,7 @@ private fun FavoriteButton(viewModel: PlayerViewModel) {
 
 /** Rating is optimistic: local Room write first, Subsonic sync behind (UC-11). */
 @Composable
-private fun RatingControl(viewModel: PlayerViewModel) {
+private fun RatingControl(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     val current by viewModel.nowPlaying.collectAsStateWithLifecycle()
     var rating by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(current?.trackId) {
@@ -734,6 +737,7 @@ private fun RatingControl(viewModel: PlayerViewModel) {
             rating = next
             current?.let { viewModel.setRating(it.trackId, next) }
         },
+        modifier = modifier.then(Modifier.sizeIn(maxWidth = 180.dp)),
     )
 }
 
