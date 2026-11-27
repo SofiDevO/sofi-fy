@@ -47,6 +47,7 @@ include(":feature:feature-favorites")
 include(":feature:feature-lyrics")
 include(":feature:feature-share")
 include(":feature:feature-settings")
+include(":feature:feature-widget")
 
 // Provider modules
 include(":provider:provider-api")

@@ -105,6 +105,8 @@ dependencies {
     implementation(project(":feature:feature-lyrics"))
     implementation(project(":feature:feature-share"))
     implementation(project(":feature:feature-settings"))
+    implementation(project(":feature:feature-widget"))
+    implementation(libs.glance.appwidget)
 
     // Provider modules
     implementation(project(":provider:provider-api"))

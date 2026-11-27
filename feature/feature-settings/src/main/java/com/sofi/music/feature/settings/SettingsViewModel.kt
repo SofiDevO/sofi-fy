@@ -2,12 +2,14 @@ package com.sofi.music.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sofi.music.core.common.getOrThrow
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.model.StreamQuality
 import com.sofi.music.core.providers.AdminRepository
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.providers.LyricsRepository
 import com.sofi.music.core.providers.ProviderManager
 import com.sofi.music.provider.api.ServerCapabilities
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +30,7 @@ class SettingsViewModel @Inject constructor(
     private val providerManager: ProviderManager,
     private val libraryRepository: LibraryRepository,
     private val adminRepository: AdminRepository,
+    private val lyricsRepository: LyricsRepository,
 ) : ViewModel() {
 
     // ---------- P0-7: múltiples servidores ----------
@@ -159,6 +162,35 @@ class SettingsViewModel @Inject constructor(
     fun selectMusicFolder(folderId: String?) = viewModelScope.launch {
         adminRepository.selectFolder(folderId)
     }
+
+    // ---------- P1-22: botón «Sincronizar» (escaneo + biblioteca + letras) ----------
+
+    enum class SyncStatus { Idle, Syncing, Done, Failed }
+
+    private val _syncStatus = MutableStateFlow(SyncStatus.Idle)
+    val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
+
+    /**
+     * Una sola acción: (1) dispara escaneo del servidor (`startScan`, tolera
+     * servidores sin soporte) + `LibraryRepository.syncAll()`, y (2) invalida
+     * la caché de letras de la biblioteca (memoria + Room `lyrics_cache`) para
+     * que se redescargen. Feedback por [syncStatus]; degradación limpia.
+     */
+    fun synchronize() = viewModelScope.launch {
+        if (_syncStatus.value == SyncStatus.Syncing) return@launch
+        _syncStatus.value = SyncStatus.Syncing
+        val ok = runCatching {
+            // 1. Escaneo del servidor (si no expone escaneo, no rompe nada).
+            runCatching { adminRepository.startScan() }
+            // 2. Re-sync de biblioteca.
+            libraryRepository.syncAll().getOrThrow()
+            // 3. Letras: invalidar caché; se recarga bajo demanda.
+            lyricsRepository.invalidateAll()
+        }.isSuccess
+        _syncStatus.value = if (ok) SyncStatus.Done else SyncStatus.Failed
+    }
+
+    fun resetSyncStatus() { _syncStatus.value = SyncStatus.Idle }
 
     fun shareCurrentTrack(description: String?, expiresAtMillis: Long?) =
         viewModelScope.launch { adminRepository.shareCurrentTrack(description, expiresAtMillis) }

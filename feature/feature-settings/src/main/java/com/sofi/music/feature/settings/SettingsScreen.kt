@@ -97,6 +97,7 @@ fun SettingsScreen(
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val continuityStatus by viewModel.continuityStatus.collectAsStateWithLifecycle()
     val admin by viewModel.adminState.collectAsStateWithLifecycle()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     var showRestoreConfirm by remember { mutableStateOf(false) }
     val bottomPadding = LocalPlayerBottomPadding.current
 
@@ -240,6 +241,23 @@ fun SettingsScreen(
                             onClick = viewModel::startServerScan,
                             enabled = !admin.busy,
                         ) { Text("Escanear ahora", color = accent) }
+                    }
+
+                    // P1-22: «Sincronizar» = escaneo + sync biblioteca + letras.
+                    Spacer(Modifier.size(8.dp))
+                    TextButton(
+                        onClick = viewModel::synchronize,
+                        enabled = syncStatus != SettingsViewModel.SyncStatus.Syncing,
+                    ) {
+                        Text(
+                            when (syncStatus) {
+                                SettingsViewModel.SyncStatus.Syncing -> "Sincronizando…"
+                                SettingsViewModel.SyncStatus.Done -> "Sincronizado ✓"
+                                SettingsViewModel.SyncStatus.Failed -> "Fallo al sincronizar · reintentar"
+                                SettingsViewModel.SyncStatus.Idle -> "Sincronizar"
+                            },
+                            color = accent,
+                        )
                     }
 
                     // Multi-library only when the server actually exposes folders.

@@ -16,6 +16,9 @@ interface LyricsDao {
     @Query("DELETE FROM lyrics_cache WHERE songId = :songId")
     suspend fun delete(songId: String)
 
+    @Query("DELETE FROM lyrics_cache")
+    suspend fun deleteAll()
+
     /** Keep the cache bounded (oldest entries first). */
     @Query(
         """

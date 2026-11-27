@@ -150,4 +150,11 @@ class LyricsRepository @Inject constructor(
         cacheState.update { it - songId }
         runCatching { lyricsDao.delete(songId) }
     }
+
+    /** P1-22: drop every cached lyrics entry (memory + Room); next read refetches. */
+    suspend fun invalidateAll() {
+        cacheMap.clear()
+        cacheState.update { emptyMap() }
+        runCatching { lyricsDao.deleteAll() }
+    }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">sofi-fy</string>
+    <string name="widget_description">Control de reproducción</string>
+    <string name="widget_configure_label">Configurar widget</string>
+</resources>
