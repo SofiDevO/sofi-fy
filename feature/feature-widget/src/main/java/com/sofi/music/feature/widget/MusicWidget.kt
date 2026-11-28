@@ -55,7 +55,6 @@ import androidx.glance.unit.ColorProvider
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.toBitmap
-import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.ui.components.coverArtCacheKey
@@ -113,8 +112,7 @@ class MusicWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val entry = entryPoint(context)
-        val holder = entry.playerHolder()
+        val holder = entryPoint(context).playerHolder()
         val live = holder.nowPlaying.value
         val last = WidgetLastTrack.load(context)
         val trackId = live?.trackId ?: last?.trackId
@@ -128,20 +126,17 @@ class MusicWidget : GlanceAppWidget() {
         // ColorProvider en el Parcel → el launcher lo aplica al instante.
         val artwork = ArtworkCache.artwork(url, artPx(72, density), 8f * density)
 
-        val favorite = trackId?.let { tid ->
-            WidgetFavoriteState.get(tid)
-                ?: runCatching { entry.libraryRepository().getSong(tid)?.isFavorite }
-                    .getOrNull()
-                ?: false
-        } ?: false
         val showArtwork = WidgetPrefs.showArtwork(context)
-        val showFavorite = WidgetPrefs.showFavorite(context)
         val showControls = WidgetPrefs.showControls(context)
 
         provideContent {
             val size = LocalSize.current
             val compact = size.height < 90.dp
             val narrow = size.width < 180.dp
+            // v1.2.16: los elementos escalan proporcionalmente con el tamaño
+            // real del widget (si crece el widget, crecen textos/caratula/buttons).
+            val scale = if (compact) (size.height.value / 50f).coerceIn(0.5f, 2f)
+            else (size.height.value / 110f).coerceIn(0.5f, 2f)
             val openPlayer = actionStartActivity(
                 Intent(
                     context.packageManager.getLaunchIntentForPackage(context.packageName)
@@ -216,28 +211,20 @@ class MusicWidget : GlanceAppWidget() {
                                         if (!narrow) {
                                             GlanceIcon(
                                                 R.drawable.ic_widget_prev, "Anterior", FOREGROUND,
-                                                actionRunCallback<PreviousAction>(), 30.dp,
+                                                actionRunCallback<PreviousAction>(), scaled(36.dp, scale),
                                             )
                                             Spacer(GlanceModifier.width(4.dp))
                                         }
                                         GlanceIcon(
                                             if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                                            "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 36.dp,
+                                            "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), scaled(44.dp, scale),
                                         )
                                         Spacer(GlanceModifier.width(4.dp))
                                         GlanceIcon(
                                             R.drawable.ic_widget_next, "Siguiente", FOREGROUND,
-                                            actionRunCallback<NextAction>(), 30.dp,
+                                            actionRunCallback<NextAction>(), scaled(36.dp, scale),
                                         )
                                     }
-                                }
-                                if (!narrow && showFavorite) {
-                                    Spacer(GlanceModifier.width(8.dp))
-                                    GlanceIcon(
-                                        if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
-                                        if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-                                        FavoriteRed, actionRunCallback<FavoriteAction>(), 30.dp,
-                                    )
                                 }
                             }
                             // En 2x1 centra verticalmente la única fila.
@@ -257,7 +244,7 @@ class MusicWidget : GlanceAppWidget() {
                                     contentDescription = "Carátula",
                                     contentScale = ContentScale.Crop,
                                     modifier = GlanceModifier
-                                        .size(64.dp)
+                                        .size(scaled(64.dp, scale))
                                         .clickable(openPlayer),
                                 )
                                 Spacer(GlanceModifier.width(12.dp))
@@ -279,14 +266,6 @@ class MusicWidget : GlanceAppWidget() {
                                     )
                                 }
                             }
-                            if (showFavorite) {
-                                Spacer(GlanceModifier.width(12.dp))
-                                GlanceIcon(
-                                    if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
-                                    if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-                                    FavoriteRed, actionRunCallback<FavoriteAction>(), 42.dp,
-                                )
-                            }
                         }
                         Spacer(GlanceModifier.height(4.dp))
                         if (showControls) {
@@ -295,11 +274,11 @@ class MusicWidget : GlanceAppWidget() {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                GlanceIcon(R.drawable.ic_widget_prev, "Anterior", FOREGROUND, actionRunCallback<PreviousAction>(), 42.dp)
+                                GlanceIcon(R.drawable.ic_widget_prev, "Anterior", FOREGROUND, actionRunCallback<PreviousAction>(), scaled(46.dp, scale))
                                 Spacer(GlanceModifier.width(10.dp))
-                                GlanceIcon(if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play, "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 48.dp)
+                                GlanceIcon(if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play, "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), scaled(52.dp, scale))
                                 Spacer(GlanceModifier.width(10.dp))
-                                GlanceIcon(R.drawable.ic_widget_next, "Siguiente", FOREGROUND, actionRunCallback<NextAction>(), 42.dp)
+                                GlanceIcon(R.drawable.ic_widget_next, "Siguiente", FOREGROUND, actionRunCallback<NextAction>(), scaled(46.dp, scale))
                             }
                         }
                     }
@@ -309,6 +288,9 @@ class MusicWidget : GlanceAppWidget() {
     }
 
     companion object {
+        /** v1.2.16: escala un Dp por el factor derivado del tamaño del widget. */
+        private fun scaled(dp: Dp, factor: Float): Dp = Dp(dp.value * factor)
+
         /** ~40 % negro, translúcido sobre el wallpaper, como Huawei Music. */
         private val BACKGROUND = Color(0x66000000)
         private val FOREGROUND = Color(0xFFF7F7F7)
@@ -362,15 +344,6 @@ object WidgetRefresher {
                 gate.unlock()
             }
         }
-    }
-}
-
-/** Estado optimista del corazón, con rollback si el backend falla. */
-private object WidgetFavoriteState {
-    private val states = ConcurrentHashMap<String, Boolean>()
-    fun get(trackId: String): Boolean? = states[trackId]
-    fun set(trackId: String, favorite: Boolean) {
-        states[trackId] = favorite
     }
 }
 
@@ -577,39 +550,3 @@ class PreviousAction : ActionCallback {
     }
 }
 
-class FavoriteAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        runCatching {
-            val liveId = withPlayer(context) { it.nowPlaying.value?.trackId }
-            val trackId = liveId ?: WidgetLastTrack.load(context)?.trackId
-            if (trackId == null) {
-                Log.w(TAG, "favorite: no trackId")
-                return@runCatching
-            }
-            val repo = entryPoint(context).libraryRepository()
-            val previous = WidgetFavoriteState.get(trackId)
-                ?: runCatching { repo.getSong(trackId)?.isFavorite }.getOrNull()
-                ?: false
-            val next = !previous
-            Log.d(TAG, "favorite toggle: $trackId $previous -> $next")
-
-            // 1) Feedback instantáneo.
-            WidgetFavoriteState.set(trackId, next)
-            repaint(context, glanceId)
-
-            // 2) Backend (Result.Error NO lanza; se inspecciona).
-            val success = runCatching { repo.setSongFavoriteWithSync(trackId, next) }
-                .onFailure { Log.e(TAG, "favorite sync threw", it) }
-                .getOrDefault(false)
-
-            // 3) Rollback si falló.
-            if (!success) {
-                Log.w(TAG, "favorite sync failed; rollback $next -> $previous")
-                WidgetFavoriteState.set(trackId, previous)
-                runCatching { repo.revertSongFavoriteLocal(trackId, previous) }
-                    .onFailure { Log.e(TAG, "favorite rollback failed", it) }
-                repaint(context, glanceId)
-            }
-        }.onFailure { Log.e(TAG, "favorite action failed", it) }
-    }
-}

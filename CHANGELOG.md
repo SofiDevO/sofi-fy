@@ -4,6 +4,17 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.16 — 2026-11-28
+
+- **Widget: marcador de favoritos eliminado.** Quedan solo Anterior, Play/Pausa
+  y Siguiente (minimalismo pedido por el usuario; menos elementos en el RemoteViews
+  y menos lógica de estado).
+- **Widget: botones más grandes.** Anterior/Siguiente a 36 dp (compacto) / 46 dp
+  (4×2); Play/Pausa a 44 dp (compacto) / 52 dp (4×2).
+- **Widget: escalado proporcional.** Los elementos (carátula + botones) escalan con
+  el tamaño real del widget (`scale` derivado de `LocalSize`); si el widget crece,
+  crecen los elementos.
+
 ## v1.2.15 — 2026-11-28
 
 - **Widget: botones más grandes.** Tras quitar Aleatorio/Repetir quedan solo
