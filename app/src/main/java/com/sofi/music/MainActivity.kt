@@ -1,5 +1,6 @@
 package com.sofi.music
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,6 +27,8 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.SoFiTheme
 import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.core.ui.color.DynamicAccentState
+import com.sofi.music.update.AppUpdateHost
+import com.sofi.music.update.AppUpdateManager
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -40,11 +45,16 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var playerHolder: PlayerHolder
 
+    @Inject
+    lateinit var appUpdateManager: AppUpdateManager
+
     private val appViewModel: AppViewModel by viewModels()
+    private var openPlayerRequested by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        openPlayerRequested = intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true
 
         // Cold-start session restore: enqueue last queue WITHOUT autoplay
         // (playback-position-persist-restore; RESTORE policy in loadMedia).
@@ -84,10 +94,27 @@ class MainActivity : ComponentActivity() {
                     else -> MusicApp(
                         holder = playerHolder,
                         authenticated = startState == AppStartState.READY,
+                        openPlayerOnStart = openPlayerRequested,
+                        onOpenPlayerConsumed = { openPlayerRequested = false },
                     )
                 }
+                // Comprobación de actualizaciones al abrir la app: si el
+                // manifiesto público declara una versión mayor, ofrece el APK.
+                AppUpdateHost(manager = appUpdateManager)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) {
+            openPlayerRequested = true
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_PLAYER = "com.sofi.music.extra.OPEN_PLAYER"
     }
 }
 

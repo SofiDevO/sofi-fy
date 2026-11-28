@@ -85,11 +85,20 @@ import com.sofi.music.navigation.Routes
 fun MusicApp(
     holder: PlayerHolder,
     authenticated: Boolean = false,
+    openPlayerOnStart: Boolean = false,
+    onOpenPlayerConsumed: () -> Unit = {},
 ) {
     // P0-8: first screen is always Home. When no providers are configured,
     // Home shows an "Add music +" button that opens AddMusicScreen.
     val startDestination = remember { Routes.HOME }
     val navController = rememberNavController()
+
+    LaunchedEffect(openPlayerOnStart, authenticated) {
+        if (openPlayerOnStart && authenticated) {
+            navController.navigate(Routes.NOW_PLAYING) { launchSingleTop = true }
+            onOpenPlayerConsumed()
+        }
+    }
     // Real backdrop blur source (Haze): the nav content is blurred behind the
     // floating mini player and bottom bar.
     val hazeState = remember { HazeState() }

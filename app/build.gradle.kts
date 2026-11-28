@@ -28,10 +28,14 @@ android {
         applicationId = "com.sofi.music"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10033
-        versionName = "1.2.12"
+        versionCode = 10036
+        versionName = "1.2.15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Actualizaciones in-app: URL del manifiesto JSON público. Vacío = desactivado.
+        // Se configura cuando se defina el canal de distribución (ver discusión de updater).
+        buildConfigField("String", "UPDATE_MANIFEST_URL", "\"\"")
     }
 
     signingConfigs {
@@ -85,6 +89,7 @@ android {
 dependencies {
     // Core modules
     implementation(project(":core:core-common"))
+    implementation(libs.kotlinx.serialization.json)
     implementation(project(":core:core-model"))
     implementation(project(":core:core-network"))
     implementation(project(":core:core-database"))

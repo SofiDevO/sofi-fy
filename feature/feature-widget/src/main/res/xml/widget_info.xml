@@ -7,5 +7,4 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen|keyguard"
     android:updatePeriodMillis="0"
-    android:description="@string/widget_description"
-    android:configure="com.sofi.music.feature.widget.WidgetConfigurationActivity" />
+    android:description="@string/widget_description" />

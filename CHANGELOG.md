@@ -4,6 +4,44 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.15 — 2026-11-28
+
+- **Widget: botones más grandes.** Tras quitar Aleatorio/Repetir quedan solo
+  Anterior, Play/Pausa, Siguiente y Favorito; todos a su vez mayor (mínimo
+  legible en pantalla pequeña): Anterior/Siguiente/Favorito a 30 dp (compacto,
+  4×1) y a **42 dp** (4×2); Play/Pausa a **36 dp** (compacto, 4×1) y a **48 dp**
+  (4×2).
+- **Widget: siguiente/anterior reproducen inmediato.** Si está en pausa,
+  Anterior/Siguiente arrancan la pista nueva al instante (`holder.play()` tras
+  el salto), sin esperar a que el usuario pulse play.
+- **Widget: catch-up al reanudar.** `MusicApplication` implementa
+  `ActivityLifecycleCallbacks` y fuerza un repinte del widget al volver a
+  `ON_RESUME` (estado vivo del player), cubriendo renders que quedaron a medias
+  por Doze/background. El flujo reactivo (nowPlaying/isPlaying/position) se
+  mantiene como refuerzo; el repinte por clic en los botones consulta el player
+  directamente.
+
+## v1.2.14 — 2026-11-28
+
+- **Widget: sincronización al cambiar de canción.** `WidgetRefresher` ahora
+  actualiza por las dos vías en cada refresco: `update(glanceId)` por cada
+  instancia y `updateAll()`. Antes solo hacía `updateAll`, y en HwLauncher a
+  veces se ignoraba, dejando textos/caratula hasta 30 s desactualizados.
+- **Widget: controles simplificados.** Se eliminan Aleatorio y Repetir;
+  quedan Anterior, Play/Pausa, Siguiente y Favorito. Sin pantalla de
+  configuración al añadir el widget: opciones activadas por defecto.
+- **Carátula 192 px.** Carga de Coil alineada al tamaño de display (antes 128).
+
+## v1.2.13 — 2026-11-28
+
+- **Iconos de controles más grandes sin overflow.** Cuentas de ancho para el
+  widget real (~315 dp): fijos = padding 6×2 + carátula 72 + spacer 8 +
+  controles 184 = **276 dp**, margen de 39 dp. Antes: 272 dp de fijos con
+  iconos de 24/26 dp; ahora **Anterior/Siguiente/Aleatorio/Repetir/corazón a
+  26 dp y Play a 30 dp** (padding 8→6, spacer 10→8, gaps 8→6). El widget
+  sigue dentro del límite de 10 hijos por Row y el 4×2 no se toca
+  (36/40 dp).
+
 ## v1.2.12 — 2026-11-28
 
 - **Carátula 1:1 (cuadrada), no rectangular.** En v1.2.11 la carátula usaba
