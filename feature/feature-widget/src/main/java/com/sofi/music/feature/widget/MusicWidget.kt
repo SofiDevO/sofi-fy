@@ -148,7 +148,6 @@ class MusicWidget : GlanceAppWidget() {
             val size = LocalSize.current
             val compact = size.height < 90.dp
             val narrow = size.width < 180.dp
-            val wide = size.width >= 300.dp
             val openPlayer = actionStartActivity(
                 context.packageManager.getLaunchIntentForPackage(context.packageName)
                     ?: Intent(Intent.ACTION_MAIN).setPackage(context.packageName),
@@ -161,6 +160,11 @@ class MusicWidget : GlanceAppWidget() {
                     .background(ColorProvider(BACKGROUND)),
             ) {
                 if (compact) {
+                    // LÍMITE DE GLANCE: máximo 10 hijos por Row. Los controles
+                    // se reparten en DOS filas dentro de su propia columna:
+                    // atrás/adelante/play arriba, y aleatorio/repetir/corazón
+                    // debajo. Así ningún hijo se trunca (truncarlo lanzaba una
+                    // excepción que abortaba el repintado entero).
                     Row(
                         modifier = GlanceModifier
                             .fillMaxSize()
@@ -173,10 +177,10 @@ class MusicWidget : GlanceAppWidget() {
                                 contentDescription = "Carátula",
                                 contentScale = ContentScale.Crop,
                                 modifier = GlanceModifier
-                                    .size(if (narrow) 38.dp else 40.dp)
+                                    .size(36.dp)
                                     .clickable(openPlayer),
                             )
-                            Spacer(GlanceModifier.width(if (narrow) 4.dp else 6.dp))
+                            Spacer(GlanceModifier.width(if (narrow) 4.dp else 8.dp))
                         }
                         if (!narrow) {
                             Column(
@@ -184,56 +188,72 @@ class MusicWidget : GlanceAppWidget() {
                                     .defaultWeight()
                                     .clickable(openPlayer),
                             ) {
-                                WidgetTitle(title, FOREGROUND, 14)
+                                WidgetTitle(title, FOREGROUND, 15)
                                 if (!artist.isNullOrBlank()) {
                                     Text(
                                         text = artist,
                                         style = TextStyle(
                                             color = ColorProvider(FOREGROUND.copy(alpha = 0.72f)),
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                         ),
                                         maxLines = 1,
                                     )
                                 }
                             }
-                            Spacer(GlanceModifier.width(4.dp))
                         } else {
                             Spacer(GlanceModifier.defaultWeight())
                         }
-                        if (showControls) {
-                            if (!narrow) {
+                        if (narrow) {
+                            // 2x1: sin espacio para dos filas.
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 GlanceIcon(
-                                    R.drawable.ic_widget_prev, "Anterior", FOREGROUND,
-                                    actionRunCallback<PreviousAction>(), 24.dp,
+                                    if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                                    "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 26.dp,
                                 )
-                                Spacer(GlanceModifier.width(6.dp))
+                                Spacer(GlanceModifier.width(4.dp))
+                                GlanceIcon(
+                                    R.drawable.ic_widget_next, "Siguiente", FOREGROUND,
+                                    actionRunCallback<NextAction>(), 22.dp,
+                                )
                             }
-                            GlanceIcon(
-                                if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                                "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 28.dp,
-                            )
-                            Spacer(GlanceModifier.width(6.dp))
-                            GlanceIcon(
-                                R.drawable.ic_widget_next, "Siguiente", FOREGROUND,
-                                actionRunCallback<NextAction>(), 24.dp,
-                            )
-                            if (wide) {
-                                // Aleatorio/repetir solo en el ancho: en 250 dp
-                                // ya no cabe sin recortar el corazón.
-                                Spacer(GlanceModifier.width(6.dp))
-                                GlanceIcon(R.drawable.ic_widget_shuffle, "Aleatorio", FOREGROUND, actionRunCallback<ShuffleAction>(), 24.dp)
-                                Spacer(GlanceModifier.width(6.dp))
-                                GlanceIcon(R.drawable.ic_widget_repeat, "Repetir", FOREGROUND, actionRunCallback<RepeatAction>(), 24.dp)
+                        } else {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                // Fila 1: atrás, play, adelante.
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (showControls) {
+                                        GlanceIcon(
+                                            R.drawable.ic_widget_prev, "Anterior", FOREGROUND,
+                                            actionRunCallback<PreviousAction>(), 24.dp,
+                                        )
+                                        Spacer(GlanceModifier.width(6.dp))
+                                        GlanceIcon(
+                                            if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                                            "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 26.dp,
+                                        )
+                                        Spacer(GlanceModifier.width(6.dp))
+                                        GlanceIcon(
+                                            R.drawable.ic_widget_next, "Siguiente", FOREGROUND,
+                                            actionRunCallback<NextAction>(), 24.dp,
+                                        )
+                                    }
+                                }
+                                // Fila 2: aleatorio, repetir, corazón.
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (showControls) {
+                                        GlanceIcon(R.drawable.ic_widget_shuffle, "Aleatorio", FOREGROUND, actionRunCallback<ShuffleAction>(), 24.dp)
+                                        Spacer(GlanceModifier.width(6.dp))
+                                        GlanceIcon(R.drawable.ic_widget_repeat, "Repetir", FOREGROUND, actionRunCallback<RepeatAction>(), 24.dp)
+                                    }
+                                    if (showFavorite) {
+                                        if (showControls) Spacer(GlanceModifier.width(6.dp))
+                                        GlanceIcon(
+                                            if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
+                                            if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+                                            FavoriteRed, actionRunCallback<FavoriteAction>(), 24.dp,
+                                        )
+                                    }
+                                }
                             }
-                        }
-                        // Corazón SIEMPRE al final, igual que Huawei Music.
-                        if (showFavorite && !narrow) {
-                            Spacer(GlanceModifier.width(8.dp))
-                            GlanceIcon(
-                                if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
-                                if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-                                FavoriteRed, actionRunCallback<FavoriteAction>(), 24.dp,
-                            )
                         }
                     }
                 } else {

@@ -4,6 +4,21 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.9 — 2026-11-28
+
+- **Causa raíz del widget "sin elementos" y "sin actualizar en tiempo real"**
+  (misma causa para ambos síntomas). Logcat del dispositivo:
+  `E/GlanceAppWidget: Truncated Row container from 11 to 10 elements` /
+  `IllegalArgumentException: Row container cannot have more than 10 elements`.
+  Cada `Row` de Glance admite **máximo 10 hijos**; el del compacto tenía 15 →
+  se truncaba a 10 (por eso desaparecían Aleatorio, Repetir y el corazón) y la
+  excepción **abortaba la sesión de Glance**, de modo que el widget ni siquiera
+  se repintaba. Tras el fix, el logcat ya no muestra ningún error de Glance.
+- **Layout de controles en dos filas** (petición del usuario): fila 1 =
+  Anterior, Play/Pausa, Siguiente; fila 2 = Aleatorio, Repetir y corazón.
+  Cada `Row` queda en ≤5 hijos y el principal en 4. Título 15 sp / artista
+  12 sp. En 2×1 solo carátula + play + siguiente por falta de espacio.
+
 ## v1.2.8 — 2026-11-28
 
 - **Layout del compacto como Huawei Music.** Toda la fila de controles
