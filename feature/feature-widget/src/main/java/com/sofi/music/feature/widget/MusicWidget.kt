@@ -6,18 +6,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.Log
 import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,14 +64,14 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -84,51 +80,62 @@ private const val TAG = "SofiWidget"
 /**
  * Fase 8 · Widget Glance.
  *
- * Reglas aprendidas en QA física (Huawei / Android 10, API 29):
- * - Solo vistas estándar de RemoteViews: HwLauncher no infla vistas custom.
- * - `provideGlance` NUNCA hace red ni lanza repintados: pinta solo con caché.
- * - Toda actualización pasa por [WidgetRefresher] (coalescente) para no
- *   cancelar sesiones de Glance entre sí (causa de los delays de 30/50 s).
- * - Las carátulas se cargan con Coil usando `coverArtCacheKey`, la MISMA clave
- *   estable que [com.sofi.music.core.ui.components.CoverImage]: Subsonic
- *   regenera `t`/`s` en cada URL, así que la URL completa nunca sirve de clave.
- * - Siempre se pinta una carátula (real o placeholder) para que el layout no
- *   cambie entre repintados y ningún control "desaparezca".
+ * Lección de QA física (Huawei / Android 10): un MediaSession (notificación /
+ * lock screen) es un objeto vivo en el mismo proceso; un widget lo dibuja OTRO
+ * proceso desde un `RemoteViews` serializado. Spotify / Huawei Music lo hacen
+ * simple: un servicio en primer plano llama a `updateAppWidget` directamente
+ * en el listener de Media3 con un RemoteViews minúsculo.
+ *
+ * Por eso aquí:
+ * - `SizeMode.Responsive` con 2 tamaños (no 5): el Parcel era minúsculo
+ *   incluso así, porque el fondo es un ColorProvider y no un bitmap.
+ * - Fondo de COLOR SÓLIDO, sin bitmap de gradiente: cero bitmaps grandes en
+ *   el Parcel. El color se deriva del acento de la carátula.
+ * - Carátulas desde el disk cache de Coil con clave estable (Subsonic
+ *   regenera salt+token en cada URL), copiadas a ARGB_8888 (HARDWARE no se
+ *   puede leer ni parcelar).
+ * - `WidgetLastTrack`: snapshot persistido para que al morir el proceso el
+ *   widget siga mostrando la última canción (equivalente al MediaSession).
+ * - Todo el contenido usa vistas estándar: HwLauncher no infla vistas custom.
  */
 class MusicWidget : GlanceAppWidget() {
 
+    /**
+     * Dos tamaños, no cinco. Con `Single`, HwLauncher reporta un ancho pequeño
+     * en las opciones y `LocalSize` entraba en modo "narrow" (ocultando Anterior
+     * y corazón) aunque el widget ocupe toda la pantalla. Con 2 variantes el
+     * parcel sigue siendo mínimo (fondo de color + 1 bitmap de 128 px) y
+     * `LocalSize` da al menos 250 dp.
+     */
     override val sizeMode = SizeMode.Responsive(
         setOf(
-            androidx.compose.ui.unit.DpSize(110.dp, 50.dp),
             androidx.compose.ui.unit.DpSize(250.dp, 50.dp),
-            androidx.compose.ui.unit.DpSize(360.dp, 50.dp),
             androidx.compose.ui.unit.DpSize(250.dp, 110.dp),
-            androidx.compose.ui.unit.DpSize(360.dp, 110.dp),
         ),
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val entry = entryPoint(context)
         val holder = entry.playerHolder()
-        val track = holder.nowPlaying.value
+        val live = holder.nowPlaying.value
+        val last = WidgetLastTrack.load(context)
+        val trackId = live?.trackId ?: last?.trackId
+        val title = live?.title ?: last?.title ?: "Nada reproduciendo"
+        val artist = live?.artist ?: last?.artist
+        val url = live?.coverArtUrl ?: last?.coverArtUrl
         val playing = holder.isPlaying.value
         val pos = holder.position.value
         val dur = holder.duration.value
         val progress = if (dur > 0L) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
         val density = context.resources.displayMetrics.density
-        val url = track?.coverArtUrl
+        // Fondo oscuro translúcido FIJO (como Huawei Music): sin acento
+        // dinámico, sin bitmap de degradado, sin cálculo de color. Un único
+        // ColorProvider en el Parcel → el launcher lo aplica al instante.
+        val artwork = ArtworkCache.artwork(url, artPx(40, density), 8f * density)
 
-        // Solo caché. La descarga la gestiona WidgetRefresher en background.
-        val accent = ArtworkCache.accentFor(url)
-            ?: holder.accentArgb.value
-            ?: DEFAULT_ACCENT
-        val artSmall = ArtworkCache.artwork(url, accent, artPx(38, density), 8f * density)
-        val artMedium = ArtworkCache.artwork(url, accent, artPx(52, density), 8f * density)
-        val artLarge = ArtworkCache.artwork(url, accent, artPx(64, density), 10f * density)
-
-        val favorite = track?.let { t ->
-            WidgetFavoriteState.get(t.trackId)
-                ?: runCatching { entry.libraryRepository().getSong(t.trackId)?.isFavorite }
+        val favorite = trackId?.let { tid ->
+            WidgetFavoriteState.get(tid)
+                ?: runCatching { entry.libraryRepository().getSong(tid)?.isFavorite }
                     .getOrNull()
                 ?: false
         } ?: false
@@ -136,52 +143,40 @@ class MusicWidget : GlanceAppWidget() {
         val showProgress = WidgetPrefs.showProgress(context)
         val showFavorite = WidgetPrefs.showFavorite(context)
         val showControls = WidgetPrefs.showControls(context)
-        val fg = foregroundFor(accent)
 
         provideContent {
             val size = LocalSize.current
             val compact = size.height < 90.dp
             val narrow = size.width < 180.dp
-            val widthPx = ((size.width.value * density) / 2f).toInt().coerceAtLeast(1)
-            val heightPx = ((size.height.value * density) / 2f).toInt().coerceAtLeast(1)
-            val gradient = GradientCache.get(accent, widthPx, heightPx, 4f * density)
+            val wide = size.width >= 300.dp
             val openPlayer = actionStartActivity(
                 context.packageManager.getLaunchIntentForPackage(context.packageName)
                     ?: Intent(Intent.ACTION_MAIN).setPackage(context.packageName),
             )
 
-            // IMPORTANTE: sin `clickable` en el Box raíz. Si el fondo captura
-            // toques, un tap unos milímetros al lado de un botón abre la app.
-            // Solo la carátula y el bloque de texto abren el reproductor.
-            Box(modifier = GlanceModifier.fillMaxSize()) {
-                Image(
-                    provider = ImageProvider(gradient),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = GlanceModifier.fillMaxSize(),
-                )
-
+            // Sin clickable en el fondo: un tap junto a un botón no abre la app.
+            Box(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .background(ColorProvider(BACKGROUND)),
+            ) {
                 if (compact) {
                     Row(
                         modifier = GlanceModifier
                             .fillMaxSize()
-                            .padding(
-                                horizontal = if (narrow) 2.dp else 6.dp,
-                                vertical = 0.dp,
-                            ),
+                            .padding(horizontal = if (narrow) 4.dp else 8.dp, vertical = 0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val artwork = if (narrow) artSmall else artMedium
                         if (showArtwork && artwork != null) {
                             Image(
                                 provider = ImageProvider(artwork),
                                 contentDescription = "Carátula",
                                 contentScale = ContentScale.Crop,
                                 modifier = GlanceModifier
-                                    .size(if (narrow) 38.dp else 52.dp)
+                                    .size(if (narrow) 38.dp else 40.dp)
                                     .clickable(openPlayer),
                             )
-                            Spacer(GlanceModifier.width(if (narrow) 2.dp else 8.dp))
+                            Spacer(GlanceModifier.width(if (narrow) 4.dp else 6.dp))
                         }
                         if (!narrow) {
                             Column(
@@ -189,132 +184,126 @@ class MusicWidget : GlanceAppWidget() {
                                     .defaultWeight()
                                     .clickable(openPlayer),
                             ) {
-                                WidgetTitle(
-                                    text = track?.title ?: "Nada reproduciendo",
-                                    color = fg,
-                                    sizeSp = 14,
-                                )
-                                if (!track?.artist.isNullOrBlank()) {
+                                WidgetTitle(title, FOREGROUND, 14)
+                                if (!artist.isNullOrBlank()) {
                                     Text(
-                                        text = track.artist,
+                                        text = artist,
                                         style = TextStyle(
-                                            color = ColorProvider(fg.copy(alpha = 0.72f)),
+                                            color = ColorProvider(FOREGROUND.copy(alpha = 0.72f)),
                                             fontSize = 11.sp,
                                         ),
                                         maxLines = 1,
                                     )
                                 }
                             }
-                            Spacer(GlanceModifier.width(8.dp))
+                            Spacer(GlanceModifier.width(4.dp))
                         } else {
                             Spacer(GlanceModifier.defaultWeight())
                         }
                         if (showControls) {
-                            GlanceIcon(
-                                icon = if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                                contentDescription = "Play/Pausa",
-                                tint = fg,
-                                action = actionRunCallback<PlayPauseAction>(),
-                                size = if (narrow) 30.dp else 44.dp,
-                            )
-                            Spacer(GlanceModifier.width(if (narrow) 4.dp else 10.dp))
-                            GlanceIcon(
-                                icon = R.drawable.ic_widget_next,
-                                contentDescription = "Siguiente",
-                                tint = fg,
-                                action = actionRunCallback<NextAction>(),
-                                size = if (narrow) 30.dp else 44.dp,
-                            )
-                            if (!narrow && showFavorite) {
-                                // Gap claramente mayor entre controles y corazón.
-                                Spacer(GlanceModifier.width(20.dp))
+                            if (!narrow) {
                                 GlanceIcon(
-                                    icon = if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
-                                    contentDescription = if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-                                    tint = FavoriteRed,
-                                    action = actionRunCallback<FavoriteAction>(),
-                                    size = 44.dp,
+                                    R.drawable.ic_widget_prev, "Anterior", FOREGROUND,
+                                    actionRunCallback<PreviousAction>(), 24.dp,
                                 )
+                                Spacer(GlanceModifier.width(6.dp))
                             }
+                            GlanceIcon(
+                                if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                                "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 28.dp,
+                            )
+                            Spacer(GlanceModifier.width(6.dp))
+                            GlanceIcon(
+                                R.drawable.ic_widget_next, "Siguiente", FOREGROUND,
+                                actionRunCallback<NextAction>(), 24.dp,
+                            )
+                            if (wide) {
+                                // Aleatorio/repetir solo en el ancho: en 250 dp
+                                // ya no cabe sin recortar el corazón.
+                                Spacer(GlanceModifier.width(6.dp))
+                                GlanceIcon(R.drawable.ic_widget_shuffle, "Aleatorio", FOREGROUND, actionRunCallback<ShuffleAction>(), 24.dp)
+                                Spacer(GlanceModifier.width(6.dp))
+                                GlanceIcon(R.drawable.ic_widget_repeat, "Repetir", FOREGROUND, actionRunCallback<RepeatAction>(), 24.dp)
+                            }
+                        }
+                        // Corazón SIEMPRE al final, igual que Huawei Music.
+                        if (showFavorite && !narrow) {
+                            Spacer(GlanceModifier.width(8.dp))
+                            GlanceIcon(
+                                if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
+                                if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+                                FavoriteRed, actionRunCallback<FavoriteAction>(), 24.dp,
+                            )
                         }
                     }
                 } else {
                     Column(
                         modifier = GlanceModifier
                             .fillMaxSize()
-                            .padding(horizontal = 8.dp, vertical = 0.dp),
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (showArtwork && artLarge != null) {
+                            if (showArtwork && artwork != null) {
                                 Image(
-                                    provider = ImageProvider(artLarge),
+                                    provider = ImageProvider(artwork),
                                     contentDescription = "Carátula",
                                     contentScale = ContentScale.Crop,
                                     modifier = GlanceModifier
                                         .size(64.dp)
                                         .clickable(openPlayer),
                                 )
-                                Spacer(GlanceModifier.width(10.dp))
+                                Spacer(GlanceModifier.width(12.dp))
                             }
                             Column(
                                 modifier = GlanceModifier
                                     .defaultWeight()
                                     .clickable(openPlayer),
                             ) {
-                                WidgetTitle(
-                                    text = track?.title ?: "Nada reproduciendo",
-                                    color = fg,
-                                    sizeSp = 16,
-                                )
-                                if (!track?.artist.isNullOrBlank()) {
+                                WidgetTitle(title, FOREGROUND, 16)
+                                if (!artist.isNullOrBlank()) {
                                     Text(
-                                        text = track.artist,
+                                        text = artist,
                                         style = TextStyle(
-                                            color = ColorProvider(fg.copy(alpha = 0.72f)),
+                                            color = ColorProvider(FOREGROUND.copy(alpha = 0.72f)),
                                             fontSize = 12.sp,
                                         ),
                                         maxLines = 1,
                                     )
                                 }
-                                // La barra vive dentro del bloque de texto: así
-                                // no consume una fila extra y cabe en 110 dp.
                                 if (showProgress) {
                                     LinearProgressIndicator(
                                         progress = progress,
                                         modifier = GlanceModifier.fillMaxWidth().height(3.dp),
-                                        color = ColorProvider(fg),
-                                        backgroundColor = ColorProvider(fg.copy(alpha = 0.22f)),
+                                        color = ColorProvider(FOREGROUND),
+                                        backgroundColor = ColorProvider(FOREGROUND.copy(alpha = 0.22f)),
                                     )
                                 }
                             }
                             if (showFavorite) {
-                                Spacer(GlanceModifier.width(10.dp))
+                                Spacer(GlanceModifier.width(12.dp))
                                 GlanceIcon(
-                                    icon = if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
-                                    contentDescription = if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-                                    tint = FavoriteRed,
-                                    action = actionRunCallback<FavoriteAction>(),
-                                    size = 44.dp,
+                                    if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
+                                    if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+                                    FavoriteRed, actionRunCallback<FavoriteAction>(), 36.dp,
                                 )
                             }
                         }
-                        // Sin Spacer(defaultWeight()): era el "acolchado" en eje Y.
-                        Spacer(GlanceModifier.height(2.dp))
+                        Spacer(GlanceModifier.height(4.dp))
                         if (showControls) {
                             Row(
                                 modifier = GlanceModifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                GlanceIcon(R.drawable.ic_widget_prev, "Anterior", fg, actionRunCallback<PreviousAction>(), 44.dp)
+                                GlanceIcon(R.drawable.ic_widget_prev, "Anterior", FOREGROUND, actionRunCallback<PreviousAction>(), 36.dp)
                                 Spacer(GlanceModifier.width(10.dp))
-                                GlanceIcon(if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play, "Play/Pausa", fg, actionRunCallback<PlayPauseAction>(), 44.dp)
+                                GlanceIcon(if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play, "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 40.dp)
                                 Spacer(GlanceModifier.width(10.dp))
-                                GlanceIcon(R.drawable.ic_widget_next, "Siguiente", fg, actionRunCallback<NextAction>(), 44.dp)
+                                GlanceIcon(R.drawable.ic_widget_next, "Siguiente", FOREGROUND, actionRunCallback<NextAction>(), 36.dp)
                                 Spacer(GlanceModifier.width(10.dp))
-                                GlanceIcon(R.drawable.ic_widget_shuffle, "Aleatorio", fg, actionRunCallback<ShuffleAction>(), 44.dp)
+                                GlanceIcon(R.drawable.ic_widget_shuffle, "Aleatorio", FOREGROUND, actionRunCallback<ShuffleAction>(), 36.dp)
                                 Spacer(GlanceModifier.width(10.dp))
-                                GlanceIcon(R.drawable.ic_widget_repeat, "Repetir", fg, actionRunCallback<RepeatAction>(), 44.dp)
+                                GlanceIcon(R.drawable.ic_widget_repeat, "Repetir", FOREGROUND, actionRunCallback<RepeatAction>(), 36.dp)
                             }
                         }
                     }
@@ -324,38 +313,53 @@ class MusicWidget : GlanceAppWidget() {
     }
 
     companion object {
-        const val DEFAULT_ACCENT = 0xFF8B949E.toInt()
+        /** ~40 % negro, translúcido sobre el wallpaper, como Huawei Music. */
+        private val BACKGROUND = Color(0x66000000)
+        private val FOREGROUND = Color(0xFFF7F7F7)
     }
 }
 
 /**
- * ÚNICA fuente de repintados. Coalesce ráfagas (estado + progreso + acciones +
- * fin de descarga) en una sola sesión de Glance, evitando que se cancelen
- * entre sí y produzcan renders parciales a los 30/50 s.
+ * Repintado directo, estilo `MediaSession`: sin delay, sin coalescer, sin
+ * cancelar sesiones. El RemoteViews ahora es pequeño, así que el launcher lo
+ * aplica en cuanto llega.
  */
 object WidgetRefresher {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var pending: Job? = null
+    private val gate = Mutex()
+    private val dirty = AtomicBoolean(false)
 
+    /**
+     * Repinta directo (sin delay) pero serializado: si llegan más peticiones
+     * mientras se pinta, se marca `dirty` y se hace una pasada extra al
+     * terminar. Nunca se cancela una sesión de Glance en curso (cancelarla
+     * era la causa de los datos que tardaban en actualizarse).
+     */
     fun request(context: Context) {
+        dirty.set(true)
         val app = context.applicationContext
-        synchronized(this) {
-            pending?.cancel()
-            pending = scope.launch {
-                delay(60) // agrupa las emisiones que llegan juntas
-                val holder = EntryPointAccessors
-                    .fromApplication(app, WidgetEntryPoint::class.java)
-                    .playerHolder()
-                val url = holder.nowPlaying.value?.coverArtUrl
-                // Lanza la carga sin bloquear; si ya está en caché no hace nada.
-                ArtworkCache.ensureInBackground(url, app)
-                MusicWidget().updateAll(app)
+        scope.launch {
+            if (!gate.tryLock()) return@launch
+            try {
+                do {
+                    dirty.set(false)
+                    val holder = EntryPointAccessors
+                        .fromApplication(app, WidgetEntryPoint::class.java)
+                        .playerHolder()
+                    val live = holder.nowPlaying.value
+                    if (live != null) WidgetLastTrack.save(app, live)
+                    val url = live?.coverArtUrl ?: WidgetLastTrack.load(app)?.coverArtUrl
+                    ArtworkCache.ensureInBackground(url, app)
+                    MusicWidget().updateAll(app)
+                } while (dirty.get())
+            } finally {
+                gate.unlock()
             }
         }
     }
 }
 
-/** Estado optimista del corazón: el icono cambia al instante. */
+/** Estado optimista del corazón, con rollback si el backend falla. */
 private object WidgetFavoriteState {
     private val states = ConcurrentHashMap<String, Boolean>()
     fun get(trackId: String): Boolean? = states[trackId]
@@ -364,55 +368,46 @@ private object WidgetFavoriteState {
     }
 }
 
-/**
- * Caché de carátulas compartida con la app vía Coil.
- *
- * La clave es [coverArtCacheKey] (el `id` de la URL), NO la URL completa:
- * Subsonic genera `salt = UUID.randomUUID()` y `token = md5(pwd+salt)` en cada
- * `buildUrl`, así que la URL cambia en cada lectura y una caché por URL nunca
- * acierta → bucle de descargas → carátula que nunca aparece.
- */
+/** Caché de carátulas vía Coil (comparte el disk cache de 500 MB de la app). */
 private object ArtworkCache {
     private val bitmaps = object : LruCache<String, Bitmap>(12) {}
-    private val roundedCache = object : LruCache<String, Bitmap>(24) {}
-    private val accents = object : LruCache<String, Int>(12) {}
+    private val roundedCache = object : LruCache<String, Bitmap>(16) {}
     private val inFlight = ConcurrentHashMap<String, Job>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun key(url: String) = coverArtCacheKey(url)
 
     fun peek(url: String?): Bitmap? = url?.let { bitmaps.get(key(it)) }
-    fun accentFor(url: String?): Int? = url?.let { accents.get(key(it)) }
 
     /** Siempre devuelve un bitmap: real o placeholder. El layout nunca cambia. */
-    fun artwork(url: String?, accent: Int, sizePx: Int, radiusPx: Float): Bitmap? {
+    fun artwork(url: String?, sizePx: Int, radiusPx: Float): Bitmap? {
         if (sizePx <= 0) return null
         val src = peek(url)
         val cacheKey = "${key(url.orEmpty())}@$sizePx@${radiusPx.toInt()}@${src != null}"
         roundedCache.get(cacheKey)?.let { return it }
-        val out = if (src != null) {
-            round(src, sizePx, radiusPx)
-        } else {
-            placeholder(accent, sizePx, radiusPx)
-        }
+        val out = if (src != null) round(src, sizePx, radiusPx) else placeholder(sizePx, radiusPx)
         roundedCache.put(cacheKey, out)
         return out
     }
 
-    /** Descarga con Coil: reutiliza el disk cache de 500 MB de la app. */
     suspend fun load(context: Context, url: String): Boolean {
         val k = key(url)
         val request = ImageRequest.Builder(context)
             .data(url)
             .memoryCacheKey(k)
             .diskCacheKey(k)
-            .size(256, 256)
+            .size(128, 128)
             .build()
-        val result = SingletonImageLoader.get(context).execute(request)
-        val bitmap = result.image?.toBitmap() ?: return false
+        val raw = SingletonImageLoader.get(context).execute(request).image?.toBitmap()
+            ?: return false
+        // HARDWARE no permite getPixel() y no es parcelable hacia RemoteViews.
+        val bitmap = if (raw.config == Bitmap.Config.HARDWARE) {
+            raw.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            raw
+        }
         bitmaps.put(k, bitmap)
-        accents.put(k, dominantColor(bitmap))
-        Log.d(TAG, "artwork ready via Coil: key=$k, accent=${accents.get(k)}")
+        Log.d(TAG, "artwork ready via Coil: key=$k")
         return true
     }
 
@@ -454,20 +449,11 @@ private object ArtworkCache {
         return out
     }
 
-    /** Placeholder tonal mientras llega la carátula: nunca un hueco vacío. */
-    private fun placeholder(accent: Int, sizePx: Int, radiusPx: Float): Bitmap {
+    /** Placeholder gris oscuro fijo mientras llega la carátula. */
+    private fun placeholder(sizePx: Int, radiusPx: Float): Bitmap {
         val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val base = Color(accent)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, sizePx.toFloat(), sizePx.toFloat(),
-                intArrayOf(
-                    blend(base, Color.White, 0.25f).toArgb(),
-                    blend(base, Color.Black, 0.55f).toArgb(),
-                ),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP,
-            )
+            color = AndroidColor.rgb(58, 58, 60)
         }
         Canvas(out).drawRoundRect(
             RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat()),
@@ -477,97 +463,8 @@ private object ArtworkCache {
         )
         return out
     }
-
-    private fun dominantColor(src: Bitmap): Int {
-        val small = Bitmap.createScaledBitmap(src, 24, 24, true)
-        var rSum = 0L
-        var gSum = 0L
-        var bSum = 0L
-        var best = 0
-        var bestScore = -1f
-        for (y in 0 until small.height) {
-            for (x in 0 until small.width) {
-                val c = small.getPixel(x, y)
-                val r = AndroidColor.red(c)
-                val g = AndroidColor.green(c)
-                val b = AndroidColor.blue(c)
-                val max = maxOf(r, g, b)
-                val min = minOf(r, g, b)
-                val sat = if (max == 0) 0f else (max - min).toFloat() / max
-                val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
-                val score = sat * (1f - abs(lum - 0.5f))
-                if (score > bestScore) {
-                    bestScore = score
-                    best = c
-                }
-                rSum += r
-                gSum += g
-                bSum += b
-            }
-        }
-        val n = small.width * small.height
-        return if (bestScore > 0.15f) {
-            best or 0xFF000000.toInt()
-        } else {
-            AndroidColor.rgb((rSum / n).toInt(), (gSum / n).toInt(), (bSum / n).toInt())
-        }
-    }
 }
 
-/** Fondo degradado del acento con esquinas redondeadas. */
-private object GradientCache {
-    private val cache = object : LruCache<String, Bitmap>(8) {}
-
-    fun get(accent: Int, widthPx: Int, heightPx: Int, radiusPx: Float): Bitmap {
-        val key = "$accent@${widthPx}x$heightPx@${radiusPx.toInt()}"
-        cache.get(key)?.let { return it }
-        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val base = Color(accent)
-        val rect = RectF(0f, 0f, widthPx.toFloat(), heightPx.toFloat())
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, widthPx.toFloat(), heightPx.toFloat(),
-                intArrayOf(
-                    blend(base, Color.White, 0.22f).toArgb(),
-                    blend(base, Color.Black, 0.30f).toArgb(),
-                    blend(base, Color.Black, 0.82f).toArgb(),
-                ),
-                floatArrayOf(0f, 0.48f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
-        val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                widthPx * 0.18f, 0f, widthPx * 0.9f,
-                intArrayOf(
-                    Color.White.copy(alpha = 0.14f).toArgb(),
-                    Color.Transparent.toArgb(),
-                ),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.save()
-        canvas.clipPath(
-            Path().apply { addRoundRect(rect, radiusPx, radiusPx, Path.Direction.CW) },
-        )
-        canvas.drawRect(rect, highlight)
-        canvas.restore()
-        cache.put(key, bitmap)
-        return bitmap
-    }
-}
-
-private fun blend(a: Color, b: Color, t: Float): Color = Color(
-    red = a.red + (b.red - a.red) * t,
-    green = a.green + (b.green - a.green) * t,
-    blue = a.blue + (b.blue - a.blue) * t,
-    alpha = 1f,
-)
-
-/** Título con `Text` nativo de Glance (TextView estándar, seguro en HwLauncher). */
 @Composable
 private fun WidgetTitle(text: String, color: Color, sizeSp: Int) {
     Text(
@@ -578,14 +475,9 @@ private fun WidgetTitle(text: String, color: Color, sizeSp: Int) {
             fontWeight = FontWeight.Bold,
         ),
         maxLines = 1,
-        modifier = GlanceModifier.fillMaxWidth(),
     )
 }
 
-/**
- * Botón con área táctil grande y feedback `state_pressed`.
- * El padding interior deja el icono legible sin reducir el target.
- */
 @Composable
 private fun GlanceIcon(
     icon: Int,
@@ -600,21 +492,14 @@ private fun GlanceIcon(
         modifier = GlanceModifier
             .size(size)
             .background(ImageProvider(R.drawable.widget_button_bg))
-            .padding((size.value * 0.20f).dp)
+            .padding((size.value * 0.16f).dp)
             .clickable(action),
         colorFilter = ColorFilter.tint(ColorProvider(tint)),
     )
 }
 
-/** Carátula en px con tope para no inflar el RemoteViews. */
 private fun artPx(dp: Int, density: Float): Int =
-    (dp * density).toInt().coerceAtMost(192).coerceAtLeast(1)
-
-private fun foregroundFor(accent: Int): Color {
-    val a = Color(accent)
-    val luminance = 0.299f * a.red + 0.587f * a.green + 0.114f * a.blue
-    return if (luminance > 0.62f) Color(0xFF111111) else Color(0xFFF7F7F7)
-}
+    (dp * density).toInt().coerceAtMost(128).coerceAtLeast(1)
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -640,103 +525,98 @@ private suspend fun <T> withPlayer(
     block(holder)
 }
 
+/**
+ * Repinta por las DOS vías: `update(glanceId)` (widget concreto) y
+ * `updateAll` vía WidgetRefresher. HwLauncher a veces ignora una de las dos.
+ */
+private suspend fun repaint(context: Context, glanceId: GlanceId) {
+    runCatching { MusicWidget().update(context, glanceId) }
+        .onFailure { Log.e(TAG, "repaint failed", it) }
+    WidgetRefresher.request(context)
+}
+
 class PlayPauseAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         runCatching {
             withPlayer(context) { holder ->
                 val before = holder.isPlaying.value
-                holder.togglePlayPause()
-                // PlayerHolder actualiza _isPlaying de forma optimista, pero
-                // esperamos la confirmación del listener por si acaso.
+                holder.togglePlayPause() // _isPlaying optimista
                 withTimeoutOrNull(500) { holder.isPlaying.first { it != before } }
             }
-            WidgetRefresher.request(context)
+            repaint(context, glanceId)
         }.onFailure { Log.e(TAG, "play/pause action failed", it) }
     }
 }
 
 class NextAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         runCatching {
             withPlayer(context) { it.seekToNext() }
-            WidgetRefresher.request(context)
+            repaint(context, glanceId)
         }.onFailure { Log.e(TAG, "next action failed", it) }
     }
 }
 
 class PreviousAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         runCatching {
             withPlayer(context) { it.seekToPrevious() }
-            WidgetRefresher.request(context)
+            repaint(context, glanceId)
         }.onFailure { Log.e(TAG, "previous action failed", it) }
     }
 }
 
 class FavoriteAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         runCatching {
-            val trackId = withPlayer(context) { it.nowPlaying.value?.trackId }
+            val liveId = withPlayer(context) { it.nowPlaying.value?.trackId }
+            val trackId = liveId ?: WidgetLastTrack.load(context)?.trackId
             if (trackId == null) {
                 Log.w(TAG, "favorite: no trackId")
                 return@runCatching
             }
             val repo = entryPoint(context).libraryRepository()
-            val current = runCatching { repo.getSong(trackId)?.isFavorite }.getOrNull()
-                ?: WidgetFavoriteState.get(trackId)
+            val previous = WidgetFavoriteState.get(trackId)
+                ?: runCatching { repo.getSong(trackId)?.isFavorite }.getOrNull()
                 ?: false
-            val next = !current
-            Log.d(TAG, "favorite toggle: $trackId $current -> $next")
+            val next = !previous
+            Log.d(TAG, "favorite toggle: $trackId $previous -> $next")
+
+            // 1) Feedback instantáneo.
             WidgetFavoriteState.set(trackId, next)
-            // Room primero; el sync remoto puede fallar y no debe impedir
-            // el repintado ni tumbar el receiver.
-            runCatching { repo.toggleFavorite(trackId, next) }
-                .onFailure { Log.e(TAG, "favorite: remote sync failed", it) }
-            WidgetRefresher.request(context)
+            repaint(context, glanceId)
+
+            // 2) Backend (Result.Error NO lanza; se inspecciona).
+            val success = runCatching { repo.setSongFavoriteWithSync(trackId, next) }
+                .onFailure { Log.e(TAG, "favorite sync threw", it) }
+                .getOrDefault(false)
+
+            // 3) Rollback si falló.
+            if (!success) {
+                Log.w(TAG, "favorite sync failed; rollback $next -> $previous")
+                WidgetFavoriteState.set(trackId, previous)
+                runCatching { repo.revertSongFavoriteLocal(trackId, previous) }
+                    .onFailure { Log.e(TAG, "favorite rollback failed", it) }
+                repaint(context, glanceId)
+            }
         }.onFailure { Log.e(TAG, "favorite action failed", it) }
     }
 }
 
 class ShuffleAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         runCatching {
-            withPlayer(context) { holder ->
-                holder.setShuffleEnabled(!holder.shuffleEnabled.value)
-            }
-            WidgetRefresher.request(context)
+            withPlayer(context) { holder -> holder.setShuffleEnabled(!holder.shuffleEnabled.value) }
+            repaint(context, glanceId)
         }.onFailure { Log.e(TAG, "shuffle action failed", it) }
     }
 }
 
 class RepeatAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         runCatching {
             withPlayer(context) { it.cycleRepeatMode() }
-            WidgetRefresher.request(context)
+            repaint(context, glanceId)
         }.onFailure { Log.e(TAG, "repeat action failed", it) }
     }
 }

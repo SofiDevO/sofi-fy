@@ -27,11 +27,25 @@ Ejecutar en orden antes de publicar cada versión (regla: liberar cada
    (el repo recibe commits externos).
 7. **Asset** — copiar el APK como `sofi-fy-<versión>.apk` (nunca
    `app-debug.apk` ni `app-release.apk`).
-8. **Publicar** — release **estable** (sin `--prerelease`):
+8. **⚠️ Instalar y verificar EN EL DISPOSITIVO antes de publicar** (regla
+   obligatoria del usuario: "siempre instala en dispositivo antes de subir
+   la release a github"). El usuario prueba cada release en su teléfono
+   físico; un cambio sin release no existe para él, y una release sin
+   verificación física no debe existir para nosotros.
+   - `~/Android/Sdk/platform-tools/adb -s <serial> install -r sofi-fy-X.Y.Z.apk`
+   - Comprobar en `logcat` que no hay `AndroidRuntime:E`,
+     `Error inflating RemoteViews` ni `TransactionTooLarge`.
+   - Comprobar con `uiautomator dump` que el widget renderiza (carátula,
+     textos y **todos** los botones, incluido el corazón).
+   - Probar las acciones: play/pausa cambia el icono, siguiente/anterior
+     actualizan carátula y textos **de inmediato**, favorito da feedback
+     instantáneo.
+   - Solo si todo eso pasa se continúa al paso 9.
+9. **Publicar** — release **estable** (sin `--prerelease`):
    `gh release create vX.Y.Z sofi-fy-X.Y.Z.apk --notes-file <notas> --target main`
-9. **Verificar** — `gh release view vX.Y.Z` confirma el asset con nombre
-   y tamaño correctos.
-10. **Docs** — Obsidian `AI_CONTEXT.md`: línea de releases, hash de
+10. **Verificar** — `gh release view vX.Y.Z` confirma el asset con nombre
+    y tamaño correctos.
+11. **Docs** — Obsidian `AI_CONTEXT.md`: línea de releases, hash de
     `main` y cola de tareas actualizados.
 
 ## Notas

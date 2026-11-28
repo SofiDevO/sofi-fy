@@ -335,6 +335,27 @@ class LibraryRepository @Inject constructor(
         instanceForId(albumId)?.setFavorite(albumId, favorite, MusicProvider.FavoriteKind.ALBUM)
     }
 
+    /**
+     * Variante para el widget: escribe en Room y devuelve `true` SOLO si el
+     * backend confirmó (o si no hay proveedor remoto, p. ej. biblioteca local).
+     * `Result.Error` del proveedor NO lanza excepción, así que `runCatching`
+     * no basta para detectar el fallo: hay que inspeccionar el [Result].
+     */
+    suspend fun setSongFavoriteWithSync(songId: String, favorite: Boolean): Boolean =
+        withContext(Dispatchers.IO) {
+            dao.setSongFavorite(songId, favorite)
+            val provider = instanceForId(songId) ?: return@withContext true
+            when (provider.setFavorite(songId, favorite, MusicProvider.FavoriteKind.SONG)) {
+                is Result.Success -> true
+                is Result.Error, Result.Loading -> false
+            }
+        }
+
+    /** Revierte solo la escritura local (sin volver a llamar al backend). */
+    suspend fun revertSongFavoriteLocal(songId: String, favorite: Boolean) =
+        withContext(Dispatchers.IO) {
+            dao.setSongFavorite(songId, favorite)
+        }
     suspend fun toggleArtistFavorite(artistId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         dao.setArtistFavorite(artistId, favorite)
         instanceForId(artistId)?.setFavorite(artistId, favorite, MusicProvider.FavoriteKind.ARTIST)

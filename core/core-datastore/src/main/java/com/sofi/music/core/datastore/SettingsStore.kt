@@ -1,9 +1,12 @@
 package com.sofi.music.core.datastore
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -13,7 +16,14 @@ import com.sofi.music.core.model.StreamQuality
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore("app_settings")
+/** Ver nota de corrupción en `PlaybackPersistence`: mismo patrón en los 3 stores. */
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "app_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler {
+        Log.w("SofiDataStore", "app_settings corrupto; se reinicia vacío")
+        emptyPreferences()
+    },
+)
 
 /**
  * User preferences (UC-09): base theme name, view options.

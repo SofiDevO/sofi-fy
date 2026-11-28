@@ -1,9 +1,12 @@
 package com.sofi.music.core.media
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -16,7 +19,19 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private val Context.playbackDataStore: DataStore<Preferences> by preferencesDataStore("playback_state")
+/**
+ * Un `.preferences_pb` corrupto (proceso matado a mitad de escritura, p. ej.
+ * al reinstalar por adb) hacía crashear la app en cuanto se leía el estado de
+ * reproducción. DataStore reemplaza el archivo por preferencias vacías en vez
+ * de propagar la CorruptionException.
+ */
+private val Context.playbackDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "playback_state",
+    corruptionHandler = ReplaceFileCorruptionHandler {
+        Log.w("SofiDataStore", "playback_state corrupto; se reinicia vacío")
+        emptyPreferences()
+    },
+)
 
 /**
  * Two save shapes (playback-position-persist-restore):

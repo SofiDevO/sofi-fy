@@ -4,6 +4,93 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.8 — 2026-11-28
+
+- **Layout del compacto como Huawei Music.** Toda la fila de controles
+  visible en 4×1: carátula + título/artista arriba y controles pequeños
+  (24–28 dp) con el corazón **al final de la misma fila**. Aleatorio y
+  repetir solo en el ancho (360 dp) para no recortar el corazón en 250 dp;
+  en 2×1 solo carátula + play + siguiente. Se quitó el `fillMaxWidth()` del
+  título, que empujaba la columna y hacía caer el último hijo.
+- **Play/pausa ya repinta por las dos vías**: `update(glanceId)` del widget
+  concreto y `updateAll` vía `WidgetRefresher`. HwLauncher a veces ignoraba
+  una de las dos.
+- **Datos de la canción más rápidos.** `WidgetRefresher` serializa los
+  `updateAll` con un `Mutex` + flag `dirty` (sin cancelar sesiones de
+  Glance, que era la causa de los retrasos) y repinta sin `delay`.
+- **Fondo transparente fijo, como Huawei Music.** Se elimina el color de
+  acento dinámico del background por completo: `Color(0x66000000)` (~40 %
+  negro) y texto blanco fijo. Ya no se calcula `dominantColor`, ni se
+  persiste el acento, ni se observa `accentArgb`. El Parcel queda reducido a
+  un `ColorProvider`, un bitmap de carátula de 128 px, textos y PendingIntents.
+- **Simplificación radical del widget (causa de los retrasos de minutos).**
+  `SizeMode.Responsive` de 5 tamaños hacía que Glance generara **5
+  RemoteViews distintos por actualización**, cada uno con su bitmap de
+  gradiente: el `Parcel` se multiplicaba por 5 y HwLauncher descartaba el
+  envío, repintando solo cuando llegaba una actualización más pequeña (de ahí
+  los 30 s / minutos y "No se puede mostrar el contenido"). Ahora
+  **`SizeMode.Responsive` con 2 tamaños** y **fondo de color sólido**
+  en vez de un bitmap de degradado: cero bitmaps de fondo en el Parcel.
+- **Cómo lo hacen Spotify / Huawei Music:** un servicio en primer plano llama
+  a `updateAppWidget` directamente en el listener de Media3 con un
+  RemoteViews minúsculo. `WidgetRefresher` ahora es directo (sin `delay`) y
+  serializado sin cancelar sesiones, y las acciones repintan por ambas vías.
+- **Corazón siempre visible.** Botones más pequeños (24–28 dp en 4×1, como
+  autorizaste): caben carátula 40 dp, título/artista, Anterior, Play/Pausa,
+  Siguiente, Aleatorio, Repetir y el corazón al final de la misma fila. En
+  250 dp se omiten aleatorio/repetir para no recortar el corazón; en 2×1 solo
+  carátula + play + siguiente por falta de espacio.
+- Mantenidos: snapshot persistido (`WidgetLastTrack`) para que el widget no
+  quede vacío al cerrar la app, caché de carátulas de Coil con clave estable,
+  feedback optimista del favorito con rollback, `ReplaceFileCorruptionHandler`
+  en los 3 DataStores y `_isPlaying` optimista.
+
+## v1.2.7 — 2026-11-28
+
+- **Feedback optimista del corazón con rollback.** Al pulsar, el icono cambia
+  **al instante** y se repinta antes de tocar red; después se llama al backend.
+  Si la petición falla, se vuelve al estado anterior (icono + escritura local
+  de Room). Causa del fallo silencioso: `MusicProvider.setFavorite` devuelve
+  `Result.Error` **sin lanzar**, así que `runCatching` no lo detectaba. Nuevo
+  `LibraryRepository.setSongFavoriteWithSync()` inspecciona el `Result` y
+  `revertSongFavoriteLocal()` revierte solo Room.
+- **El widget ya no queda vacío al cerrar la app.** Un `MediaSession`
+  (notificación/lock screen) es un objeto vivo en el mismo proceso; un widget
+  lo dibuja otro proceso desde un `RemoteViews`, y al morir la app no queda
+  ningún `StateFlow` que leer. Se añade `WidgetLastTrack`: snapshot persistido
+  en SharedPreferences con título, artista, carátula y acento, guardado en
+  cada refresco y usado por `provideGlance` como fallback. La carátula se
+  recupera del disk cache de Coil y, mientras llega, se pinta el placeholder.
+- **`WidgetRefresher` sin cancelaciones.** Antes cada `request()` cancelaba la
+  corrutina anterior a mitad de `updateAll`, cancelando la sesión de Glance y
+  provocando repintados a los 30-35 s. Ahora usa un `Mutex` + flag `dirty`:
+  nunca cancela la sesión en curso y hace una pasada extra si llegaron más
+  peticiones.
+- **Fix del botón "Anterior".** Se había quitado del layout compacto al
+  agrandar los botones a 44 dp. Vuelve a estar en 4×1/4×1 ancho (y en 4×2),
+  con tamaños adaptativos: 44 dp a 360 dp y 36 dp a 250 dp.
+- **Fix del crash al dar play.** Stacktrace (deofuscado con `retrace`):
+  `androidx.datastore.core.CorruptionException: Unable to parse preferences
+  proto` / `InvalidProtocolBufferException: Protocol message contained an
+  invalid tag (zero)`. Un archivo `.preferences_pb` quedó corrupto en el
+  dispositivo (proceso matado a mitad de escritura durante las reinstalaciones
+  por `adb`), y cualquier lectura de DataStore revienta en un
+  `DefaultDispatcher-worker` — justo al iniciar la reproducción.
+- Los 3 DataStores (`playback_state`, `app_settings`, `providers`) llevan ahora
+  `ReplaceFileCorruptionHandler`: ante un proto inválido se sustituye el
+  archivo por preferencias vacías y se registra el evento (`SofiDataStore`),
+  en vez de propagar la excepción y tumbar la app.
+- **Fix de la carátula que seguía sin aparecer.** Segundo fallo detectado en
+  logcat: Coil sirve `Bitmap.Config.HARDWARE` desde sus cachés y
+  `getPixel()` lanza `IllegalStateException: pixel access is not supported on
+  Config#HARDWARE bitmaps`, abortando `ArtworkCache.load()` (además un bitmap
+  HARDWARE no es parcelable hacia RemoteViews). Se copia a `ARGB_8888` antes
+  de calcular el acento y guardar.
+- **Nota:** si el store corrupto era `providers`, habrá que volver a configurar
+  el servidor una vez; las credenciales viven en `CredentialStore`
+  (EncryptedSharedPreferences), aparte. En la QA del dispositivo el corrupto
+  resultó ser `playback_state`, así que **no se pierde la config del servidor**.
+
 ## v1.2.5 — 2026-11-27
 
 - **Causa raíz de la carátula que nunca aparecía.** `buildAuthParams()` de

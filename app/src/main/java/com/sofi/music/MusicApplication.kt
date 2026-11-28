@@ -59,9 +59,8 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
             combine(
                 playerHolder.nowPlaying,
                 playerHolder.isPlaying,
-                playerHolder.accentArgb,
-            ) { track, playing, accent ->
-                WidgetSnapshot(track?.trackId, playing, accent)
+            ) { track, playing ->
+                WidgetSnapshot(track?.trackId, playing)
             }
                 .distinctUntilChanged()
                 .collect { WidgetRefresher.request(this@MusicApplication) }
@@ -99,5 +98,4 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
 private data class WidgetSnapshot(
     val trackId: String?,
     val playing: Boolean,
-    val accent: Int?,
 )

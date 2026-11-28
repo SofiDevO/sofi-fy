@@ -1,9 +1,12 @@
 package com.sofi.music.core.providers
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sofi.music.core.common.Result
@@ -34,7 +37,14 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.providerDataStore: DataStore<Preferences> by preferencesDataStore("providers")
+/** Ver nota de corrupción en `PlaybackPersistence`: mismo patrón en los 3 stores. */
+private val Context.providerDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "providers",
+    corruptionHandler = ReplaceFileCorruptionHandler {
+        Log.w("SofiDataStore", "providers corrupto; se reinicia vacío")
+        emptyPreferences()
+    },
+)
 
 /**
  * Registry of configured music providers.
