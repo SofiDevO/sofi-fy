@@ -4,6 +4,16 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.11 — 2026-11-28
+
+- **Layout: carátula a todo el alto.** La carátula ocupa toda la altura del
+  widget a la izquierda (`fillMaxHeight` + ancho fijo de 52 dp). A la
+  derecha: título y artista arriba (clicables), un separador blanco al 20 %,
+  y los 6 botones al pie de la columna (`Spacer(defaultWeight)` los empuja
+  hacia abajo). En 2×1 solo carátula + play + siguiente, centrados.
+- `WidgetTitle` vuelve a usar `fillMaxWidth()` (ahora que los textos tienen
+  su propia columna ya no empuja a los botones).
+
 ## v1.2.10 — 2026-11-28
 
 - **Layout: textos arriba, botones debajo.** Título y artista en la línea
