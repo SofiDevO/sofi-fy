@@ -4,6 +4,16 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.1 — 2026-11-27
+
+- **Fix widget en tamaños pequeños:** en 2×1 y 4×1 el layout en columna no
+  cabía (padding 24 dp + carátula 40 dp en ~50 dp de alto), así que el texto
+  y los controles quedaban recortados. Ahora el widget usa `LocalSize`:
+  - **2×1:** fila con carátula + play/pausa + siguiente (sin texto por espacio).
+  - **4×1:** fila con carátula + título/artista + anterior/play/siguiente + favorito.
+  - **4×2:** columna completa con carátula, texto, progreso y los 5 controles.
+- Iconos con tamaño explícito y mayor área táctil.
+
 ## v1.2.0 — 2026-11-27
 
 Fase 8 (widget) + P1-22:

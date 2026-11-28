@@ -10,12 +10,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -35,6 +38,7 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -86,70 +90,167 @@ class MusicWidget : GlanceAppWidget() {
         val (bg, fg) = glassTonal(accent)
 
         provideContent {
+            val size = LocalSize.current
+            // 2x1/4x1 rondan 50-70 dp de alto: una columna no cabe (el padding
+            // y la carátula ya la desbordaban y ocultaban texto/controles).
+            val compact = size.height < 90.dp
+            val narrow = size.width < 180.dp
             val openPlayer = actionStartActivity(
                 context.packageManager.getLaunchIntentForPackage(context.packageName)
                     ?: Intent(Intent.ACTION_MAIN).setPackage(context.packageName),
             )
-            Column(
-                modifier = GlanceModifier
-                    .fillMaxSize()
-                    .appWidgetBackground()
-                    .background(ColorProvider(bg))
-                    .cornerRadius(16.dp)
-                    .padding(12.dp)
-                    .clickable(openPlayer),
-            ) {
-                if (showArtwork && artwork != null) {
-                    Image(
-                        provider = ImageProvider(artwork),
-                        contentDescription = "Carátula",
-                        modifier = GlanceModifier.width(36.dp).padding(bottom = 4.dp),
-                    )
-                }
-                Text(
-                    text = track?.title ?: "Nada reproduciendo",
-                    style = TextStyle(color = ColorProvider(fg), fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                )
-                Text(
-                    text = track?.artist.orEmpty(),
-                    style = TextStyle(color = ColorProvider(fg.copy(alpha = 0.75f))),
-                    maxLines = 1,
-                )
-                Spacer(GlanceModifier.defaultWeight())
-                if (showProgress) {
-                    // Barra de progreso (pista grande); Glance LinearProgressIndicator.
-                    androidx.glance.appwidget.LinearProgressIndicator(
-                        progress = progress,
-                        modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
-                        color = ColorProvider(fg),
-                        backgroundColor = ColorProvider(fg.copy(alpha = 0.25f)),
-                    )
-                }
-                if (showControls) {
+            val container = GlanceModifier
+                .fillMaxSize()
+                .appWidgetBackground()
+                .background(ColorProvider(bg))
+                .cornerRadius(16.dp)
+                .clickable(openPlayer)
+
+            if (compact) {
+                // 2x1 / 4x1: carátula + texto + controles en una sola fila.
                 Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
+                    modifier = container.padding(
+                        horizontal = if (narrow) 8.dp else 12.dp,
+                        vertical = 8.dp,
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlanceIcon(icon = R.drawable.ic_widget_prev, contentDescription = "Anterior", tint = fg, action = actionRunCallback<PreviousAction>())
-                    Spacer(GlanceModifier.width(8.dp))
-                    GlanceIcon(icon = if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play, contentDescription = "Play/Pausa", tint = fg, action = actionRunCallback<PlayPauseAction>())
-                    Spacer(GlanceModifier.width(8.dp))
-                    GlanceIcon(icon = R.drawable.ic_widget_next, contentDescription = "Siguiente", tint = fg, action = actionRunCallback<NextAction>())
-                    Spacer(GlanceModifier.width(8.dp))
-                    GlanceIcon(icon = R.drawable.ic_widget_shuffle, contentDescription = "Aleatorio", tint = fg, action = actionRunCallback<ShuffleAction>())
-                    Spacer(GlanceModifier.width(8.dp))
-                    GlanceIcon(icon = R.drawable.ic_widget_repeat, contentDescription = "Repetir", tint = fg, action = actionRunCallback<RepeatAction>())
-                    if (showFavorite) {
-                        Spacer(GlanceModifier.defaultWeight())
-                        GlanceIcon(
-                            icon = if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
-                            contentDescription = if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-                            tint = fg,
-                            action = actionRunCallback<FavoriteAction>(),
+                    if (showArtwork && artwork != null) {
+                        Image(
+                            provider = ImageProvider(artwork),
+                            contentDescription = "Carátula",
+                            modifier = GlanceModifier.size(if (narrow) 32.dp else 40.dp),
                         )
+                        Spacer(GlanceModifier.width(if (narrow) 4.dp else 10.dp))
+                    }
+                    if (!narrow || artwork == null) {
+                        Column(modifier = GlanceModifier.defaultWeight()) {
+                            Text(
+                                text = track?.title ?: "Nada reproduciendo",
+                                style = TextStyle(
+                                    color = ColorProvider(fg),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                ),
+                                maxLines = 1,
+                            )
+                            if (!narrow) {
+                                Text(
+                                    text = track?.artist.orEmpty(),
+                                    style = TextStyle(
+                                        color = ColorProvider(fg.copy(alpha = 0.75f)),
+                                        fontSize = 12.sp,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(GlanceModifier.defaultWeight())
+                    }
+                    if (showControls) {
+                        if (!narrow) {
+                            GlanceIcon(
+                                icon = R.drawable.ic_widget_prev,
+                                contentDescription = "Anterior",
+                                tint = fg,
+                                action = actionRunCallback<PreviousAction>(),
+                                size = 26.dp,
+                            )
+                            Spacer(GlanceModifier.width(2.dp))
+                        }
+                        GlanceIcon(
+                            icon = if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                            contentDescription = "Play/Pausa",
+                            tint = fg,
+                            action = actionRunCallback<PlayPauseAction>(),
+                            size = if (narrow) 26.dp else 30.dp,
+                        )
+                        GlanceIcon(
+                            icon = R.drawable.ic_widget_next,
+                            contentDescription = "Siguiente",
+                            tint = fg,
+                            action = actionRunCallback<NextAction>(),
+                            size = if (narrow) 26.dp else 30.dp,
+                        )
+                        if (!narrow && showFavorite) {
+                            Spacer(GlanceModifier.width(2.dp))
+                            GlanceIcon(
+                                icon = if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
+                                contentDescription = if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+                                tint = fg,
+                                action = actionRunCallback<FavoriteAction>(),
+                                size = 26.dp,
+                            )
+                        }
                     }
                 }
+            } else {
+                // 4x2: columna completa con progreso y los cinco controles.
+                Column(modifier = container.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (showArtwork && artwork != null) {
+                            Image(
+                                provider = ImageProvider(artwork),
+                                contentDescription = "Carátula",
+                                modifier = GlanceModifier.size(44.dp),
+                            )
+                            Spacer(GlanceModifier.width(10.dp))
+                        }
+                        Column(modifier = GlanceModifier.defaultWeight()) {
+                            Text(
+                                text = track?.title ?: "Nada reproduciendo",
+                                style = TextStyle(
+                                    color = ColorProvider(fg),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                ),
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = track?.artist.orEmpty(),
+                                style = TextStyle(
+                                    color = ColorProvider(fg.copy(alpha = 0.75f)),
+                                    fontSize = 12.sp,
+                                ),
+                                maxLines = 1,
+                            )
+                        }
+                        if (showFavorite) {
+                            GlanceIcon(
+                                icon = if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
+                                contentDescription = if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+                                tint = fg,
+                                action = actionRunCallback<FavoriteAction>(),
+                                size = 28.dp,
+                            )
+                        }
+                    }
+                    Spacer(GlanceModifier.defaultWeight())
+                    if (showProgress) {
+                        androidx.glance.appwidget.LinearProgressIndicator(
+                            progress = progress,
+                            modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),
+                            color = ColorProvider(fg),
+                            backgroundColor = ColorProvider(fg.copy(alpha = 0.25f)),
+                        )
+                    }
+                    if (showControls) {
+                        Row(
+                            modifier = GlanceModifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GlanceIcon(R.drawable.ic_widget_prev, "Anterior", fg, actionRunCallback<PreviousAction>(), 28.dp)
+                            Spacer(GlanceModifier.width(6.dp))
+                            GlanceIcon(if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play, "Play/Pausa", fg, actionRunCallback<PlayPauseAction>(), 30.dp)
+                            Spacer(GlanceModifier.width(6.dp))
+                            GlanceIcon(R.drawable.ic_widget_next, "Siguiente", fg, actionRunCallback<NextAction>(), 28.dp)
+                            Spacer(GlanceModifier.width(6.dp))
+                            GlanceIcon(R.drawable.ic_widget_shuffle, "Aleatorio", fg, actionRunCallback<ShuffleAction>(), 28.dp)
+                            Spacer(GlanceModifier.width(6.dp))
+                            GlanceIcon(R.drawable.ic_widget_repeat, "Repetir", fg, actionRunCallback<RepeatAction>(), 28.dp)
+                        }
+                    }
                 }
             }
         }
@@ -174,11 +275,17 @@ private object ArtworkCache {
 }
 
 @Composable
-private fun GlanceIcon(icon: Int, contentDescription: String, tint: Color, action: Action) {
+private fun GlanceIcon(
+    icon: Int,
+    contentDescription: String,
+    tint: Color,
+    action: Action,
+    size: Dp = 24.dp,
+) {
     Image(
         provider = ImageProvider(icon),
         contentDescription = contentDescription,
-        modifier = GlanceModifier.padding(4.dp).clickable(action),
+        modifier = GlanceModifier.size(size).clickable(action),
         colorFilter = ColorFilter.tint(ColorProvider(tint)),
     )
 }
