@@ -1,7 +1,6 @@
 package com.sofi.music
 
 import android.app.Application
-import androidx.glance.appwidget.updateAll
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.ImageLoader
@@ -13,7 +12,7 @@ import okio.Path.Companion.toPath
 import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LyricsPrefetcher
-import com.sofi.music.feature.widget.MusicWidget
+import com.sofi.music.feature.widget.WidgetRefresher
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -53,13 +52,9 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
         // v1.1.4: warm the lyrics cache for the active song so the sheet opens
         // from memory/disk instead of waiting for a server round-trip.
         lyricsPrefetcher.start()
-        // Fase 8: keep the home widget in sync with playback.
-        //
-        // `provideGlance` ya no hace red (la carátula se descarga en background
-        // y repinta al terminar), así que aquí solo reaccionamos a cambios de
-        // estado y pintamos de inmediato. Nada de `debounce` (la posición emite
-        // cada 200 ms y lo mataba) ni de preloads bloqueantes: ambos provocaban
-        // que la carátula/fondo tardaran ~40 s en actualizarse.
+        // Un único refrescador coalescente: estado + progreso + acciones + fin
+        // de descarga de carátula pasan todos por WidgetRefresher, evitando
+        // sesiones de Glance que se cancelan entre sí (renders a los 30/50 s).
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             combine(
                 playerHolder.nowPlaying,
@@ -69,12 +64,12 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
                 WidgetSnapshot(track?.trackId, playing, accent)
             }
                 .distinctUntilChanged()
-                .collect { MusicWidget().updateAll(this@MusicApplication) }
+                .collect { WidgetRefresher.request(this@MusicApplication) }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             playerHolder.position
                 .sample(10_000)
-                .collect { MusicWidget().updateAll(this@MusicApplication) }
+                .collect { WidgetRefresher.request(this@MusicApplication) }
         }
     }
 

@@ -374,7 +374,12 @@ class PlayerHolder @Inject constructor(
     override fun pause() = player.pause()
 
     override fun togglePlayPause() {
-        if (player.isPlaying) player.pause() else play()
+        val target = !player.isPlaying
+        // Optimista: `_isPlaying` lo confirma el listener de Media3, que llega
+        // de forma asíncrona. Sin esto, el widget (y cualquier observador que
+        // repinte al instante) lee el valor viejo y el icono se queda "pegado".
+        if (target) play() else player.pause()
+        _isPlaying.value = target
     }
 
     override fun addToQueue(tracks: List<PlayableTrack>) {

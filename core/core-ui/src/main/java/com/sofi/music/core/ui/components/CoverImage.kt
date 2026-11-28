@@ -33,8 +33,8 @@ fun CoverImage(
         model = ImageRequest.Builder(context)
             .data(url)
             // Stable cache key: the artwork id (not the full URL with random salt).
-            .memoryCacheKey(stableCacheKey(url))
-            .diskCacheKey(stableCacheKey(url))
+            .memoryCacheKey(coverArtCacheKey(url))
+            .diskCacheKey(coverArtCacheKey(url))
             .apply {
                 if (sizeHint > 0) {
                     size(sizeHint, sizeHint)
@@ -55,12 +55,16 @@ fun CoverImage(
  *
  * The `id` parameter is stable across calls; the `t`/`s` (token/salt) are not.
  * Falls back to the full URL when no `id` is found (e.g. Jellyfin, local, https).
+ *
+ * Public so the Glance widget can reuse exactly the same Coil disk cache.
  */
-private fun stableCacheKey(url: String?): String {
+fun coverArtCacheKey(url: String?): String {
     if (url.isNullOrBlank()) return ""
-    // Try to extract ?id=... from the query string.
-    val idParam = url.substringAfter("?id=", "")
-        .takeIf { it.isNotEmpty() }
-        ?.substringBefore("&")
-    return idParam ?: url
+    // The `id` param may appear anywhere in the query, not only as `?id=`.
+    val query = url.substringAfter('?', "")
+    val idParam = query.split('&')
+        .firstOrNull { it.startsWith("id=") }
+        ?.substringAfter("id=")
+        ?.takeIf { it.isNotEmpty() }
+    return idParam ?: url.replace(Regex("[?&][ts]=[^&]*"), "")
 }

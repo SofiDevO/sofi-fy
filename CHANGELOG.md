@@ -4,6 +4,31 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.5 — 2026-11-27
+
+- **Causa raíz de la carátula que nunca aparecía.** `buildAuthParams()` de
+  Navidrome genera `salt = UUID.randomUUID()` y `token = md5(pwd+salt)` en
+  **cada** URL, así que la URL cambia en cada lectura y ninguna caché por URL
+  acierta → descargas en bucle y renders a los 30/50 s. `CoverImage` ya lo
+  resolvía con `memoryCacheKey`/`diskCacheKey` estables derivados del `id`;
+  se exporta `coverArtCacheKey()` y el widget ahora carga las carátulas con
+  **Coil**, reutilizando el mismo disk cache de 500 MB de la app.
+- **Placeholder de carátula**: siempre se pinta una imagen (real o tonal),
+  así el layout es idéntico entre repintados y el corazón/controles nunca
+  "desaparecen" ni queda un hueco vacío.
+- **Un único `WidgetRefresher` coalescente**: estado, progreso, acciones y fin
+  de descarga pasan por un solo `updateAll`, evitando sesiones de Glance que
+  se cancelaban entre sí. `provideGlance` ya no hace red ni lanza repintados.
+- **Play/pausa optimista en `PlayerHolder.togglePlayPause()`**: el icono ya no
+  se queda "pegado" esperando al listener asíncrono de Media3.
+- **El fondo ya no captura toques**: se quitó `clickable(openPlayer)` del Box
+  raíz; solo la carátula y el bloque de texto abren la app. Un tap al lado de
+  un botón ya no lanza la actividad.
+- **UI**: botones con área táctil de 44 dp (icono interior ~26 dp), padding
+  vertical a 0 dp, eliminado el `Spacer(defaultWeight())` que generaba el
+  acolchado en eje Y, barra de progreso integrada en el bloque de texto del
+  4×2 para que todo quepa en 110 dp.
+
 ## v1.2.4 — 2026-11-27
 
 - **Widget: actualización inmediata de carátula y fondo.** `provideGlance`

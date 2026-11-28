@@ -31,6 +31,7 @@ dependencies {
     implementation(project(":core:core-designsystem"))
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.coil.compose)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.kotlinx.coroutines.core)
