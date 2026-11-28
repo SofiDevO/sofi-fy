@@ -4,6 +4,13 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.12 — 2026-11-28
+
+- **Carátula 1:1 (cuadrada), no rectangular.** En v1.2.11 la carátula usaba
+  `fillMaxHeight` + ancho fijo y salía estirada. Ahora es un cuadrado de
+  72 dp (44 dp en 2×1) centrado verticalmente con `ContentScale.Crop`, y el
+  bitmap se genera a 192 px para que salga nítido a ese tamaño.
+
 ## v1.2.11 — 2026-11-28
 
 - **Layout: carátula a todo el alto.** La carátula ocupa toda la altura del

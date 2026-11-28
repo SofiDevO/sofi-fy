@@ -42,7 +42,6 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -132,7 +131,7 @@ class MusicWidget : GlanceAppWidget() {
         // Fondo oscuro translúcido FIJO (como Huawei Music): sin acento
         // dinámico, sin bitmap de degradado, sin cálculo de color. Un único
         // ColorProvider en el Parcel → el launcher lo aplica al instante.
-        val artwork = ArtworkCache.artwork(url, artPx(40, density), 8f * density)
+        val artwork = ArtworkCache.artwork(url, artPx(72, density), 8f * density)
 
         val favorite = trackId?.let { tid ->
             WidgetFavoriteState.get(tid)
@@ -171,15 +170,14 @@ class MusicWidget : GlanceAppWidget() {
                             .padding(horizontal = if (narrow) 4.dp else 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // 1) Carátula a todo el alto.
+                        // 1) Carátula CUADRADA (1:1), centrada verticalmente.
                         if (showArtwork && artwork != null) {
                             Image(
                                 provider = ImageProvider(artwork),
                                 contentDescription = "Carátula",
                                 contentScale = ContentScale.Crop,
                                 modifier = GlanceModifier
-                                    .width(if (narrow) 44.dp else 52.dp)
-                                    .fillMaxHeight()
+                                    .size(if (narrow) 44.dp else 72.dp)
                                     .clickable(openPlayer),
                             )
                             Spacer(GlanceModifier.width(if (narrow) 6.dp else 10.dp))
@@ -526,7 +524,7 @@ private fun GlanceIcon(
 }
 
 private fun artPx(dp: Int, density: Float): Int =
-    (dp * density).toInt().coerceAtMost(128).coerceAtLeast(1)
+    (dp * density).toInt().coerceAtMost(192).coerceAtLeast(1)
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
