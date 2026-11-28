@@ -4,6 +4,27 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.0 — 2026-11-27
+
+Fase 8 (widget) + P1-22:
+
+- **Widget Glance** (`feature:feature-widget`, Glance 1.1.1): 3 tamaños
+  responsivos 2×1/4×1/4×2; play/pausa, anterior/siguiente, aleatorio y
+  repetir; carátula, título/artista y barra de progreso; corazón de
+  favoritos con toggle real y sync al servidor; glass tonal desde el acento
+  de la carátula; configuración por widget (carátula/progreso/corazón/
+  controles); actualización en tiempo real (debounce 400 ms) y caché en
+  memoria de carátulas; tap abre la app.
+- **Sincronizar (P1-22):** botón en Settings → Administración que lanza el
+  escaneo del servidor (tolerante), sincroniza la biblioteca e invalida la
+  caché de letras (memoria + Room), con feedback de estado y reintento.
+
+## v1.1.10 — 2026-11-27
+
+- **Fix Room (P1-15):** `MIGRATION_5_6` registrada en `DatabaseModule` y corregida (PK simple `(artistId)`, columna `isFavorite`, índices `providerId`/`isFavorite`); antes no estaba registrada y un upgrade 5→6 fallaba.
+- **Fix DAO:** los 6 métodos de `FollowedArtist` movidos dentro del interface `LibraryDao` (antes eran top-level con `@Query` inerte).
+- Incluye además lo de v1.1.9 (kebab del reproductor, menú en «Populares», fix favoritos Navidrome).
+
 ## v1.1.9 — 2026-11-27
 
 - **Reproductor ampliado:** el kebab ⋯ junto al rating vuelve a verse y abre el menú (`RatingStars` usaba `fillMaxWidth()` y lo dejaba en 0dp).

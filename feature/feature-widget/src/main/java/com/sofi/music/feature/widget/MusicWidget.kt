@@ -2,7 +2,9 @@ package com.sofi.music.feature.widget
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,19 +66,19 @@ class MusicWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val holder = entryPoint(context).playerHolder()
+        val entry = entryPoint(context)
+        val holder = entry.playerHolder()
         val track = holder.nowPlaying.value
         val playing = holder.isPlaying.value
         val pos = holder.position.value
         val dur = holder.duration.value
         val progress = if (dur > 0L) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
         val accent = holder.accentArgb.value ?: DEFAULT_ACCENT
-        val artwork = track?.coverArtUrl?.let { url ->
-            withContext(Dispatchers.IO) {
-                runCatching { URL(url).openStream().use { BitmapFactory.decodeStream(it) } }.getOrNull()
-            }
-        }
-        val favorite = track?.let { entryPoint(context).libraryRepository().getSong(it.trackId)?.isFavorite } ?: false
+        // `provideGlance` se re-ejecuta en cada `updateAll` (la posición cambia
+        // cada ~400 ms al reproducir): sin caché se descargaría la carátula
+        // continuamente. Se cachea por URL en memoria.
+        val artwork = track?.coverArtUrl?.let { ArtworkCache.get(it) }
+        val favorite = track?.let { entry.libraryRepository().getSong(it.trackId)?.isFavorite } ?: false
         val showArtwork = WidgetPrefs.showArtwork(context)
         val showProgress = WidgetPrefs.showProgress(context)
         val showFavorite = WidgetPrefs.showFavorite(context)
@@ -157,6 +159,17 @@ class MusicWidget : GlanceAppWidget() {
         const val OPEN_PLAYER_ACTION = "com.sofi.music.widget.OPEN_PLAYER"
         const val DEFAULT_ACCENT = 0xFF8B949E.toInt()
         // Identificadores de icono (resueltos contra R.drawable en app; ver nota).
+    }
+}
+
+/** Caché en memoria de carátulas (8 pistas); evita red en cada actualización. */
+private object ArtworkCache {
+    private val cache = object : LruCache<String, Bitmap>(8) {}
+
+    suspend fun get(url: String): Bitmap? = withContext(Dispatchers.IO) {
+        cache.get(url) ?: runCatching {
+            URL(url).openStream().use { BitmapFactory.decodeStream(it) }
+        }.getOrNull()?.also { cache.put(url, it) }
     }
 }
 
