@@ -4,6 +4,46 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.4 — 2026-11-27
+
+- **Widget: actualización inmediata de carátula y fondo.** `provideGlance`
+  ya no hace red (antes bloqueaba la sesión de Glance y la carátula/fondo
+  tardaban ~40 s). La carátula se lee de caché y se descarga en background,
+  repintando al terminar. El acento se deriva de la propia carátula en vez de
+  `PlayerHolder.accentArgb`, que solo se actualizaba con el reproductor
+  abierto.
+- **Widget: favorito funcional.** El toggle remoto podía lanzar una excepción
+  que un `try/catch` silencioso se tragaba, impidiendo el repintado. Ahora el
+  sync se captura por separado, se registra y se aplica un estado optimista
+  para que el corazón cambie al instante. Añadido logging (`SofiWidget`).
+- **Widget: play/pausa cambia el icono.** `_isPlaying` lo actualiza el
+  listener de Media3 de forma asíncrona; el callback espera a ese cambio
+  antes de repintar.
+- **Widget: feedback de pulsación** mediante un `selector` drawable con estado
+  `state_pressed` en todos los botones.
+- **Widget UI:** carátula más grande (40/52/72 dp), padding vertical reducido
+  (2 dp en 1 fila, 6 dp en 2 filas), más separación entre controles (8–10 dp)
+  y gap mayor (18 dp) entre los controles y el corazón. Nuevos tamaños
+  responsivos anchos (360 dp) para que los gaps no recorten el título.
+
+## v1.2.3 — 2026-11-27
+
+- **Fix definitivo de "Problema al cargar el widget" al redimensionar.**
+  Causa real confirmada en logcat del dispositivo (Huawei / Android 10,
+  API 29): `AppWidgetHostView: Error inflating RemoteViews ... Error
+  inflating class com.sofi.music.feature.widget.MarqueeTextView`.
+  HwLauncher se niega a inflar vistas personalizadas dentro de RemoteViews,
+  y el fallo solo aparecía en 4×1/4×2 porque el 2×1 no muestra título.
+  Se elimina `MarqueeTextView` + `AndroidRemoteViews` y el título vuelve a
+  ser un `Text` nativo de Glance (`TextView` estándar, `maxLines = 1` con
+  ellipsis). El marquee infinito no es viable en RemoteViews en este
+  launcher; se prioriza que el widget cargue en todos los tamaños.
+- **Bitmaps reducidos** para no superar el límite de ~1 MB del Binder al
+  actualizar un widget 4×2: gradiente generado a media resolución (el
+  ImageView lo escala con `FillBounds`) y carátulas con tope de 128 px.
+- **Acciones del widget blindadas** con `try/catch`: una excepción al
+  repintar ya no puede tumbar el servicio de reproducción.
+
 ## v1.2.2 — 2026-11-27
 
 - **Widget: controles que funcionan de verdad.** Los callbacks de Glance

@@ -14,7 +14,6 @@ import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LyricsPrefetcher
 import com.sofi.music.feature.widget.MusicWidget
-import com.sofi.music.feature.widget.preloadWidgetArtwork
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -25,8 +24,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 @HiltAndroidApp
 class MusicApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
@@ -58,39 +55,26 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
         lyricsPrefetcher.start()
         // Fase 8: keep the home widget in sync with playback.
         //
-        // El `position` emite cada 200 ms mientras suena: con `debounce(400)`
-        // la ventana se reiniciaba siempre y `updateAll` no llegaba a correr
-        // nunca (el widget se quedaba con la canción anterior). Ahora los
-        // cambios de estado se aplican al instante y el progreso se muestrea
-        // cada 10 s.
-        val widgetUpdates = Mutex()
+        // `provideGlance` ya no hace red (la carátula se descarga en background
+        // y repinta al terminar), así que aquí solo reaccionamos a cambios de
+        // estado y pintamos de inmediato. Nada de `debounce` (la posición emite
+        // cada 200 ms y lo mataba) ni de preloads bloqueantes: ambos provocaban
+        // que la carátula/fondo tardaran ~40 s en actualizarse.
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             combine(
                 playerHolder.nowPlaying,
                 playerHolder.isPlaying,
                 playerHolder.accentArgb,
             ) { track, playing, accent ->
-                WidgetSnapshot(track?.trackId, track?.coverArtUrl, playing, accent)
+                WidgetSnapshot(track?.trackId, playing, accent)
             }
                 .distinctUntilChanged()
-                .collect { snapshot ->
-                    // Descargar la carátula antes de repintar evita que la
-                    // sesión de Glance se cancele a mitad de red y deje el
-                    // widget con la pista anterior.
-                    preloadWidgetArtwork(snapshot.coverArtUrl)
-                    widgetUpdates.withLock {
-                        MusicWidget().updateAll(this@MusicApplication)
-                    }
-                }
+                .collect { MusicWidget().updateAll(this@MusicApplication) }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             playerHolder.position
                 .sample(10_000)
-                .collect {
-                    widgetUpdates.withLock {
-                        MusicWidget().updateAll(this@MusicApplication)
-                    }
-                }
+                .collect { MusicWidget().updateAll(this@MusicApplication) }
         }
     }
 
@@ -119,7 +103,6 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
 
 private data class WidgetSnapshot(
     val trackId: String?,
-    val coverArtUrl: String?,
     val playing: Boolean,
     val accent: Int?,
 )
