@@ -4,6 +4,15 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.10 — 2026-11-28
+
+- **Layout: textos arriba, botones debajo.** Título y artista en la línea
+  superior (clicables para abrir la app) y, debajo, una sola fila con la
+  carátula y los 6 botones (Anterior, Play/Pausa, Siguiente, Aleatorio,
+  Repetir y corazón), agrupados en sub-Rows para respetar el límite de 10
+  hijos de Glance. El bloque queda centrado verticalmente con los dos
+  `Spacer(defaultWeight)`.
+
 ## v1.2.9 — 2026-11-28
 
 - **Causa raíz del widget "sin elementos" y "sin actualizar en tiempo real"**

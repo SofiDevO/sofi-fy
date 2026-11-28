@@ -160,101 +160,88 @@ class MusicWidget : GlanceAppWidget() {
                     .background(ColorProvider(BACKGROUND)),
             ) {
                 if (compact) {
-                    // LÍMITE DE GLANCE: máximo 10 hijos por Row. Los controles
-                    // se reparten en DOS filas dentro de su propia columna:
-                    // atrás/adelante/play arriba, y aleatorio/repetir/corazón
-                    // debajo. Así ningún hijo se trunca (truncarlo lanzaba una
-                    // excepción que abortaba el repintado entero).
-                    Row(
+                    // Textos ARRIBA y, debajo, una sola fila con la carátula y
+                    // los 6 botones. Límite de Glance: ≤10 hijos por Row, así
+                    // que los botones van agrupados en sub-Rows anidados.
+                    Column(
                         modifier = GlanceModifier
                             .fillMaxSize()
-                            .padding(horizontal = if (narrow) 4.dp else 8.dp, vertical = 0.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = if (narrow) 4.dp else 8.dp, vertical = 2.dp),
                     ) {
-                        if (showArtwork && artwork != null) {
-                            Image(
-                                provider = ImageProvider(artwork),
-                                contentDescription = "Carátula",
-                                contentScale = ContentScale.Crop,
-                                modifier = GlanceModifier
-                                    .size(36.dp)
-                                    .clickable(openPlayer),
-                            )
-                            Spacer(GlanceModifier.width(if (narrow) 4.dp else 8.dp))
-                        }
+                        // Centra el bloque (textos + fila de botones).
+                        Spacer(GlanceModifier.defaultWeight())
                         if (!narrow) {
                             Column(
                                 modifier = GlanceModifier
-                                    .defaultWeight()
+                                    .fillMaxWidth()
                                     .clickable(openPlayer),
                             ) {
-                                WidgetTitle(title, FOREGROUND, 15)
+                                WidgetTitle(title, FOREGROUND, 14)
                                 if (!artist.isNullOrBlank()) {
                                     Text(
                                         text = artist,
                                         style = TextStyle(
                                             color = ColorProvider(FOREGROUND.copy(alpha = 0.72f)),
-                                            fontSize = 12.sp,
+                                            fontSize = 11.sp,
                                         ),
                                         maxLines = 1,
                                     )
                                 }
                             }
-                        } else {
-                            Spacer(GlanceModifier.defaultWeight())
+                            Spacer(GlanceModifier.height(4.dp))
                         }
-                        if (narrow) {
-                            // 2x1: sin espacio para dos filas.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                GlanceIcon(
-                                    if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                                    "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 26.dp,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (showArtwork && artwork != null) {
+                                Image(
+                                    provider = ImageProvider(artwork),
+                                    contentDescription = "Carátula",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = GlanceModifier
+                                        .size(34.dp)
+                                        .clickable(openPlayer),
                                 )
-                                Spacer(GlanceModifier.width(4.dp))
-                                GlanceIcon(
-                                    R.drawable.ic_widget_next, "Siguiente", FOREGROUND,
-                                    actionRunCallback<NextAction>(), 22.dp,
-                                )
+                                Spacer(GlanceModifier.width(8.dp))
                             }
-                        } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                // Fila 1: atrás, play, adelante.
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (showControls) {
+                            // Sub-Row de navegación (5 hijos).
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (showControls) {
+                                    if (!narrow) {
                                         GlanceIcon(
                                             R.drawable.ic_widget_prev, "Anterior", FOREGROUND,
                                             actionRunCallback<PreviousAction>(), 24.dp,
                                         )
-                                        Spacer(GlanceModifier.width(6.dp))
-                                        GlanceIcon(
-                                            if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                                            "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 26.dp,
-                                        )
-                                        Spacer(GlanceModifier.width(6.dp))
-                                        GlanceIcon(
-                                            R.drawable.ic_widget_next, "Siguiente", FOREGROUND,
-                                            actionRunCallback<NextAction>(), 24.dp,
-                                        )
+                                        Spacer(GlanceModifier.width(4.dp))
                                     }
+                                    GlanceIcon(
+                                        if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                                        "Play/Pausa", FOREGROUND, actionRunCallback<PlayPauseAction>(), 26.dp,
+                                    )
+                                    Spacer(GlanceModifier.width(4.dp))
+                                    GlanceIcon(
+                                        R.drawable.ic_widget_next, "Siguiente", FOREGROUND,
+                                        actionRunCallback<NextAction>(), 24.dp,
+                                    )
                                 }
-                                // Fila 2: aleatorio, repetir, corazón.
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (showControls) {
-                                        GlanceIcon(R.drawable.ic_widget_shuffle, "Aleatorio", FOREGROUND, actionRunCallback<ShuffleAction>(), 24.dp)
-                                        Spacer(GlanceModifier.width(6.dp))
-                                        GlanceIcon(R.drawable.ic_widget_repeat, "Repetir", FOREGROUND, actionRunCallback<RepeatAction>(), 24.dp)
-                                    }
-                                    if (showFavorite) {
-                                        if (showControls) Spacer(GlanceModifier.width(6.dp))
-                                        GlanceIcon(
-                                            if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
-                                            if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-                                            FavoriteRed, actionRunCallback<FavoriteAction>(), 24.dp,
-                                        )
-                                    }
+                            }
+                            Spacer(GlanceModifier.width(8.dp))
+                            // Sub-Row de aleatorio/repetir/corazón (≤5 hijos).
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (showControls) {
+                                    GlanceIcon(R.drawable.ic_widget_shuffle, "Aleatorio", FOREGROUND, actionRunCallback<ShuffleAction>(), 24.dp)
+                                    Spacer(GlanceModifier.width(4.dp))
+                                    GlanceIcon(R.drawable.ic_widget_repeat, "Repetir", FOREGROUND, actionRunCallback<RepeatAction>(), 24.dp)
+                                }
+                                if (showFavorite) {
+                                    if (showControls) Spacer(GlanceModifier.width(8.dp))
+                                    GlanceIcon(
+                                        if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
+                                        if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+                                        FavoriteRed, actionRunCallback<FavoriteAction>(), 24.dp,
+                                    )
                                 }
                             }
                         }
+                        Spacer(GlanceModifier.defaultWeight())
                     }
                 } else {
                     Column(
