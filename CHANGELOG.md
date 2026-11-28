@@ -4,6 +4,24 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.2 — 2026-11-27
+
+- **Widget: controles que funcionan de verdad.** Los callbacks de Glance
+  corren en `Dispatchers.Default` y Media3 exige el hilo principal, así que
+  play/pausa, anterior/siguiente y favorito fallaban con "Player is accessed
+  on the wrong thread". Ahora cada acción se ejecuta en el hilo principal y
+  restaura la cola persistida si el proceso había muerto.
+- **Widget: actualización al cambiar de canción.** El `debounce(400)` de la
+  v1.2.0 nunca disparaba porque la posición emite cada 200 ms. Ahora los
+  cambios de pista/estado se aplican al instante, el progreso se muestrea
+  cada 10 s y la carátula se precarga antes de repintar.
+- **Widget: aspecto alineado con la app.** Carátula más grande y redondeada
+  (38/42/64 dp), fondo degradado con el color de acento de la carátula y
+  esquinas de 8 dp, y título con carrusel infinito (marquee) cuando no cabe.
+- **Favoritos con rojo fijo.** El corazón usa `#E63328` en toda la app
+  (reproductor, mini reproductor, biblioteca, playlists, álbumes, artistas,
+  géneros, pantalla de favoritos y widget) y ya no cambia con el acento.
+
 ## v1.2.1 — 2026-11-27
 
 - **Fix widget en tamaños pequeños:** en 2×1 y 4×1 el layout en columna no
