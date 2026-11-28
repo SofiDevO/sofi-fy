@@ -70,6 +70,7 @@ import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
@@ -538,6 +539,7 @@ fun PlaylistDetailScreen(
                         contentDescription = "Favorito",
                         onClick = { viewModel.toggleFavorite(song) },
                         size = 34,
+                        iconTint = FavoriteRed,
                     )
                     GlassIconButton(
                         icon = Icons.Default.MoreVert,

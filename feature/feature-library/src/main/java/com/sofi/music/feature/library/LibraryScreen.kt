@@ -88,6 +88,7 @@ import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
@@ -921,7 +922,7 @@ private fun SongList(
                     Icon(
                         if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = if (song.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
-                        tint = if (song.isFavorite) MaterialTheme.colorScheme.primary else colors.textSecondary,
+                        tint = FavoriteRed,
                     )
                 }
                 IconButton(onClick = { onActions(song) }) {

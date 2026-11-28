@@ -53,6 +53,7 @@ import com.sofi.music.core.designsystem.components.ActionSheet
 import com.sofi.music.core.designsystem.components.EqualizerBars
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.SheetAction
+import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
@@ -202,6 +203,7 @@ fun GenreDetailScreen(
                         contentDescription = "Favorito",
                         onClick = { viewModel.toggleFavorite(song) },
                         size = 34,
+                        iconTint = FavoriteRed,
                     )
                     GlassIconButton(
                         icon = Icons.Default.MoreVert,

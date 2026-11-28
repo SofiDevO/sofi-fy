@@ -39,7 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
-import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
@@ -59,7 +59,6 @@ fun FavoritesScreen(
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
-    val accent = LocalAccent.current
     val bottomPadding = LocalPlayerBottomPadding.current
     var tab by remember { mutableIntStateOf(FavoriteTab.SONGS.ordinal) }
 
@@ -72,7 +71,7 @@ fun FavoritesScreen(
                         Icon(
                             Icons.Default.Favorite,
                             contentDescription = null,
-                            tint = accent,
+                            tint = FavoriteRed,
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(8.dp))
@@ -137,7 +136,7 @@ fun FavoritesScreen(
                                         Text(song.artist, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                                     }
                                     IconButton(onClick = { viewModel.toggleSong(song) }) {
-                                        Icon(Icons.Default.Favorite, "Remove from favorites", tint = accent)
+                                        Icon(Icons.Default.Favorite, "Remove from favorites", tint = FavoriteRed)
                                     }
                                 }
                             }
@@ -157,7 +156,7 @@ fun FavoritesScreen(
                                     Text(album.artist, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = { viewModel.toggleAlbum(album) }) {
-                                    Icon(Icons.Default.Favorite, "Remove from favorites", tint = accent)
+                                    Icon(Icons.Default.Favorite, "Remove from favorites", tint = FavoriteRed)
                                 }
                             }
                         }
@@ -179,7 +178,7 @@ fun FavoritesScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 IconButton(onClick = { viewModel.toggleArtist(artist) }) {
-                                    Icon(Icons.Default.Favorite, "Remove from favorites", tint = accent)
+                                    Icon(Icons.Default.Favorite, "Remove from favorites", tint = FavoriteRed)
                                 }
                             }
                         }

@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.ActionSheet
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.SheetAction
+import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
@@ -169,6 +170,7 @@ fun ArtistDetailScreen(
                         onClick = viewModel::toggleFavorite,
                         size = 38,
                         filled = current.isFavorite,
+                        iconTint = FavoriteRed,
                     )
                     // P1-17: radio seeded by this artist.
                     GlassIconButton(
@@ -369,7 +371,11 @@ fun ArtistDetailScreen(
                     viewModel.downloadAlbum(album.id)
                     actionAlbum = null
                 },
-                SheetAction(if (fav) "Quitar de favoritos" else "Añadir a favoritos", if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder) {
+                SheetAction(
+                    if (fav) "Quitar de favoritos" else "Añadir a favoritos",
+                    if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    tint = FavoriteRed,
+                ) {
                     fav = !fav
                     viewModel.toggleAlbumFavorite(album.id, fav)
                 },
@@ -409,6 +415,7 @@ fun ArtistDetailScreen(
                 SheetAction(
                     if (song.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
                     if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    tint = FavoriteRed,
                 ) {
                     viewModel.toggleSongFavorite(song)
                     actionSong = null

@@ -172,20 +172,28 @@ fun GlassIconButton(
     size: Int = 44,
     filled: Boolean = false,
     tint: Color = LocalBaseThemeColors.current.textPrimary,
+    /** Overrides the icon tint in both states (e.g. fixed red heart). */
+    iconTint: Color? = null,
 ) {
     val accent = LocalAccent.current
     Surface(
         onClick = onClick,
         modifier = modifier.size(size.dp),
         shape = CircleShape,
-        color = if (filled) accent else Color.White.copy(alpha = 0.07f),
+        color = when {
+            // Custom-tinted buttons (e.g. the red heart) keep their emphasis
+            // with a muted fill of the same hue instead of the accent.
+            filled && iconTint != null -> iconTint.copy(alpha = 0.18f)
+            filled -> accent
+            else -> Color.White.copy(alpha = 0.07f)
+        },
         border = if (filled) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (filled) Color.White else tint,
+                tint = iconTint ?: if (filled) Color.White else tint,
                 modifier = Modifier.size((size * 0.45f).dp),
             )
         }

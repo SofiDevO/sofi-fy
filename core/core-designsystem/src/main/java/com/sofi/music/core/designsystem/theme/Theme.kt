@@ -38,6 +38,12 @@ val LocalAccent: ProvidableCompositionLocal<Color> =
     staticCompositionLocalOf { DefaultAccent }
 
 /**
+ * Fixed favorite red: the heart must not follow the artwork accent, otherwise
+ * it can disappear over album covers with a similar hue.
+ */
+val FavoriteRed = Color(0xFFE63328)
+
+/**
  * Glassmorphism user preferences (UC-09 / Fase 7): how strong the glass effect
  * is and whether legibility overrides the approved mockup look.
  */

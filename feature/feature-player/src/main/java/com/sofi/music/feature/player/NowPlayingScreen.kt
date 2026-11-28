@@ -97,6 +97,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.RatingStars
+import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
@@ -174,6 +175,7 @@ fun NowPlayingScreen(
         com.sofi.music.core.designsystem.components.SheetAction(
             if (artworkFav) "Quitar de favoritos" else "Añadir a favoritos",
             if (artworkFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            tint = FavoriteRed,
         ) {
             artworkFav = !artworkFav
             viewModel.toggleFavorite(current.trackId, artworkFav)
@@ -703,7 +705,6 @@ fun NowPlayingScreen(
 private fun FavoriteButton(viewModel: PlayerViewModel) {
     // Local-first optimistic toggle: Room write, provider sync behind.
     val current by viewModel.nowPlaying.collectAsStateWithLifecycle()
-    val accent = LocalAccent.current
     var favorite by remember { mutableStateOf(false) }
     LaunchedEffect(current?.trackId) {
         current?.let { favorite = viewModel.isFavorite(it.trackId) }
@@ -717,7 +718,7 @@ private fun FavoriteButton(viewModel: PlayerViewModel) {
         Icon(
             imageVector = if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             contentDescription = "Favorite",
-            tint = if (favorite) accent else LocalBaseThemeColors.current.textSecondary,
+            tint = FavoriteRed,
             modifier = Modifier.size(28.dp),
         )
     }

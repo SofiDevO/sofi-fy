@@ -18,6 +18,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,8 @@ data class SheetAction(
     val enabled: Boolean = true,
     /** Close the sheet before running the action (default). */
     val dismissOnClick: Boolean = true,
+    /** Optional icon tint (e.g. [FavoriteRed]) instead of the accent. */
+    val tint: Color? = null,
     val onClick: () -> Unit,
 )
 
@@ -87,7 +90,7 @@ fun ActionSheet(
                     Icon(
                         imageVector = action.icon,
                         contentDescription = null,
-                        tint = if (action.enabled) accent else colors.textSecondary,
+                        tint = if (action.enabled) action.tint ?: accent else colors.textSecondary,
                         modifier = Modifier.size(22.dp),
                     )
                     Spacer(modifier = Modifier.width(14.dp))
