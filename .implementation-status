@@ -1,0 +1,3 @@
+fase_a: complete
+build: assembleDebug --no-configuration-cache passes
+next: fase_b_carátulas_offline

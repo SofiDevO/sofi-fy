@@ -55,6 +55,9 @@ import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.model.DownloadStatus
 import com.sofi.music.core.ui.components.CoverImage
 
+/** Filtros de vista para la pantalla de Descargas. */
+enum class DownloadsFilter { ALL, PERMANENT, CACHE }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsScreen(
@@ -70,12 +73,13 @@ fun DownloadsScreen(
     val bottomPadding = LocalPlayerBottomPadding.current
 
     var confirmClearPermanent by remember { mutableStateOf(false) }
+    var filter: DownloadsFilter = DownloadsFilter.ALL
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Downloads", color = colors.textPrimary) },
+                title = { Text("Descargas", color = colors.textPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colors.textPrimary)
@@ -99,6 +103,27 @@ fun DownloadsScreen(
                     permanentBytes = storage.permanentBytes,
                     cacheBytes = storage.cacheBytes,
                 )
+            }
+
+            // ---- Filtro de descargas (Todo / Permanente / Caché) ----
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassChip(
+                        label = "Todo",
+                        selected = filter == DownloadsFilter.ALL,
+                        onClick = { filter = DownloadsFilter.ALL },
+                    )
+                    GlassChip(
+                        label = "Descargas",
+                        selected = filter == DownloadsFilter.PERMANENT,
+                        onClick = { filter = DownloadsFilter.PERMANENT },
+                    )
+                    GlassChip(
+                        label = "Caché",
+                        selected = filter == DownloadsFilter.CACHE,
+                        onClick = { filter = DownloadsFilter.CACHE },
+                    )
+                }
             }
 
             // ---- Cache controls (the "reserve memory" setting) ----
@@ -148,18 +173,54 @@ fun DownloadsScreen(
                 }
             }
 
-            if (downloads.isEmpty()) {
-                item {
-                    Text(
-                        "No downloads yet. Use the download action on an album or song.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
+            // Mostrar mensaje vacío según el filtro actual
+            when (filter) {
+                DownloadsFilter.ALL -> {
+                    if (downloads.isEmpty()) {
+                        item {
+                            Text(
+                                "No downloads yet. Use the download action on an album or song.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(vertical = 24.dp),
+                            )
+                        }
+                    }
+                }
+                DownloadsFilter.PERMANENT -> {
+                    if (downloads.filter { it.kind == DownloadKind.PERMANENT }.isEmpty()) {
+                        item {
+                            Text(
+                                "No tienes descargas permanentes. Descarga un álbum o una canción para tenerla siempre.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(vertical = 24.dp),
+                            )
+                        }
+                    }
+                }
+                DownloadsFilter.CACHE -> {
+                    if (downloads.filter { it.kind == DownloadKind.CACHE }.isEmpty()) {
+                        item {
+                            Text(
+                                "La caché inteligente está vacía. Se llena sola al reproducir si el límite es > 0.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(vertical = 24.dp),
+                            )
+                        }
+                    }
                 }
             }
 
-            items(downloads, key = { it.songId }) { entity ->
+            // Renderizar items según el filtro
+            val visibleDownloads = when (filter) {
+                DownloadsFilter.ALL -> downloads
+                DownloadsFilter.PERMANENT -> downloads.filter { it.kind == DownloadKind.PERMANENT }
+                DownloadsFilter.CACHE -> downloads.filter { it.kind == DownloadKind.CACHE }
+            }
+
+            items(visibleDownloads, key = { it.songId }) { entity ->
                 DownloadRow(
                     entity = entity,
                     onPause = { viewModel.pause(entity.songId) },
@@ -254,13 +315,23 @@ private fun DownloadRow(
                     color = colors.textSecondary,
                     maxLines = 1,
                 )
-                if (kind == DownloadKind.CACHE && status == DownloadStatus.COMPLETED) {
-                    Icon(
-                        Icons.Default.Bolt,
-                        contentDescription = "smart cache",
-                        tint = accent,
-                        modifier = Modifier.size(12.dp),
-                    )
+                when (kind) {
+                    DownloadKind.PERMANENT -> {
+                        Icon(
+                            Icons.Default.Bolt,
+                            contentDescription = "descarga permanente",
+                            tint = accent,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                    DownloadKind.CACHE -> {
+                        Icon(
+                            Icons.Default.Bolt,
+                            contentDescription = "caché inteligente",
+                            tint = accent,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
                 }
             }
             if (status == DownloadStatus.DOWNLOADING || status == DownloadStatus.PENDING) {
@@ -291,9 +362,17 @@ private fun DownloadRow(
             DownloadStatus.FAILED -> IconButton(onClick = onRetry) {
                 Icon(Icons.Default.Refresh, "Retry", tint = MaterialTheme.colorScheme.error)
             }
-            DownloadStatus.COMPLETED -> if (kind == DownloadKind.CACHE) {
-                IconButton(onClick = onKeepForever) {
-                    Icon(Icons.Default.Bolt, "Keep forever", tint = accent)
+            DownloadStatus.COMPLETED -> {
+                // Mostrar ícono según el kind: 💾 permanente, ⚡ caché
+                // La acción "Conservar para siempre" para caché ahora usa Save
+                if (kind == DownloadKind.CACHE) {
+                    IconButton(onClick = onKeepForever) {
+                        Icon(Icons.Default.Bolt, "Keep forever", tint = accent)
+                    }
+                } else if (kind == DownloadKind.PERMANENT) {
+                    IconButton(onClick = onKeepForever) {
+                        Icon(Icons.Default.Bolt, "Keep forever", tint = accent)
+                    }
                 }
             }
         }

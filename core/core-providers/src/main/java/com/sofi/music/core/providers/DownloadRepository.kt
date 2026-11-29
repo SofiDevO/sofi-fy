@@ -136,14 +136,14 @@ class DownloadRepository @Inject constructor(
 
     private val statusScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** Per-song download status for list/cover badges. */
+    /** Per-song download status for list/cover badges (only PERMANENT + COMPLETED). */
     val downloadStatuses: StateFlow<Map<String, DownloadStatus>> = observeDownloads()
-        .map { items -> items.associate { it.songId to it.status } }
+        .map { items -> items.filter { it.kind == DownloadKind.PERMANENT && it.status == DownloadStatus.COMPLETED }.associate { it.songId to it.status } }
         .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    /** Albums with at least one completed offline copy. */
+    /** Albums with at least one PERMANENT completed offline copy (excludes CACHE). */
     val downloadedAlbumIds: StateFlow<Set<String>> = observeDownloads()
-        .map { items -> items.filter { it.status == DownloadStatus.COMPLETED }.mapNotNull { it.albumId }.toSet() }
+        .map { items -> items.filter { it.kind == DownloadKind.PERMANENT && it.status == DownloadStatus.COMPLETED }.mapNotNull { it.albumId }.toSet() }
         .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     private fun DownloadEntity.toDownloadItem() = com.sofi.music.core.model.DownloadItem(
