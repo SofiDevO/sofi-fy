@@ -45,7 +45,7 @@ class ArtistDetailViewModel @Inject constructor(
     val albums = repository.observeAlbumsOfArtist(artistId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val playlists = playlistRepo.observePlaylists()
+    val playlists = playlistRepo.observePlaylists(respectOffline = false)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     data class ArtistStats(val albums: Int, val tracks: Int, val durationMs: Long)
@@ -181,7 +181,7 @@ class ArtistDetailViewModel @Inject constructor(
 
     fun downloadAlbum(albumId: String) {
         viewModelScope.launch {
-            val pair = repository.observeAlbumWithSongs(albumId).first() ?: return@launch
+            val pair = repository.observeAlbumWithSongs(albumId, respectOffline = false).first() ?: return@launch
             val songs = pair.second
             if (songs.isEmpty()) return@launch
             downloads.enqueuePermanent(songs, downloads.defaultFormat())

@@ -65,4 +65,13 @@ interface DownloadDao {
     /** Upgrade CACHE → PERMANENT ("keep forever") — no re-download needed. */
     @Query("UPDATE downloads SET kind = 'PERMANENT' WHERE songId = :songId")
     suspend fun promoteToPermanent(songId: String)
+
+    // ---------- Fase C: offline mode ----------
+
+    /** Every COMPLETED copy (permanent or smart cache) is playable offline. */
+    @Query("SELECT songId FROM downloads WHERE status = 'COMPLETED'")
+    fun observeCompletedSongIds(): Flow<List<String>>
+
+    @Query("SELECT DISTINCT albumId FROM downloads WHERE status = 'COMPLETED' AND albumId IS NOT NULL")
+    fun observeCompletedAlbumIds(): Flow<List<String>>
 }

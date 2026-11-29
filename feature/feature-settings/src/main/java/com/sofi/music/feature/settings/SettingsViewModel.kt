@@ -10,6 +10,7 @@ import com.sofi.music.core.providers.AdminRepository
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.LyricsRepository
+import com.sofi.music.core.providers.OfflineModeManager
 import com.sofi.music.core.providers.ProviderManager
 import com.sofi.music.provider.api.ServerCapabilities
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,7 +32,22 @@ class SettingsViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val adminRepository: AdminRepository,
     private val lyricsRepository: LyricsRepository,
+    private val offlineMode: OfflineModeManager,
 ) : ViewModel() {
+
+    // ---------- Fase D: offline mode ----------
+
+    /** Persisted manual switch (never toggled by connectivity). */
+    val manualOffline: StateFlow<Boolean> = offlineMode.manualOffline
+
+    val isOnline: StateFlow<Boolean> = offlineMode.isOnline
+
+    /** `manual || !isOnline`; the library already filters on this value. */
+    val effectiveOffline: StateFlow<Boolean> = offlineMode.effectiveOffline
+
+    fun setOfflineMode(enabled: Boolean) {
+        viewModelScope.launch { offlineMode.setManualOffline(enabled) }
+    }
 
     // ---------- P0-7: múltiples servidores ----------
 

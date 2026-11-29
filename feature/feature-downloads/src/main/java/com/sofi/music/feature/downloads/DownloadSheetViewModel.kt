@@ -82,7 +82,7 @@ class DownloadSheetViewModel @Inject constructor(
     /** Open for an album: all its tracklist resolved from the Room cache. */
     fun openAlbum(albumId: String, title: String, artist: String) {
         viewModelScope.launch {
-            val pair = libraryRepository.observeAlbumWithSongs(albumId).first()
+            val pair = libraryRepository.observeAlbumWithSongs(albumId, respectOffline = false).first()
             val songs = pair?.second.orEmpty()
             if (songs.isEmpty()) {
                 _state.update { it.copy(visible = true, message = "Album not cached yet — open it first") }
@@ -106,7 +106,7 @@ class DownloadSheetViewModel @Inject constructor(
     /** P0-52: open the same sheet for a playlist (full song list from Room). */
     fun openPlaylist(playlistId: String, title: String) {
         viewModelScope.launch {
-            val songs = playlistRepository.observePlaylist(playlistId).first()?.songs.orEmpty()
+            val songs = playlistRepository.observePlaylist(playlistId, respectOffline = false).first()?.songs.orEmpty()
             if (songs.isEmpty()) {
                 _state.update { it.copy(visible = true, message = "Playlist not cached yet — open it first") }
                 return@launch

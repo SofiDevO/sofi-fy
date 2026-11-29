@@ -115,9 +115,14 @@ class LibraryViewModel @Inject constructor(
         _folders.value = runCatching { repository.getMusicFolders() }.getOrDefault(emptyList())
     }
 
-    /** Targets for the "add to playlist" action sheet. */
+    /** Library tile count — follows the offline filter. */
     val playlists: StateFlow<List<Playlist>> = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Targets for the "add to playlist" action sheet (management tool: unfiltered). */
+    val playlistsForSheet: StateFlow<List<Playlist>> =
+        playlistRepository.observePlaylists(respectOffline = false)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val uiState: StateFlow<LibraryUiState> = combine(
         uiStateInternal,

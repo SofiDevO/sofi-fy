@@ -146,6 +146,18 @@ class DownloadRepository @Inject constructor(
         .map { items -> items.filter { it.kind == DownloadKind.PERMANENT && it.status == DownloadStatus.COMPLETED }.mapNotNull { it.albumId }.toSet() }
         .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    // ---------- Fase C: offline visibility (permanent + cache are playable) ----------
+
+    /** Song IDs with any COMPLETED copy — used by the offline library filter. */
+    val offlineSongIds: StateFlow<Set<String>> = downloadDao.observeCompletedSongIds()
+        .map { it.toSet() }
+        .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** Album IDs with at least one COMPLETED copy (permanent or cache). */
+    val offlineAlbumIds: StateFlow<Set<String>> = downloadDao.observeCompletedAlbumIds()
+        .map { it.toSet() }
+        .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     private fun DownloadEntity.toDownloadItem() = com.sofi.music.core.model.DownloadItem(
         songId = songId,
         songTitle = songTitle,

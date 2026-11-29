@@ -41,7 +41,7 @@ class PlaylistsViewModel @Inject constructor(
     fun sharePlaylist(playlist: Playlist) {
         viewModelScope.launch {
             val songs = playlist.songs.ifEmpty {
-                repository.observePlaylist(playlist.id).first()?.songs.orEmpty()
+                repository.observePlaylist(playlist.id, respectOffline = false).first()?.songs.orEmpty()
             }
             shareManager.shareText(shareManager.buildPlaylistShareText(playlist.name, songs))
         }
@@ -60,7 +60,7 @@ class PlaylistsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** Candidate pool for the song picker: the local library cache. */
-    val candidates: StateFlow<List<Song>> = libraryRepository.observeSongs()
+    val candidates: StateFlow<List<Song>> = libraryRepository.observeSongs(respectOffline = false)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {

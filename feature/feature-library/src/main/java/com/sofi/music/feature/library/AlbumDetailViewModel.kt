@@ -182,7 +182,7 @@ class AlbumDetailViewModel @Inject constructor(
     // ---------- P0-27: playlists from action sheets ----------
 
     val playlists: StateFlow<List<com.sofi.music.core.model.Playlist>> =
-        playlistRepository.observePlaylists()
+        playlistRepository.observePlaylists(respectOffline = false)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun addToPlaylist(playlistId: String, trackId: String) {
@@ -199,7 +199,7 @@ class AlbumDetailViewModel @Inject constructor(
     /** P0-27: add EVERY track of this album to an existing playlist. */
     fun addAlbumToPlaylist(playlistId: String, targetAlbumId: String = albumId) {
         viewModelScope.launch {
-            val tracks = repository.observeAlbumWithSongs(targetAlbumId).first()?.second.orEmpty()
+            val tracks = repository.observeAlbumWithSongs(targetAlbumId, respectOffline = false).first()?.second.orEmpty()
             if (tracks.isNotEmpty()) {
                 playlistRepository.addSongs(playlistId, tracks.map { it.id })
             }

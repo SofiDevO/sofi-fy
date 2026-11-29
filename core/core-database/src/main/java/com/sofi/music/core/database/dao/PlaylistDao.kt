@@ -226,4 +226,16 @@ interface PlaylistDao {
         """,
     )
     suspend fun resetStaleSyncing(cutoff: Long, now: Long = System.currentTimeMillis())
+
+    // ---- Fase C: offline visibility ----
+
+    /** Playlist ↔ song pairs; combined with the offline snapshot in memory. */
+    @Query("SELECT playlistId, songId FROM playlist_songs")
+    fun observeAllPlaylistSongIds(): Flow<List<PlaylistSongRow>>
 }
+
+/** Projection for [PlaylistDao.observeAllPlaylistSongIds]. */
+data class PlaylistSongRow(
+    val playlistId: String,
+    val songId: String,
+)

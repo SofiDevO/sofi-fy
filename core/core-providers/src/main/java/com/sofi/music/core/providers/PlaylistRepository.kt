@@ -45,25 +45,68 @@ class PlaylistRepository @Inject constructor(
     private val dao: PlaylistDao,
     private val libraryDao: LibraryDao,
     private val providerManager: ProviderManager,
+    private val offlineGate: OfflineGate,
+    private val offlineMode: OfflineModeManager,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
     // ---------- Reactive reads ----------
 
-    fun observePlaylists(): Flow<List<Playlist>> =
-        dao.observePlaylists().map { rows -> rows.map { it.toDomain() } }
+    /**
+     * Fase C: offline a playlist is visible when at least one of its songs has
+     * a completed copy (D4). [respectOffline] = false for management tools.
+     */
+    fun observePlaylists(respectOffline: Boolean = true): Flow<List<Playlist>> {
+        val base = dao.observePlaylists().map { rows -> rows.map { it.toDomain() } }
+        if (!respectOffline) return base
+        return combine(
+            base,
+            dao.observeAllPlaylistSongIds(),
+            offlineGate.snapshot,
+        ) { playlists, rows, snap ->
+            if (!snap.active) {
+                playlists
+            } else {
+                val visible = rows.filter { it.songId in snap.songIds }
+                    .map { it.playlistId }
+                    .toSet()
+                playlists.filter { it.id in visible }
+            }
+        }
+    }
 
     /** P0-59: local playlist name search (playlists are local-first). */
     suspend fun searchPlaylists(query: String): List<Playlist> = withContext(Dispatchers.IO) {
-        dao.searchPlaylists(query).map { it.toDomain() }
+        val results = dao.searchPlaylists(query).map { it.toDomain() }
+        if (!offlineMode.isOfflineNow()) return@withContext results
+        val offlineIds = offlineGate.snapshot.value.songIds
+        results.filter { playlist ->
+            dao.getPlaylistSongs(playlist.id).any { it.id in offlineIds }
+        }
     }
 
-    /** Songs are read through the explicit position-ordered JOIN. */
-    fun observePlaylist(playlistId: String): Flow<Playlist?> = combine(
-        dao.observePlaylist(playlistId),
-        dao.observePlaylistSongs(playlistId),
-    ) { entity, songs ->
-        entity?.toDomain(songs.map { it.toDomain() })
+    /**
+     * Songs are read through the explicit position-ordered JOIN. Offline only
+     * the downloaded songs are returned; header counts stay as server totals.
+     */
+    fun observePlaylist(
+        playlistId: String,
+        respectOffline: Boolean = true,
+    ): Flow<Playlist?> {
+        val base = combine(
+            dao.observePlaylist(playlistId),
+            dao.observePlaylistSongs(playlistId),
+        ) { entity, songs ->
+            entity?.toDomain(songs.map { it.toDomain() })
+        }
+        if (!respectOffline) return base
+        return combine(base, offlineGate.snapshot) { playlist, snap ->
+            if (playlist == null || !snap.active) {
+                playlist
+            } else {
+                playlist.copy(songs = playlist.songs.filter { it.id in snap.songIds })
+            }
+        }
     }
 
     val pendingSyncCount: Flow<Int> = dao.observePendingCount()
@@ -76,6 +119,9 @@ class PlaylistRepository @Inject constructor(
      * skipped so a background refresh can never overwrite optimistic state.
      */
     suspend fun refreshPlaylists(): Result<Int> = withContext(Dispatchers.IO) {
+        if (offlineMode.isOfflineNow()) {
+            return@withContext Result.Error(OfflineException("Sin conexión: no se pueden actualizar las playlists"))
+        }
         var imported = 0
         var firstError: Result.Error? = null
         val servers = providerManager.providers.value

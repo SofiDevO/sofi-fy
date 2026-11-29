@@ -82,7 +82,7 @@ class PlayerViewModel @Inject constructor(
     // ---------- P0-19: playlists from the NowPlaying action sheet ----------
 
     val playlists: StateFlow<List<com.sofi.music.core.model.Playlist>> =
-        playlistRepository.observePlaylists()
+        playlistRepository.observePlaylists(respectOffline = false)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun addToPlaylist(playlistId: String, trackId: String) {

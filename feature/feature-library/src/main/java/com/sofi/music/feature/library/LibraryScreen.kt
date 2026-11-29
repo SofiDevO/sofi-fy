@@ -126,6 +126,7 @@ fun LibraryScreen(
     val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val playlistsForSheet by viewModel.playlistsForSheet.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val selectedFolderId by viewModel.selectedFolderId.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
@@ -380,10 +381,10 @@ fun LibraryScreen(
                 SheetAction("Crear playlist nueva", Icons.Default.Add) {
                     showCreatePlaylist = true
                 }
-            ) + if (playlists.isEmpty()) {
+            ) + if (playlistsForSheet.isEmpty()) {
                 listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
             } else {
-                playlists.map { playlist ->
+                playlistsForSheet.map { playlist ->
                     SheetAction(playlist.name, Icons.AutoMirrored.Filled.QueueMusic) {
                         viewModel.addToPlaylist(playlist.id, song.id)
                     }
@@ -407,7 +408,7 @@ fun LibraryScreen(
                 SheetAction("Crear playlist nueva", Icons.Default.Add) {
                     showCreatePlaylist = true
                 }
-            ) + if (playlists.isEmpty()) {
+            ) + if (playlistsForSheet.isEmpty()) {
                 listOf(SheetAction("No hay playlists", Icons.AutoMirrored.Filled.QueueMusic, enabled = false) {})
             } else {
                 playlists.map { playlist ->

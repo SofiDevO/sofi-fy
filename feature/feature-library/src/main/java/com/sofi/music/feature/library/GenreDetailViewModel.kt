@@ -35,7 +35,7 @@ class GenreDetailViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val playlists: StateFlow<List<com.sofi.music.core.model.Playlist>> =
-        playlistRepository.observePlaylists()
+        playlistRepository.observePlaylists(respectOffline = false)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** P0-31: current track from the player, used for the active-row indicator. */

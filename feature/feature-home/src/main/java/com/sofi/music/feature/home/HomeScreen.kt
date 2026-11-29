@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Icon
@@ -75,7 +77,9 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.ui.components.DownloadBadge
+import com.sofi.music.core.ui.components.OfflineNotice
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +93,7 @@ fun HomeScreen(
     onDownloadAlbum: (String) -> Unit = {},
     onAddMusic: () -> Unit = {},
     onGenreClick: (com.sofi.music.core.model.Genre) -> Unit = {},
+    onDownloadsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -123,6 +128,9 @@ fun HomeScreen(
     var newPlaylistName by remember { mutableStateOf("") }
 
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val manualOffline by viewModel.manualOffline.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val effectiveOffline by viewModel.effectiveOffline.collectAsStateWithLifecycle()
 
     Scaffold(modifier = modifier) { padding ->
         PullToRefreshBox(
@@ -140,8 +148,69 @@ fun HomeScreen(
                 HomeHeader(
                     greeting = viewModel.greeting,
                     userName = userName,
+                    offline = effectiveOffline,
+                    onToggleOffline = viewModel::toggleOffline,
                     onSearch = onSearch,
                 )
+            }
+
+            // Fase D: offline banner with a shortcut to the downloads manager.
+            if (effectiveOffline) {
+                item(key = "offline_notice") {
+                    OfflineNotice(
+                        text = if (!isOnline) {
+                            "Sin conexión · solo música descargada"
+                        } else {
+                            "Modo offline · solo música descargada"
+                        },
+                        actionLabel = "Gestionar",
+                        onAction = onDownloadsClick,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            // Fase D: nothing downloaded yet — point the user at Downloads.
+            if (effectiveOffline && recentlyAdded.isEmpty() && topSongs.isEmpty() &&
+                favoriteSongs.isEmpty() && playlists.isEmpty() && genres.isEmpty() &&
+                featured == null
+            ) {
+                item(key = "offline_empty") {
+                    // Simple inline offline-empty state (Fase D).
+                    val colors = LocalBaseThemeColors.current
+                    val accent = LocalAccent.current
+                    Spacer(modifier = Modifier.height(48.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.LightGray, RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = "↓",
+                                style = MaterialTheme.typography.displaySmall,
+                                color = accent,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Conecta un servidor o descarga canciones para escucharlas offline.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        TextButton(onClick = onDownloadsClick) {
+                            Text("Ver descargas", color = accent)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(48.dp))
+                }
             }
 
             // P0-8: when no providers configured, show prominent "Add music +" card
@@ -523,6 +592,8 @@ private fun rememberContinue(songs: List<Song>): List<Song> = songs
 private fun HomeHeader(
     greeting: String,
     userName: String?,
+    offline: Boolean,
+    onToggleOffline: () -> Unit,
     onSearch: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
@@ -546,6 +617,15 @@ private fun HomeHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        // Fase D: quick offline toggle (mirrors Settings → Conexión).
+        GlassIconButton(
+            icon = if (offline) Icons.Default.CloudOff else Icons.Default.Cloud,
+            contentDescription = "Modo offline",
+            onClick = onToggleOffline,
+            size = 42,
+            filled = offline,
+        )
+        Spacer(Modifier.width(8.dp))
         // Editor moved to Settings → "Página de inicio" (R2-9).
         GlassIconButton(
             icon = Icons.Default.Search,

@@ -201,6 +201,22 @@ class SettingsStore @Inject constructor(
         }
     }
 
+    // ---------- Offline mode (Fase C) ----------
+
+    /**
+     * Manual offline switch. The effective state is `manual || !isOnline`, so
+     * losing the network filters the UI without ever flipping this preference:
+     * content reappears automatically when connectivity returns.
+     */
+    private val offlineModeKey = androidx.datastore.preferences.core.booleanPreferencesKey("offline_mode")
+
+    fun observeOfflineMode(): Flow<Boolean> =
+        context.settingsDataStore.data.map { prefs -> prefs[offlineModeKey] ?: false }
+
+    suspend fun setOfflineMode(enabled: Boolean) {
+        context.settingsDataStore.edit { it[offlineModeKey] = enabled }
+    }
+
     companion object {
         /** 2 GB reserved for the smart cache by default. */
         const val DEFAULT_CACHE_LIMIT_MB = 2048

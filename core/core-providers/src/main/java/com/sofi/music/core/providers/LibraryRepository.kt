@@ -65,7 +65,22 @@ class LibraryRepository @Inject constructor(
     private val providerManager: ProviderManager,
     private val playbackController: PlaybackController,
     private val settings: SettingsStore,
+    private val offlineGate: OfflineGate,
+    private val offlineMode: OfflineModeManager,
 ) {
+
+    // ---------- Fase C: offline filter ----------
+
+    /**
+     * Keeps a list untouched while online; when the offline snapshot is
+     * active, keeps only items whose id/name is available offline (D4: at
+     * least one completed copy).
+     */
+    private fun <T> Flow<List<T>>.filterOffline(
+        keep: (T, OfflineSnapshot) -> Boolean,
+    ): Flow<List<T>> = combine(this, offlineGate.snapshot) { list, snap ->
+        if (!snap.active) list else list.filter { keep(it, snap) }
+    }
 
     // ---------- Reactive reads (Room, cache-first) ----------
 
@@ -80,13 +95,21 @@ class LibraryRepository @Inject constructor(
             dao.observeAlbumsSortedDesc(providerId, sort.name)
         }
         return flow.map { list -> list.map { it.toDomain() } }
+            .filterOffline { album, snap -> album.id in snap.albumIds }
     }
 
     fun observeArtists(providerId: String? = null): Flow<List<Artist>> =
         dao.observeArtistsFiltered(providerId).map { list -> list.map { it.toDomain() } }
+            .filterOffline { artist, snap -> artist.id in snap.artistIds }
 
-    fun observeSongs(providerId: String? = null, genre: String? = null): Flow<List<Song>> =
-        dao.observeSongsFiltered(providerId, genre).map { list -> list.map { it.toDomain() } }
+    fun observeSongs(
+        providerId: String? = null,
+        genre: String? = null,
+        respectOffline: Boolean = true,
+    ): Flow<List<Song>> {
+        val flow = dao.observeSongsFiltered(providerId, genre).map { list -> list.map { it.toDomain() } }
+        return if (respectOffline) flow.filterOffline { song, snap -> song.id in snap.songIds } else flow
+    }
 
     // ---------- P0-28: on-demand album overview ----------
 
@@ -110,21 +133,41 @@ class LibraryRepository @Inject constructor(
 
     fun observeGenres(): Flow<List<Genre>> =
         dao.observeGenreStats().map { rows -> rows.map { Genre(it.name, it.songCount, it.albumCount) } }
+            // Counts stay global (documented debt); visibility follows offline songs.
+            .filterOffline { genre, snap -> genre.name in snap.genres }
 
-    /** Album + its songs, live. */
-    fun observeAlbumWithSongs(albumId: String): Flow<Pair<Album, List<Song>>?> =
-        dao.observeAlbumWithSongs(albumId).map { relation ->
+    /**
+     * Album + its songs, live. [respectOffline] = false for management tools
+     * (download sheet, enqueue actions) that must see every track.
+     */
+    fun observeAlbumWithSongs(
+        albumId: String,
+        respectOffline: Boolean = true,
+    ): Flow<Pair<Album, List<Song>>?> {
+        val flow = dao.observeAlbumWithSongs(albumId).map { relation ->
             relation?.let {
                 val songs = it.songs.map { s -> s.toDomain() }
                 it.album.toDomain().copy(songs = songs) to songs
             }
         }
+        if (!respectOffline) return flow
+        return combine(flow, offlineGate.snapshot) { pair, snap ->
+            if (pair == null || !snap.active) {
+                pair
+            } else {
+                val (album, songs) = pair
+                val visible = songs.filter { it.id in snap.songIds }
+                album.copy(songs = visible) to visible
+            }
+        }
+    }
 
     fun observeArtist(artistId: String): Flow<Artist?> =
         dao.observeArtist(artistId).map { it?.toDomain() }
 
     fun observeAlbumsOfArtist(artistId: String): Flow<List<Album>> =
         dao.observeAlbumsOfArtist(artistId).map { list -> list.map { it.toDomain() } }
+            .filterOffline { album, snap -> album.id in snap.albumIds }
 
     /** P0-56: all songs across the artist's albums, ordered by album then track. */
     fun observeAlbumsOfArtistSongs(artistId: String): Flow<List<Song>> =
@@ -135,35 +178,45 @@ class LibraryRepository @Inject constructor(
             val albumIds = albums.map { it.id }.toSet()
             songs.filter { it.albumId in albumIds }
         }.map { list -> list.map { it.toDomain() } }
+            .filterOffline { song, snap -> song.id in snap.songIds }
 
     fun observeFavoriteSongs(): Flow<List<Song>> =
         dao.observeFavoriteSongs().map { list -> list.map { it.toDomain() } }
+            .filterOffline { song, snap -> song.id in snap.songIds }
 
     fun observeFavoriteAlbums(): Flow<List<Album>> =
         dao.observeFavoriteAlbums().map { list -> list.map { it.toDomain() } }
+            .filterOffline { album, snap -> album.id in snap.albumIds }
 
     fun observeFavoriteArtists(): Flow<List<Artist>> =
         dao.observeFavoriteArtists().map { list -> list.map { it.toDomain() } }
+            .filterOffline { artist, snap -> artist.id in snap.artistIds }
 
     fun observeRecentlyAdded(limit: Int = 10): Flow<List<Album>> =
         dao.observeRecentlyAddedAlbums(limit).map { list -> list.map { it.toDomain() } }
+            .filterOffline { album, snap -> album.id in snap.albumIds }
 
     fun observeTopSongs(limit: Int = 10): Flow<List<Song>> =
         dao.observeTopSongs(limit).map { list -> list.map { it.toDomain() } }
+            .filterOffline { song, snap -> song.id in snap.songIds }
 
     fun observeRecentlyPlayed(limit: Int = 10): Flow<List<Song>> =
         dao.observeRecentlyPlayed(limit).map { list -> list.map { it.toDomain() } }
+            .filterOffline { song, snap -> song.id in snap.songIds }
 
     /** P0-58: home "Mejor valoradas" — always from the local rating. */
     fun observeTopRatedSongs(minRating: Int = 4): Flow<List<Song>> =
         dao.observeTopRatedSongs(minRating).map { list -> list.map { it.toDomain() } }
+            .filterOffline { song, snap -> song.id in snap.songIds }
 
     fun observeTopRatedAlbums(minRating: Int = 4): Flow<List<Album>> =
         dao.observeTopRatedAlbums(minRating).map { list -> list.map { it.toDomain() } }
+            .filterOffline { album, snap -> album.id in snap.albumIds }
 
     /** P0-57: similar artists from the server (not cached; section hides when empty).
      * Enriches server results with matching local image/stats when available. */
     suspend fun getSimilarArtists(artistId: String): List<Artist> = withContext(Dispatchers.IO) {
+        if (offlineMode.isOfflineNow()) return@withContext emptyList()
         val entity = dao.getArtist(artistId) ?: return@withContext emptyList()
         val provider = providerManager.instanceFor(entity.providerId) ?: return@withContext emptyList()
         val remote = (provider.getSimilarArtists(entity.remoteId) as? Result.Success)?.data.orEmpty()
@@ -199,15 +252,21 @@ class LibraryRepository @Inject constructor(
     // ---------- Database-first search ----------
 
     suspend fun searchLocal(query: String): SearchResult = withContext(Dispatchers.Default) {
+        val snap = offlineGate.snapshot.value
+        val offline = snap.active || offlineMode.isOfflineNow()
         SearchResult(
-            songs = dao.searchSongs(query).map { it.toDomain() },
-            albums = dao.searchAlbums(query).map { it.toDomain() },
-            artists = dao.searchArtists(query).map { it.toDomain() },
+            songs = dao.searchSongs(query).map { it.toDomain() }
+                .filter { !offline || it.id in snap.songIds },
+            albums = dao.searchAlbums(query).map { it.toDomain() }
+                .filter { !offline || it.id in snap.albumIds },
+            artists = dao.searchArtists(query).map { it.toDomain() }
+                .filter { !offline || it.id in snap.artistIds },
         )
     }
 
-    /** Local search merged with server results (dedupe by id). */
+    /** Local search merged with server results (dedupe by id). Offline: local only. */
     suspend fun searchEverywhere(query: String): SearchResult {
+        if (offlineMode.isOfflineNow()) return searchLocal(query)
         val local = searchLocal(query)
         val servers = providerManager.allInstances().mapNotNull {
             (it.search(query) as? Result.Success)?.data
@@ -222,6 +281,10 @@ class LibraryRepository @Inject constructor(
     // ---------- Sync (server -> Room, stats-preserving) ----------
 
     suspend fun syncProvider(provider: Provider): Result<Int> = withContext(Dispatchers.IO) {
+        // Fase C: fail fast offline instead of waiting 30 s for timeouts.
+        if (offlineMode.isOfflineNow()) {
+            return@withContext Result.Error(OfflineException("Sin conexión: no se puede sincronizar"))
+        }
         val instance = providerManager.instanceFor(provider.id)
             ?: return@withContext Result.Error(IllegalStateException("Provider not registered"))
 
@@ -377,11 +440,13 @@ class LibraryRepository @Inject constructor(
     }
 
     suspend fun scrobble(songId: String) {
+        if (offlineMode.effectiveOffline.value) return
         instanceForId(songId)?.scrobble(songId)
     }
 
     /** P0-76: live session reporting (no-ops for providers without support). */
     suspend fun reportPlaybackStart(songId: String, playSessionId: String) {
+        if (offlineMode.effectiveOffline.value) return
         instanceForId(songId)?.reportPlaybackStart(songId, playSessionId)
     }
 
@@ -391,10 +456,12 @@ class LibraryRepository @Inject constructor(
         positionMs: Long,
         paused: Boolean,
     ) {
+        if (offlineMode.effectiveOffline.value) return
         instanceForId(songId)?.reportPlaybackProgress(songId, playSessionId, positionMs, paused)
     }
 
     suspend fun reportPlaybackStopped(songId: String, playSessionId: String, positionMs: Long) {
+        if (offlineMode.effectiveOffline.value) return
         instanceForId(songId)?.reportPlaybackStopped(songId, playSessionId, positionMs)
     }
 
@@ -503,12 +570,16 @@ class LibraryRepository @Inject constructor(
             is RadioSeed.Artist -> seed.artistId
             is RadioSeed.Genre -> null
         }
-        val provider = seedId?.let { instanceForId(it) } ?: activeServerProvider()
+        val offline = offlineMode.isOfflineNow()
+        val provider = if (offline) null else seedId?.let { instanceForId(it) } ?: activeServerProvider()
         val remote = provider?.let { (it.getRadio(seed, limit) as? Result.Success)?.data }.orEmpty()
         if (remote.isNotEmpty()) return@withContext remote.filter { it.id != seedId }.take(limit)
 
         // Local fallback: weighted shuffle over the cached library.
-        val all = dao.getAllSongs().map { it.toDomain() }.filter { it.id != seedId }
+        // Fase C: offline only the downloaded copies are playable.
+        val offlineIds = offlineGate.snapshot.value.songIds
+        val all = dao.getAllSongs().map { it.toDomain() }
+            .filter { it.id != seedId && (!offline || it.id in offlineIds) }
         if (all.isEmpty()) return@withContext emptyList()
         val seedSong = seedId?.let { id -> all.firstOrNull { it.id == id } }
         val pool = when (seed) {

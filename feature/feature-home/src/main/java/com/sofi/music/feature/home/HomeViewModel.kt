@@ -13,6 +13,7 @@ import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.DownloadRepository
+import com.sofi.music.core.providers.OfflineModeManager
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.ProviderManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,8 +34,19 @@ class HomeViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val settingsStore: SettingsStore,
     private val downloads: DownloadRepository,
+    private val offlineMode: OfflineModeManager,
     providerManager: ProviderManager,
 ) : ViewModel() {
+
+    // ---------- Fase D: offline mode ----------
+
+    val manualOffline: StateFlow<Boolean> = offlineMode.manualOffline
+    val isOnline: StateFlow<Boolean> = offlineMode.isOnline
+    val effectiveOffline: StateFlow<Boolean> = offlineMode.effectiveOffline
+
+    fun toggleOffline() {
+        viewModelScope.launch { offlineMode.toggleManualOffline() }
+    }
 
     // P0-53: offline availability for song rows / album covers.
     val downloadStatuses = downloads.downloadStatuses

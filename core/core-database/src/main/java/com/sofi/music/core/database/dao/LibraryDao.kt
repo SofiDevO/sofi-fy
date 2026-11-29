@@ -243,6 +243,26 @@ interface LibraryDao {
 
     @Query("UPDATE followed_artists SET notifiedAt = :now WHERE artistId = :artistId AND providerId = :providerId")
     suspend fun setFollowedArtistNotified(artistId: String, providerId: String, now: Long)
+
+    // ---- Fase C: offline visibility (joins downloads; Room observes both) ----
+
+    @Query(
+        """
+        SELECT DISTINCT s.artistId FROM songs s
+        INNER JOIN downloads d ON d.songId = s.id
+        WHERE d.status = 'COMPLETED' AND s.artistId IS NOT NULL
+        """,
+    )
+    fun observeOfflineArtistIds(): Flow<List<String>>
+
+    @Query(
+        """
+        SELECT DISTINCT s.genre FROM songs s
+        INNER JOIN downloads d ON d.songId = s.id
+        WHERE d.status = 'COMPLETED' AND s.genre IS NOT NULL
+        """,
+    )
+    fun observeOfflineGenres(): Flow<List<String>>
 }
 
 data class GenreRow(
