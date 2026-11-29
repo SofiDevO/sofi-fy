@@ -4,6 +4,24 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.17 — 2026-11-29
+
+- **Fase A · Descargas separadas (permanente vs caché).** `DownloadsScreen` gana
+  chips de filtro (Todo / Descargas / Caché) y estados vacíos por filtro; la
+  acción «Conservar para siempre» de una fila cacheada deja de compartir icono
+  con el estado de caché.
+- **Fase A · Badges D3.** `downloadedAlbumIds` y `downloadStatuses` solo
+  consideran `PERMANENT + COMPLETED`: una canción solo cacheada ya no pinta el
+  badge de «descargado» en Biblioteca/Home/Playlists; sigue apareciendo en
+  Descargas → Caché.
+- **Fase B · Carátulas offline persistentes.** Al completar una descarga se
+  guarda una copia explícita de la carátula en `filesDir/offline_art`
+  (`sha256` de la clave estable, escritura atómica); `CoverImage` y el widget
+  la prefieren (local-first) para que el arte se vea sin red aunque el
+  `DiskCache` de Coil se haya evictado o limpiado.
+- **Fase B · Backfill.** `ArtworkBackfillWorker` (one-shot, `KEEP`) rellena la
+  carátula de las descargas existentes; se programa desde `MusicApplication`.
+
 ## v1.2.16 — 2026-11-28
 
 - **Widget: marcador de favoritos eliminado.** Quedan solo Anterior, Play/Pausa

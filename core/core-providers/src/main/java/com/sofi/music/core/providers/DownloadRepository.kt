@@ -326,9 +326,29 @@ class DownloadRepository @Inject constructor(
         )
     }
 
+    /**
+     * Fase B: one-shot backfill of offline cover art for downloads completed
+     * before the local-first artwork feature. `KEEP` = runs at most once.
+     */
+    fun scheduleArtworkBackfill() {
+        val request = OneTimeWorkRequestBuilder<ArtworkBackfillWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build(),
+            )
+            .build()
+        workManager.enqueueUniqueWork(
+            UNIQUE_ARTWORK_BACKFILL,
+            ExistingWorkPolicy.KEEP,
+            request,
+        )
+    }
+
     companion object {
         const val TAG_DOWNLOADS = "sofi_downloads"
         const val UNIQUE_CLEANUP = "sofi_cache_maintenance"
+        const val UNIQUE_ARTWORK_BACKFILL = "sofi_artwork_backfill"
 
         fun fileName(songId: String, extension: String): String =
             "${songId.replace('/', '_').replace("__", "_")}.${extension}"

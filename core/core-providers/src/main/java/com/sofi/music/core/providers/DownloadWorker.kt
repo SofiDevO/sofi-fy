@@ -37,6 +37,7 @@ class DownloadWorker @AssistedInject constructor(
     private val downloadDao: DownloadDao,
     private val providerManager: ProviderManager,
     private val downloadRepository: DownloadRepository,
+    private val offlineArtworkStore: OfflineArtworkStore,
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -116,6 +117,8 @@ class DownloadWorker @AssistedInject constructor(
             downloadDao.markCompleted(songId, finalFile.length())
             // Keep the cache inside its reserved size after every arrival.
             runCatching { downloadRepository.triggerCacheEviction() }
+            // Fase B: persist cover art locally; a failure must not fail audio.
+            runCatching { offlineArtworkStore.persistFor(entity) }
             Result.success(workDataOf(KEY_SONG_ID to songId))
         } catch (e: kotlinx.coroutines.CancellationException) {
             downloadDao.setStatus(songId, DownloadStatus.PAUSED.name)

@@ -57,7 +57,8 @@ import coil3.request.ImageRequest
 import coil3.toBitmap
 import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.core.providers.LibraryRepository
-import com.sofi.music.core.ui.components.coverArtCacheKey
+import com.sofi.music.core.common.coverArtCacheKey
+import com.sofi.music.core.common.offlineArtUri
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -371,8 +372,10 @@ private object ArtworkCache {
 
     suspend fun load(context: Context, url: String): Boolean {
         val k = key(url)
+        // Fase B: local-first — read the persisted offline copy when available.
+        val local = offlineArtUri(context, url)
         val request = ImageRequest.Builder(context)
-            .data(url)
+            .data(local ?: url)
             .memoryCacheKey(k)
             .diskCacheKey(k)
             .size(192, 192)

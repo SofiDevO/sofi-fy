@@ -49,6 +49,8 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
         super.onCreate()
         // Daily LRU maintenance for the smart cache (UC-04).
         downloadRepository.scheduleCacheMaintenance()
+        // Fase B: one-shot backfill of cover art for existing downloads.
+        downloadRepository.scheduleArtworkBackfill()
         // v1.1.4: warm the lyrics cache for the active song so the sheet opens
         // from memory/disk instead of waiting for a server round-trip.
         lyricsPrefetcher.start()
