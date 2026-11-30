@@ -4,6 +4,15 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.19 — 2026-11-30
+
+- **Fase D · Switch de modo offline en Settings.** Nueva sección «Conexión» antes de
+  Servidores con switch y subtítulo dinámico (auto / manual / normal).
+- **Fase D · Toggle rápido en Home.** Icono Cloud/CloudOff a la izquierda del de búsqueda;
+  banner `OfflineNotice` y tarjeta vacía cuando hay modo offline activo.
+- **Fix My Library tapado.** `bottomPadding` en la grid de categorías para que el
+  mini-player no tape las cards de Listas/Bibliotecas.
+
 ## v1.2.18 — 2026-11-29
 
 - **Badges diferenciados PERMANENT/CACHE.** Canciones en caché inteligente muestran ⚡ ámbar;

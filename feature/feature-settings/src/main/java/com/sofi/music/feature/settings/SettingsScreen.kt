@@ -84,6 +84,8 @@ fun SettingsScreen(
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     val themeName by viewModel.themeName.collectAsStateWithLifecycle()
+    val manualOffline by viewModel.manualOffline.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
     val normalize by viewModel.normalizeVolume.collectAsStateWithLifecycle()
     val radioAutoplay by viewModel.radioAutoplay.collectAsStateWithLifecycle()
     val cacheLimit by viewModel.cacheLimitMb.collectAsStateWithLifecycle()
@@ -125,6 +127,36 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
         ) {
+            item {
+                // Fase D: offline switch before anything else (it changes what
+                // every other screen shows).
+                Section(title = "Conexión", icon = Icons.Default.Dns) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Modo offline", color = colors.textPrimary)
+                            Text(
+                                when {
+                                    !isOnline -> "Sin conexión: modo offline automático."
+                                    manualOffline -> "Ocultando todo lo que no esté descargado."
+                                    else -> "Muestra solo música descargada cuando quieras."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = manualOffline || !isOnline,
+                            onCheckedChange = viewModel::setOfflineMode,
+                            enabled = isOnline,
+                            colors = SwitchDefaults.colors(checkedTrackColor = accent),
+                        )
+                    }
+                }
+            }
+
             item {
                 Section(title = "Servidores", icon = Icons.Default.Dns) {
                     if (providers.isEmpty()) {

@@ -184,6 +184,7 @@ fun LibraryScreen(
                 songsCount = songs.size,
                 playlistsCount = playlists.size,
                 librariesCount = folders.size,
+                bottomPadding = bottomPadding,
             )
         } else {
             // ---- Level 2: Content of the selected category ----
@@ -491,6 +492,7 @@ private fun LibraryCategories(
     songsCount: Int,
     playlistsCount: Int,
     librariesCount: Int,
+    bottomPadding: Dp = 0.dp,
 ) {
     val colors = LocalBaseThemeColors.current
 
@@ -516,7 +518,7 @@ private fun LibraryCategories(
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
