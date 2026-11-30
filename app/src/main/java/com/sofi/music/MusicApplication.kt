@@ -65,7 +65,10 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
                 WidgetSnapshot(track?.trackId, playing)
             }
                 .distinctUntilChanged()
-                .collect { WidgetRefresher.request(this@MusicApplication) }
+                .collect { snapshot ->
+                    android.util.Log.d("SofiWidget", "combine: track=${snapshot.trackId}, playing=${snapshot.playing}")
+                    WidgetRefresher.request(this@MusicApplication)
+                }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             playerHolder.position

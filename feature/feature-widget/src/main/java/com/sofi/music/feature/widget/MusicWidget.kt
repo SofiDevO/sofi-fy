@@ -1,5 +1,8 @@
 package com.sofi.music.feature.widget
 
+import android.appwidget.AppWidgetManager
+import android.widget.RemoteViews
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -113,24 +116,22 @@ class MusicWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val holder = entryPoint(context).playerHolder()
-        val live = holder.nowPlaying.value
-        val last = WidgetLastTrack.load(context)
-        val trackId = live?.trackId ?: last?.trackId
-        val title = live?.title ?: last?.title ?: "Nada reproduciendo"
-        val artist = live?.artist ?: last?.artist
-        val url = live?.coverArtUrl ?: last?.coverArtUrl
-        val playing = holder.isPlaying.value
-        val density = context.resources.displayMetrics.density
-        // Fondo oscuro translúcido FIJO (como Huawei Music): sin acento
-        // dinámico, sin bitmap de degradado, sin cálculo de color. Un único
-        // ColorProvider en el Parcel → el launcher lo aplica al instante.
-        val artwork = ArtworkCache.artworkOrLoad(url, artPx(72, density), 8f * density, context)
-
-        val showArtwork = WidgetPrefs.showArtwork(context)
-        val showControls = WidgetPrefs.showControls(context)
-
         provideContent {
+            // Fase F: read state INSIDE provideContent so it's re-read on each render.
+            val holder = entryPoint(context).playerHolder()
+            val live = holder.nowPlaying.value
+            val last = WidgetLastTrack.load(context)
+            val trackId = live?.trackId ?: last?.trackId
+            val title = live?.title ?: last?.title ?: "Nada reproduciendo"
+            val artist = live?.artist ?: last?.artist
+            val url = live?.coverArtUrl ?: last?.coverArtUrl
+            val playing = holder.isPlaying.value
+            Log.d(TAG, "provideContent: live=${live?.trackId}, playing=$playing, title=$title")
+            val density = context.resources.displayMetrics.density
+            val artwork = ArtworkCache.artworkOrLoad(url, artPx(72, density), 8f * density, context)
+            val showArtwork = WidgetPrefs.showArtwork(context)
+            val showControls = WidgetPrefs.showControls(context)
+            
             val size = LocalSize.current
             val compact = size.height < 90.dp
             val narrow = size.width < 180.dp
@@ -315,25 +316,122 @@ object WidgetRefresher {
      * Force an immediate repaint bypassing coalescing. Used by play/pause
      * where the optimistic state must be visible instantly.
      */
+    /**
+     * Huawei workaround: Glance's update() doesn't re-invoke provideGlance.
+     * Use AppWidgetManager directly to force a full re-render.
+     */
+    /**
+     * Huawei workaround: Glance's update() doesn't re-invoke provideGlance.
+     * Build fresh RemoteViews manually and send via AppWidgetManager directly.
+     */
+    suspend fun directUpdate(context: Context) {
+        val app = context.applicationContext
+        runCatching {
+            val manager = GlanceAppWidgetManager(app)
+            val ids = manager.getGlanceIds(MusicWidget::class.java)
+            Log.d(TAG, "directUpdate: ${ids.size} glance ids found")
+            
+            // Read current state
+            val holder = entryPoint(app).playerHolder()
+            val live = holder.nowPlaying.value
+            val last = WidgetLastTrack.load(app)
+            val title = live?.title ?: last?.title ?: "Nada reproduciendo"
+            val artist = live?.artist ?: last?.artist ?: ""
+            val playing = holder.isPlaying.value
+            
+            // Load artwork
+            val url = live?.coverArtUrl ?: last?.coverArtUrl
+            val density = app.resources.displayMetrics.density
+            val artworkBitmap = ArtworkCache.artworkOrLoad(url, (64 * density).toInt(), 8f * density, app)
+            
+            // Build fresh RemoteViews
+            val views = RemoteViews(app.packageName, R.layout.widget_music)
+            views.setTextViewText(R.id.widget_title, title)
+            views.setTextViewText(R.id.widget_artist, artist)
+            views.setInt(R.id.widget_play_pause, "setImageResource", 
+                if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
+            if (artworkBitmap != null) {
+                views.setImageViewBitmap(R.id.widget_artwork, artworkBitmap)
+            }
+            
+            // Click handlers
+            val playPauseIntent = android.content.Intent(app, MusicWidgetReceiver::class.java).apply {
+                action = "com.sofi.music.widget.PLAY_PAUSE"
+            }
+            val playPausePending = android.app.PendingIntent.getBroadcast(
+                app, 0, playPauseIntent, 
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_play_pause, playPausePending)
+            
+            val nextIntent = android.content.Intent(app, MusicWidgetReceiver::class.java).apply {
+                action = "com.sofi.music.widget.NEXT"
+            }
+            val nextPending = android.app.PendingIntent.getBroadcast(
+                app, 1, nextIntent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_next, nextPending)
+            
+            val prevIntent = android.content.Intent(app, MusicWidgetReceiver::class.java).apply {
+                action = "com.sofi.music.widget.PREV"
+            }
+            val prevPending = android.app.PendingIntent.getBroadcast(
+                app, 2, prevIntent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_prev, prevPending)
+            
+            // Click on artwork opens the expanded player
+            val openPlayerIntent = app.packageManager.getLaunchIntentForPackage(app.packageName)?.apply {
+                putExtra("com.sofi.music.extra.OPEN_PLAYER", true)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            if (openPlayerIntent != null) {
+                val openPlayerPending = android.app.PendingIntent.getActivity(
+                    app, 4, openPlayerIntent,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.widget_artwork, openPlayerPending)
+            }
+            
+            // Favorite button
+            val favIntent = android.content.Intent(app, MusicWidgetReceiver::class.java).apply {
+                action = "com.sofi.music.widget.FAVORITE"
+            }
+            val favPending = android.app.PendingIntent.getBroadcast(
+                app, 3, favIntent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_favorite, favPending)
+            
+            // Set favorite icon based on current song (fetch from repo)
+            val song = live?.trackId?.let { entryPoint(app).libraryRepository().getSong(it) }
+            val isFavorite = song?.isFavorite ?: false
+            views.setInt(R.id.widget_favorite, "setImageResource",
+                if (isFavorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline)
+            // Red color when favorited (FavoriteRed = 0xFFE63328), white outline otherwise
+            views.setInt(R.id.widget_favorite, "setColorFilter",
+                if (isFavorite) 0xFFE63328.toInt() else 0xFFFFFFFF.toInt())
+            
+            // Send via AppWidgetManager directly (bypasses Glance caching)
+            val appWidgetManager = AppWidgetManager.getInstance(app)
+            val componentIds = appWidgetManager.getAppWidgetIds(
+                android.content.ComponentName(app, MusicWidgetReceiver::class.java)
+            )
+            for (widgetId in componentIds) {
+                appWidgetManager.updateAppWidget(widgetId, views)
+            }
+            Log.d(TAG, "directUpdate: ${componentIds.size} widgets updated via AppWidgetManager")
+        }.onFailure { Log.w(TAG, "directUpdate failed", it) }
+    }
+
     fun forceRepaint(context: Context) {
+        Log.d(TAG, "forceRepaint CALLED")
         val app = context.applicationContext
         scope.launch {
-            // Don't wait for gate: do a direct update.
-            runCatching {
-                val holder = EntryPointAccessors
-                    .fromApplication(app, WidgetEntryPoint::class.java)
-                    .playerHolder()
-                val live = holder.nowPlaying.value
-                if (live != null) WidgetLastTrack.save(app, live)
-                val url = live?.coverArtUrl ?: WidgetLastTrack.load(app)?.coverArtUrl
-                ArtworkCache.ensureInBackground(url, app)
-                val manager = GlanceAppWidgetManager(app)
-                val ids = manager.getGlanceIds(MusicWidget::class.java)
-                ids.forEach { id ->
-                    runCatching { MusicWidget().update(app, id) }
-                }
-                runCatching { MusicWidget().updateAll(app) }
-            }.onFailure { Log.w(TAG, "forceRepaint failed", it) }
+            // Huawei: use only AppWidgetManager, no Glance update()
+            directUpdate(app)
         }
     }
 
@@ -344,10 +442,14 @@ object WidgetRefresher {
      * era la causa de los datos que tardaban en actualizarse).
      */
     fun request(context: Context) {
+        Log.d(TAG, "request CALLED")
         dirty.set(true)
         val app = context.applicationContext
         scope.launch {
-            if (!gate.tryLock()) return@launch
+            if (!gate.tryLock()) {
+                Log.d(TAG, "request: gate locked, skipping")
+                return@launch
+            }
             try {
                 do {
                     dirty.set(false)
@@ -355,18 +457,17 @@ object WidgetRefresher {
                         .fromApplication(app, WidgetEntryPoint::class.java)
                         .playerHolder()
                     val live = holder.nowPlaying.value
+                    val playing = holder.isPlaying.value
+                    Log.d(TAG, "request: live=${live?.trackId} playing=$playing")
                     if (live != null) WidgetLastTrack.save(app, live)
                     val url = live?.coverArtUrl ?: WidgetLastTrack.load(app)?.coverArtUrl
                     ArtworkCache.ensureInBackground(url, app)
                     // Dos vías (HwLauncher a veces ignora una): por id y updateAll.
                     val manager = GlanceAppWidgetManager(app)
                     val ids = manager.getGlanceIds(MusicWidget::class.java)
-                    ids.forEach { id ->
-                        runCatching { MusicWidget().update(app, id) }
-                            .onFailure { Log.w(TAG, "update(id) failed", it) }
-                    }
-                    runCatching { MusicWidget().updateAll(app) }
-                        .onFailure { Log.w(TAG, "updateAll failed", it) }
+                    Log.d(TAG, "request: ${ids.size} widget(s)")
+                    // Huawei workaround: use directUpdate which forces provideGlance
+                    directUpdate(context)
                 } while (dirty.get())
             } finally {
                 gate.unlock()
@@ -537,6 +638,58 @@ private fun entryPoint(context: Context): WidgetEntryPoint =
 
 class MusicWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MusicWidget()
+    
+    override fun onReceive(context: Context, intent: android.content.Intent) {
+        super.onReceive(context, intent)
+        when (intent.action) {
+            "com.sofi.music.widget.PLAY_PAUSE" -> {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                    runCatching {
+                        withPlayer(context) { holder -> holder.togglePlayPause() }
+                        WidgetRefresher.forceRepaint(context)
+                    }
+                }
+            }
+            "com.sofi.music.widget.NEXT" -> {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                    runCatching {
+                        withPlayer(context) { holder ->
+                            holder.seekToNext()
+                            if (!holder.isPlaying.value) holder.play()
+                        }
+                        WidgetRefresher.forceRepaint(context)
+                    }
+                }
+            }
+            "com.sofi.music.widget.PREV" -> {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                    runCatching {
+                        withPlayer(context) { holder ->
+                            holder.seekToPrevious()
+                            if (!holder.isPlaying.value) holder.play()
+                        }
+                        WidgetRefresher.forceRepaint(context)
+                    }
+                }
+            }
+            "com.sofi.music.widget.FAVORITE" -> {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                    runCatching {
+                        val holder = entryPoint(context).playerHolder()
+                        val track = holder.nowPlaying.value
+                        if (track != null) {
+                            val repo = entryPoint(context).libraryRepository()
+                            val song = repo.getSong(track.trackId)
+                            if (song != null) {
+                                repo.toggleFavorite(track.trackId, !song.isFavorite)
+                            }
+                        }
+                        WidgetRefresher.forceRepaint(context)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Glance corre en Dispatchers.Default; Media3 exige el hilo principal. */
@@ -550,12 +703,9 @@ private suspend fun <T> withPlayer(
 }
 
 /**
- * Repinta por las DOS vías: `update(glanceId)` (widget concreto) y
- * `updateAll` vía WidgetRefresher. HwLauncher a veces ignora una de las dos.
+ * Huawei: use only AppWidgetManager via WidgetRefresher, no Glance update().
  */
 private suspend fun repaint(context: Context, glanceId: GlanceId) {
-    runCatching { MusicWidget().update(context, glanceId) }
-        .onFailure { Log.e(TAG, "repaint failed", it) }
     WidgetRefresher.request(context)
 }
 
@@ -565,12 +715,8 @@ class PlayPauseAction : ActionCallback {
             withPlayer(context) { holder ->
                 holder.togglePlayPause() // _isPlaying optimista
             }
-            // Force immediate repaint: don't wait for WidgetRefresher coalescing.
-            // The optimistic _isPlaying is already set; repaint reads it directly.
-            runCatching { MusicWidget().update(context, glanceId) }
-                .onFailure { Log.e(TAG, "play/pause update(id) failed", it) }
-            runCatching { MusicWidget().updateAll(context) }
-                .onFailure { Log.e(TAG, "play/pause updateAll failed", it) }
+            // Huawei: use only AppWidgetManager, no Glance update()
+            WidgetRefresher.forceRepaint(context)
         }.onFailure { Log.e(TAG, "play/pause action failed", it) }
     }
 }
