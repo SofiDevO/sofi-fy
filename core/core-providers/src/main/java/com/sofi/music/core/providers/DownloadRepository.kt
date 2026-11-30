@@ -141,6 +141,16 @@ class DownloadRepository @Inject constructor(
         .map { items -> items.filter { it.kind == DownloadKind.PERMANENT && it.status == DownloadStatus.COMPLETED }.associate { it.songId to it.status } }
         .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    /** Per-song download info including kind (for badge display: PERMANENT vs CACHE). */
+    data class DownloadInfo(val status: DownloadStatus, val kind: DownloadKind)
+
+    val downloadInfos: StateFlow<Map<String, DownloadInfo>> = observeDownloads()
+        .map { items -> 
+            items.filter { it.status == DownloadStatus.COMPLETED || it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.PENDING }
+                .associate { it.songId to DownloadInfo(it.status, it.kind) }
+        }
+        .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     /** Albums with at least one PERMANENT completed offline copy (excludes CACHE). */
     val downloadedAlbumIds: StateFlow<Set<String>> = observeDownloads()
         .map { items -> items.filter { it.kind == DownloadKind.PERMANENT && it.status == DownloadStatus.COMPLETED }.mapNotNull { it.albumId }.toSet() }

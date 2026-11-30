@@ -368,6 +368,7 @@ fun PlaylistDetailScreen(
     val flow = remember(playlistId) { viewModel.playlist(playlistId) }
     val playlist by flow.collectAsStateWithLifecycle(null)
     val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
+    val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
     val allPlaylists by viewModel.playlists.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
@@ -532,7 +533,11 @@ fun PlaylistDetailScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        DownloadBadge(status = downloadStatuses[song.id])
+                        val info = downloadInfos[song.id]
+                        DownloadBadge(
+                            status = info?.status ?: downloadStatuses[song.id],
+                            kind = info?.kind,
+                        )
                     }
                     GlassIconButton(
                         icon = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,

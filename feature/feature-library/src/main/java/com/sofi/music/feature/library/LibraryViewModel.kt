@@ -80,6 +80,7 @@ class LibraryViewModel @Inject constructor(
 
     // P0-53: offline availability for song rows / album covers.
     val downloadStatuses = downloads.downloadStatuses
+    val downloadInfos = downloads.downloadInfos
     val downloadedAlbumIds = downloads.downloadedAlbumIds
 
     private val uiStateInternal = MutableStateFlow(LibraryUiState())

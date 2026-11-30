@@ -77,6 +77,8 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.ui.components.DownloadBadge
+import com.sofi.music.core.providers.DownloadRepository.DownloadInfo
+import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.ui.components.OfflineNotice
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextButton
@@ -107,6 +109,7 @@ fun HomeScreen(
     val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
     val topRatedSongs by viewModel.topRatedSongs.collectAsStateWithLifecycle()
     val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
+    val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
     val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
@@ -251,6 +254,7 @@ fun HomeScreen(
                             visibleCount = visibleSongCounts[key] ?: 3,
                             onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
                             downloadStatuses = downloadStatuses,
+                        downloadInfos = downloadInfos,
                         )
 
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_ARTISTS ->
@@ -848,6 +852,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     visibleCount: Int = 5,
     onSeeMore: (() -> Unit)? = null,
     downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
+    downloadInfos: Map<String, com.sofi.music.core.providers.DownloadRepository.DownloadInfo> = emptyMap(),
 ) {
     // P0-14: hide empty sections completely.
     if (songs.isEmpty()) return
@@ -885,8 +890,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                             onActions = { onSongActions(song) },
                             widthDp = size.cardWidthDp,
                         )
+                        val info = downloadInfos[song.id]
                         DownloadBadge(
-                            status = downloadStatuses[song.id],
+                            status = info?.status ?: downloadStatuses[song.id],
+                            kind = info?.kind,
                             modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                         )
                     }
@@ -896,12 +903,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     } else {
         songs.take(visibleCount).forEach { song ->
             sectionItem(key = "$key-${song.id}") {
+                val rowInfo = downloadInfos[song.id]
                 SongRow(
                     song = song,
                     onPlay = { onPlayAt(songs.indexOf(song)) },
                     onActions = { onSongActions(song) },
                     coverSizeDp = size.rowCoverDp,
-                    downloadStatus = downloadStatuses[song.id],
+                    downloadStatus = rowInfo?.status ?: downloadStatuses[song.id],
+                    downloadKind = rowInfo?.kind,
                 )
             }
         }
@@ -1370,6 +1379,7 @@ private fun SongRow(
     onActions: () -> Unit,
     coverSizeDp: Int = 48,
     downloadStatus: DownloadStatus? = null,
+    downloadKind: DownloadKind? = null,
 ) {
     val colors = LocalBaseThemeColors.current
     Row(
@@ -1408,7 +1418,9 @@ private fun SongRow(
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary,
         )
-        DownloadBadge(status = downloadStatus)
+        Spacer(Modifier.width(8.dp))
+        DownloadBadge(status = downloadStatus, kind = downloadKind)
+        Spacer(Modifier.width(4.dp))
         IconButton(onClick = onActions) {
             Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
         }

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,7 +74,7 @@ fun DownloadsScreen(
     val bottomPadding = LocalPlayerBottomPadding.current
 
     var confirmClearPermanent by remember { mutableStateOf(false) }
-    var filter: DownloadsFilter = DownloadsFilter.ALL
+    var filter: DownloadsFilter by remember { mutableStateOf(DownloadsFilter.ALL) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -318,7 +319,7 @@ private fun DownloadRow(
                 when (kind) {
                     DownloadKind.PERMANENT -> {
                         Icon(
-                            Icons.Default.Bolt,
+                            Icons.Default.DownloadDone,
                             contentDescription = "descarga permanente",
                             tint = accent,
                             modifier = Modifier.size(12.dp),
@@ -363,17 +364,13 @@ private fun DownloadRow(
                 Icon(Icons.Default.Refresh, "Retry", tint = MaterialTheme.colorScheme.error)
             }
             DownloadStatus.COMPLETED -> {
-                // Mostrar ícono según el kind: 💾 permanente, ⚡ caché
-                // La acción "Conservar para siempre" para caché ahora usa Save
+                // For CACHE: show "keep forever" action. For PERMANENT: no extra action (already permanent).
                 if (kind == DownloadKind.CACHE) {
                     IconButton(onClick = onKeepForever) {
-                        Icon(Icons.Default.Bolt, "Keep forever", tint = accent)
-                    }
-                } else if (kind == DownloadKind.PERMANENT) {
-                    IconButton(onClick = onKeepForever) {
-                        Icon(Icons.Default.Bolt, "Keep forever", tint = accent)
+                        Icon(Icons.Default.DownloadDone, "Conservar para siempre", tint = accent)
                     }
                 }
+                // PERMANENT: no action button here (delete button is always visible)
             }
         }
         IconButton(onClick = onRemove) {

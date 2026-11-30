@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.model.DownloadStatus
 import com.sofi.music.core.model.GridSize
 import com.sofi.music.core.model.Song
@@ -123,6 +124,7 @@ fun LibraryScreen(
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
+    val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
     val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -158,7 +160,14 @@ fun LibraryScreen(
         modifier = modifier,
         snackbarHost = {
             uiState.message?.let { msg ->
-                Snackbar(modifier = Modifier.padding(16.dp)) { Text(msg) }
+                Snackbar(
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = bottomPadding + 16.dp,
+                    ),
+                ) { Text(msg) }
             }
         },
     ) { padding ->
@@ -270,6 +279,8 @@ fun LibraryScreen(
                             onPlayAt = { index -> viewModel.playSongs(songs, index) },
                             onActions = { actionSong = it },
                             onFavorite = { song, fav -> viewModel.toggleSongFavorite(song.id, fav) },
+                            downloadStatuses = downloadStatuses,
+                            downloadInfos = downloadInfos,
                         )
                         LibraryCategory.GENRES -> GenreList(
                             genres = genres,
@@ -800,6 +811,7 @@ private fun SongGrid(
     onActions: (Song) -> Unit,
     onDownload: (Song) -> Unit = {},
     downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
+    downloadInfos: Map<String, com.sofi.music.core.providers.DownloadRepository.DownloadInfo> = emptyMap(),
 ) {
     val colors = LocalBaseThemeColors.current
     LazyVerticalGrid(
@@ -827,9 +839,12 @@ private fun SongGrid(
                             .clip(RoundedCornerShape(18.dp)),
                         cornerRadius = 18,
                     )
-                    downloadStatuses[song.id]?.let { status ->
+                    val info = downloadInfos[song.id]
+                    val status = info?.status ?: downloadStatuses[song.id]
+                    status?.let {
                         DownloadBadge(
-                            status = status,
+                            status = it,
+                            kind = info?.kind,
                             modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                         )
                     }
@@ -875,6 +890,7 @@ private fun SongList(
     onFavorite: (Song, Boolean) -> Unit = { _, _ -> },
     onDownload: (Song) -> Unit = {},
     downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
+    downloadInfos: Map<String, com.sofi.music.core.providers.DownloadRepository.DownloadInfo> = emptyMap(),
 ) {
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
@@ -918,6 +934,12 @@ private fun SongList(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                val info = downloadInfos[song.id]
+                DownloadBadge(
+                    status = info?.status ?: downloadStatuses[song.id],
+                    kind = info?.kind,
+                )
+                Spacer(Modifier.width(4.dp))
                 // Corazón (favorito) y menú de tres puntos, igual que en la lista de álbumes.
                 IconButton(onClick = { onFavorite(song, !song.isFavorite) }) {
                     Icon(

@@ -36,6 +36,7 @@ class PlaylistsViewModel @Inject constructor(
 
     // P0-53: offline badge in the playlist's song rows.
     val downloadStatuses = downloads.downloadStatuses
+    val downloadInfos = downloads.downloadInfos
 
     /** V1.1-2: share the playlist as text (name + numbered songs). */
     fun sharePlaylist(playlist: Playlist) {

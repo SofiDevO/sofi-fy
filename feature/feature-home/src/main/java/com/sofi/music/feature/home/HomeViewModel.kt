@@ -50,6 +50,7 @@ class HomeViewModel @Inject constructor(
 
     // P0-53: offline availability for song rows / album covers.
     val downloadStatuses = downloads.downloadStatuses
+    val downloadInfos = downloads.downloadInfos
     val downloadedAlbumIds = downloads.downloadedAlbumIds
 
     val recentlyAdded = repository.observeRecentlyAdded(limit = 12)
