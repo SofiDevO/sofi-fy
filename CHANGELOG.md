@@ -4,6 +4,18 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.18 — 2026-11-29
+
+- **Badges diferenciados PERMANENT/CACHE.** Canciones en caché inteligente muestran ⚡ ámbar;
+  las permanentes muestran ✓ verde. Aplicado en Home, Library y Playlists.
+- **Fix filtros Downloads.** Los chips Todo/Descargas/Caché ya no se atoran (estado con `remember`).
+- **Fix icono duplicado.** PERMANENT usa `DownloadDone`, CACHE usa `Bolt` — antes ambos eran rayo.
+- **Gap badge/duración.** Espacio añadido entre el badge y el tiempo de la canción.
+- **Error Snackbar visible.** Padding inferior para que no quede oculto por el mini-player/menú.
+- **D1: Gestión desde Settings.** Fila «Gestionar descargas» con chevron → pantalla Descargas.
+- **D2: Botón dinámico de álbum.** NONE → «Descargar»; PARTIAL → «Descargar (x/y)»;
+  FULL → ✓ con confirmación para eliminar la copia local (`removeAlbum`).
+
 ## v1.2.17 — 2026-11-29
 
 - **Fase A · Descargas separadas (permanente vs caché).** `DownloadsScreen` gana
