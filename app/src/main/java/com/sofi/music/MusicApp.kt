@@ -337,6 +337,7 @@ fun MusicApp(
                         onOpenHomeLayout = { navController.navigate(Routes.HOME_LAYOUT) },
                         onAddServer = { navController.navigate(Routes.ADD_MUSIC) },
                         onOpenLicenses = { navController.navigate(Routes.LICENSES) },
+                        onOpenDownloads = { navController.navigate(Routes.DOWNLOADS) },
                     )
                 }
 

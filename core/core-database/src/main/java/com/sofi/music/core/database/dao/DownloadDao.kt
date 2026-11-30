@@ -25,6 +25,9 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE status = 'COMPLETED'")
     suspend fun completed(): List<DownloadEntity>
 
+    @Query("SELECT * FROM downloads WHERE albumId = :albumId")
+    suspend fun byAlbum(albumId: String): List<DownloadEntity>
+
     @Query("SELECT COUNT(*) FROM downloads WHERE albumId = :albumId")
     suspend fun countForAlbum(albumId: String): Int
 

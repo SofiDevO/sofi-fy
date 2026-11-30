@@ -27,6 +27,8 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
@@ -36,7 +38,9 @@ import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,6 +88,8 @@ fun AlbumDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
+    val downloadedCount by viewModel.downloadedCount.collectAsStateWithLifecycle()
     // P0-50: multi-disc albums render one section per disc ("Disco 1", "Disco 2"…).
     val discGroups = remember(songs) {
         songs.groupBy { it.discNumber ?: 1 }.toSortedMap()
@@ -99,6 +105,7 @@ fun AlbumDetailScreen(
     // P0-27: playlist pickers + cover long-press menu.
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     var showCoverMenu by remember { mutableStateOf(false) }
+    var showRemoveDownloadConfirm by remember { mutableStateOf(false) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
     var addAlbumTarget by remember { mutableStateOf(false) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
@@ -238,12 +245,28 @@ fun AlbumDetailScreen(
                             onClick = { viewModel.shufflePlay() },
                             size = 36,
                         )
-                        GlassIconButton(
-                            icon = Icons.Default.Download,
-                            contentDescription = "Download album",
-                            onClick = onDownloadAlbum,
-                            size = 36,
-                        )
+                        // D2: dynamic download button based on state
+                        when (downloadState) {
+                            AlbumDownloadState.FULL -> GlassIconButton(
+                                icon = Icons.Default.DownloadDone,
+                                contentDescription = "Album downloaded - tap to remove",
+                                onClick = { showRemoveDownloadConfirm = true },
+                                size = 36,
+                                filled = true,
+                            )
+                            AlbumDownloadState.PARTIAL -> GlassIconButton(
+                                icon = Icons.Default.Download,
+                                contentDescription = "Download missing tracks ($downloadedCount/${songs.size})",
+                                onClick = onDownloadAlbum,
+                                size = 36,
+                            )
+                            AlbumDownloadState.NONE -> GlassIconButton(
+                                icon = Icons.Default.Download,
+                                contentDescription = "Download album",
+                                onClick = onDownloadAlbum,
+                                size = 36,
+                            )
+                        }
                         GlassIconButton(
                             icon = if (album.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Favorite",

@@ -77,6 +77,7 @@ fun SettingsScreen(
     onOpenHomeLayout: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
     onAddServer: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -622,6 +623,21 @@ fun SettingsScreen(
                         TextButton(onClick = viewModel::clearCache) {
                             Text("Clear cache", color = accent)
                         }
+                    }
+
+                    Spacer(Modifier.size(12.dp))
+                    // D1: entry point to the downloads manager
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenDownloads)
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Gestionar descargas", color = accent, modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                     }
                 }
             }

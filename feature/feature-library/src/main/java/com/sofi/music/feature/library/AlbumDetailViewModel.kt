@@ -7,6 +7,9 @@ import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
+import com.sofi.music.core.providers.DownloadRepository
+import com.sofi.music.core.model.DownloadKind
+import com.sofi.music.core.model.DownloadStatus
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.ui.color.ArtworkColorExtractor
 import com.sofi.music.core.ui.color.DynamicAccentState
@@ -22,6 +25,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** D2: download state of the album for the dynamic button. */
+enum class AlbumDownloadState { NONE, PARTIAL, FULL }
+
 data class AlbumDetailState(
     val album: Album? = null,
 )
@@ -34,6 +40,7 @@ class AlbumDetailViewModel @Inject constructor(
     private val controller: com.sofi.music.core.media.PlaybackController,
     private val extractor: ArtworkColorExtractor,
     private val accentState: DynamicAccentState,
+    private val downloads: DownloadRepository,
 ) : ViewModel() {
 
     private val albumId: String = savedStateHandle["albumId"] ?: error("albumId required")
@@ -58,6 +65,48 @@ class AlbumDetailViewModel @Inject constructor(
 
     /** P0-31: current track from the player, used for the active-row indicator. */
     val nowPlaying: StateFlow<PlayableTrack?> = controller.nowPlaying
+
+    // ---------- D2: dynamic download button ----------
+
+    /** D2: NONE = nothing downloaded, PARTIAL = some tracks, FULL = all tracks permanent. */
+    val downloadState: StateFlow<AlbumDownloadState> = combine(
+        songs,
+        downloads.downloadStatuses,
+    ) { trackList, statuses ->
+        if (trackList.isEmpty()) return@combine AlbumDownloadState.NONE
+        val permanentIds = statuses.filter { it.value == DownloadStatus.COMPLETED }.keys
+        val downloadedCount = trackList.count { it.id in permanentIds }
+        when {
+            downloadedCount == 0 -> AlbumDownloadState.NONE
+            downloadedCount == trackList.size -> AlbumDownloadState.FULL
+            else -> AlbumDownloadState.PARTIAL
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlbumDownloadState.NONE)
+
+    /** D2: number of permanently downloaded tracks (for "Descargar (x/y)" label). */
+    val downloadedCount: StateFlow<Int> = combine(
+        songs,
+        downloads.downloadStatuses,
+    ) { trackList, statuses ->
+        val permanentIds = statuses.filter { it.value == DownloadStatus.COMPLETED }.keys
+        trackList.count { it.id in permanentIds }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** D2: download the album (or only the missing tracks when partial). */
+    fun downloadAlbum() {
+        viewModelScope.launch {
+            val trackList = songs.value
+            if (trackList.isEmpty()) return@launch
+            downloads.enqueuePermanent(trackList, downloads.defaultFormat())
+        }
+    }
+
+    /** D2: remove every permanent local copy of this album (server untouched). */
+    fun removeAlbumDownload() {
+        viewModelScope.launch {
+            downloads.removeAlbum(albumId)
+        }
+    }
 
     /**
      * P0-67: suggested albums from OTHER artists sharing this album's genre.

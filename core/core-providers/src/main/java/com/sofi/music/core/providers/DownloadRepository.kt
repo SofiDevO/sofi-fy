@@ -203,6 +203,20 @@ class DownloadRepository @Inject constructor(
         downloadDao.delete(songId)
     }
 
+    /**
+     * D2: removes every local copy of an album (permanent + cache).
+     * Returns the number of songs removed. Never touches the server.
+     */
+    suspend fun removeAlbum(albumId: String): Int {
+        val rows = downloadDao.byAlbum(albumId)
+        for (row in rows) {
+            workManager.cancelUniqueWork(W.UNIQUE_PREFIX + row.songId)
+            deleteFileOf(row.songId)
+            downloadDao.delete(row.songId)
+        }
+        return rows.size
+    }
+
     private fun schedule(songId: String, format: String) {
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setConstraints(
