@@ -69,7 +69,7 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             playerHolder.position
-                .sample(10_000)
+                .sample(5_000)
                 .collect { WidgetRefresher.request(this@MusicApplication) }
         }
     }

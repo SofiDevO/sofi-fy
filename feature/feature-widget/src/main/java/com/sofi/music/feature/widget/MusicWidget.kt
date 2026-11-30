@@ -125,7 +125,7 @@ class MusicWidget : GlanceAppWidget() {
         // Fondo oscuro translúcido FIJO (como Huawei Music): sin acento
         // dinámico, sin bitmap de degradado, sin cálculo de color. Un único
         // ColorProvider en el Parcel → el launcher lo aplica al instante.
-        val artwork = ArtworkCache.artwork(url, artPx(72, density), 8f * density)
+        val artwork = ArtworkCache.artworkOrLoad(url, artPx(72, density), 8f * density, context)
 
         val showArtwork = WidgetPrefs.showArtwork(context)
         val showControls = WidgetPrefs.showControls(context)
@@ -309,6 +309,33 @@ object WidgetRefresher {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val gate = Mutex()
     private val dirty = AtomicBoolean(false)
+    private val lastRepaintAt = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /**
+     * Force an immediate repaint bypassing coalescing. Used by play/pause
+     * where the optimistic state must be visible instantly.
+     */
+    fun forceRepaint(context: Context) {
+        val app = context.applicationContext
+        scope.launch {
+            // Don't wait for gate: do a direct update.
+            runCatching {
+                val holder = EntryPointAccessors
+                    .fromApplication(app, WidgetEntryPoint::class.java)
+                    .playerHolder()
+                val live = holder.nowPlaying.value
+                if (live != null) WidgetLastTrack.save(app, live)
+                val url = live?.coverArtUrl ?: WidgetLastTrack.load(app)?.coverArtUrl
+                ArtworkCache.ensureInBackground(url, app)
+                val manager = GlanceAppWidgetManager(app)
+                val ids = manager.getGlanceIds(MusicWidget::class.java)
+                ids.forEach { id ->
+                    runCatching { MusicWidget().update(app, id) }
+                }
+                runCatching { MusicWidget().updateAll(app) }
+            }.onFailure { Log.w(TAG, "forceRepaint failed", it) }
+        }
+    }
 
     /**
      * Repinta directo (sin delay) pero serializado: si llegan más peticiones
@@ -358,6 +385,20 @@ private object ArtworkCache {
     private fun key(url: String) = coverArtCacheKey(url)
 
     fun peek(url: String?): Bitmap? = url?.let { bitmaps.get(key(it)) }
+
+    /**
+     * Synchronous artwork load for provideGlance. If not cached, triggers an
+     * async load and returns the placeholder for this render pass. The next
+     * repaint (triggered by the load completion) will show the real artwork.
+     */
+    fun artworkOrLoad(url: String?, sizePx: Int, radiusPx: Float, context: Context): Bitmap? {
+        if (url.isNullOrBlank()) return artwork(url, sizePx, radiusPx)
+        val cached = peek(url)
+        if (cached != null) return artwork(url, sizePx, radiusPx)
+        // Trigger async load; this render uses placeholder.
+        ensureInBackground(url, context)
+        return artwork(url, sizePx, radiusPx)
+    }
 
     /** Siempre devuelve un bitmap: real o placeholder. El layout nunca cambia. */
     fun artwork(url: String?, sizePx: Int, radiusPx: Float): Bitmap? {
@@ -524,7 +565,12 @@ class PlayPauseAction : ActionCallback {
             withPlayer(context) { holder ->
                 holder.togglePlayPause() // _isPlaying optimista
             }
-            repaint(context, glanceId)
+            // Force immediate repaint: don't wait for WidgetRefresher coalescing.
+            // The optimistic _isPlaying is already set; repaint reads it directly.
+            runCatching { MusicWidget().update(context, glanceId) }
+                .onFailure { Log.e(TAG, "play/pause update(id) failed", it) }
+            runCatching { MusicWidget().updateAll(context) }
+                .onFailure { Log.e(TAG, "play/pause updateAll failed", it) }
         }.onFailure { Log.e(TAG, "play/pause action failed", it) }
     }
 }
@@ -536,7 +582,7 @@ class NextAction : ActionCallback {
                 holder.seekToNext()
                 if (!holder.isPlaying.value) holder.play()
             }
-            repaint(context, glanceId)
+            WidgetRefresher.forceRepaint(context)
         }.onFailure { Log.e(TAG, "next action failed", it) }
     }
 }
@@ -548,7 +594,7 @@ class PreviousAction : ActionCallback {
                 holder.seekToPrevious()
                 if (!holder.isPlaying.value) holder.play()
             }
-            repaint(context, glanceId)
+            WidgetRefresher.forceRepaint(context)
         }.onFailure { Log.e(TAG, "previous action failed", it) }
     }
 }

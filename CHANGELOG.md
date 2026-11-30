@@ -4,6 +4,17 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.21 — 2026-11-30
+
+- **Fase F · Widget: fixes de actualización.** Mejoras针对 los 4 síntomas históricos:
+  - **Play/pause responde al instante:** `PlayPaintAction` fuerza `update(id)+updateAll`
+    directo sin pasar por el coalescer de `WidgetRefresher`.
+  - **Siguiente/anterior inmediatos:** `NextAction`/`PreviousAction` usan
+    `WidgetRefresher.forceRepaint()` para repintar sin espera.
+  - **Carátula sin pegamento:** `ArtworkCache.artworkOrLoad()` carga síncrona la
+    primera vez (placeholder + carga async + repintado posterior).
+  - **Progreso más fluido:** muestreo de posición reducido de 10 s a 5 s.
+
 ## v1.2.20 — 2026-11-30
 
 - **Fase E · Guardas offline.** Todas las operaciones de red fallan rápido y limpio en
