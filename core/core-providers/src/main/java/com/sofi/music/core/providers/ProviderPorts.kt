@@ -23,6 +23,7 @@ class ProviderStreamResolver @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val downloadRepository: DownloadRepository,
     private val settingsStore: SettingsStore,
+    private val offlineMode: OfflineModeManager,
 ) : StreamUrlResolver {
 
     /**
@@ -35,6 +36,11 @@ class ProviderStreamResolver @Inject constructor(
     override suspend fun resolve(songId: String, positionMs: Long): Resolution {
         // Offline-first: any completed local copy wins.
         downloadRepository.localFileUri(songId)?.let { return Resolution.Direct(it) }
+
+        // Fase E: no local copy + offline → clear failure instead of a timeout.
+        if (offlineMode.isOfflineNow()) {
+            return Resolution.Failure("Sin conexión y sin copia local")
+        }
 
         val song = libraryRepository.getSong(songId)
             ?: return Resolution.Failure("Unknown track: $songId")

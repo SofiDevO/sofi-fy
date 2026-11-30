@@ -193,6 +193,11 @@ class SettingsViewModel @Inject constructor(
      * que se redescargen. Feedback por [syncStatus]; degradación limpia.
      */
     fun synchronize() = viewModelScope.launch {
+        // Fase E: no sync while offline.
+        if (offlineMode.isOfflineNow()) {
+            _syncStatus.value = SyncStatus.Failed
+            return@launch
+        }
         if (_syncStatus.value == SyncStatus.Syncing) return@launch
         _syncStatus.value = SyncStatus.Syncing
         val ok = runCatching {

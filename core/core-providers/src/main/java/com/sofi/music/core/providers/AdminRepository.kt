@@ -31,6 +31,7 @@ class AdminRepository @Inject constructor(
     private val providerManager: ProviderManager,
     private val playbackController: PlaybackController,
     private val settings: SettingsStore,
+    private val offlineMode: OfflineModeManager,
 ) {
     data class AdminState(
         val serverInfo: ServerInfo? = null,
@@ -53,6 +54,11 @@ class AdminRepository @Inject constructor(
 
     /** Load everything Settings shows. Errors are reported but not fatal. */
     suspend fun refresh() = withContext(Dispatchers.IO) {
+        // Fase E: no server calls while offline.
+        if (offlineMode.isOfflineNow()) {
+            _state.value = _state.value.copy(status = "Sin conexión")
+            return@withContext
+        }
         _state.value = _state.value.copy(busy = true, status = null)
         val instance = activeServer()
         if (instance == null) {
@@ -77,6 +83,11 @@ class AdminRepository @Inject constructor(
     }
 
     suspend fun startScan() = withContext(Dispatchers.IO) {
+        // Fase E: no scan while offline.
+        if (offlineMode.isOfflineNow()) {
+            _state.value = _state.value.copy(status = "Sin conexión")
+            return@withContext
+        }
         val instance = activeServer() ?: return@withContext noServer()
         _state.value = _state.value.copy(busy = true, status = "Escaneando…")
         when (val result = instance.startScan()) {

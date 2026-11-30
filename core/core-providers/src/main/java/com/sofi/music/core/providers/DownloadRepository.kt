@@ -45,6 +45,7 @@ class DownloadRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val downloadDao: DownloadDao,
     private val settingsStore: SettingsStore,
+    private val offlineMode: OfflineModeManager,
 ) {
     private val workManager: WorkManager by lazy { WorkManager.getInstance(context) }
 
@@ -119,6 +120,8 @@ class DownloadRepository @Inject constructor(
     suspend fun cacheAfterPlay(song: Song) {
         if (song.providerId == ProviderType.LOCAL.name) return
         if (cacheLimitBytes() <= 0L) return
+        // Fase E: no ghost PENDING rows while offline.
+        if (offlineMode.isOfflineNow()) return
         val existing = downloadDao.byId(song.id)
         if (existing != null && existing.status in setOf(
                 DownloadStatus.COMPLETED.name,

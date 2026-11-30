@@ -32,6 +32,7 @@ import javax.inject.Singleton
 @Singleton
 class LyricsRepository @Inject constructor(
     private val providerManager: ProviderManager,
+    private val offlineMode: OfflineModeManager,
     private val lyricsDao: LyricsDao,
 ) {
     companion object {
@@ -68,6 +69,11 @@ class LyricsRepository @Inject constructor(
                 }
             }
             runCatching { lyricsDao.delete(songId) }
+        }
+
+        // Fase E: cached lyrics work offline; uncached ones fail fast.
+        if (offlineMode.isOfflineNow()) {
+            return Result.Error(java.io.IOException("Sin conexión"))
         }
 
         val pending = CompletableDeferred<Result<Lyrics>>()

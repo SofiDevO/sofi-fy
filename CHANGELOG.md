@@ -4,6 +4,19 @@ Cliente de música autoalojada (Subsonic / Navidrome / Jellyfin / local).
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.20 — 2026-11-30
+
+- **Fase E · Guardas offline.** Todas las operaciones de red fallan rápido y limpio en
+  modo offline en lugar de esperar timeouts:
+  - **Reproducción:** sin copia local + offline → `Resolution.Failure("Sin conexión y sin copia
+    local")` en vez de un toque muerto.
+  - **Sync:** `syncProvider`/`syncAll` y el botón «Sincronizar» de Settings devuelven
+    «Sin conexión» inmediato.
+  - **Administración:** `refresh()` y `startScan()` no llaman al servidor offline.
+  - **Letras:** las cacheadas siguen funcionando; las no cacheadas fallan rápido.
+  - **Caché automática:** `cacheAfterPlay` no crea filas `PENDING` fantasma offline.
+  - **Scrobble/reportes:** no-ops offline.
+
 ## v1.2.19 — 2026-11-30
 
 - **Fase D · Switch de modo offline en Settings.** Nueva sección «Conexión» antes de
