@@ -70,6 +70,7 @@ import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.providers.stripHtmlTags
 import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.ui.components.DownloadBadge
 
 /**
  * P1-14: album detail with the WHOLE page scrollable (header + tracks +
@@ -90,6 +91,7 @@ fun AlbumDetailScreen(
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val downloadedCount by viewModel.downloadedCount.collectAsStateWithLifecycle()
+    val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
     // P0-50: multi-disc albums render one section per disc ("Disco 1", "Disco 2"…).
     val discGroups = remember(songs) {
         songs.groupBy { it.discNumber ?: 1 }.toSortedMap()
@@ -105,7 +107,7 @@ fun AlbumDetailScreen(
     // P0-27: playlist pickers + cover long-press menu.
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     var showCoverMenu by remember { mutableStateOf(false) }
-    var showRemoveDownloadConfirm by remember { mutableStateOf(false) }
+
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
     var addAlbumTarget by remember { mutableStateOf(false) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
@@ -247,10 +249,17 @@ fun AlbumDetailScreen(
                         )
                         // D2: dynamic download button based on state
                         when (downloadState) {
+                            AlbumDownloadState.DOWNLOADING -> GlassIconButton(
+                                icon = Icons.Default.Download,
+                                contentDescription = "Descargando álbum",
+                                onClick = onDownloadAlbum,
+                                size = 36,
+                                loading = true,
+                            )
                             AlbumDownloadState.FULL -> GlassIconButton(
                                 icon = Icons.Default.DownloadDone,
-                                contentDescription = "Album downloaded - tap to remove",
-                                onClick = { showRemoveDownloadConfirm = true },
+                                contentDescription = "Álbum descargado · tocar para eliminar la descarga",
+                                onClick = onDownloadAlbum,
                                 size = 36,
                                 filled = true,
                             )
@@ -307,6 +316,7 @@ fun AlbumDetailScreen(
                         song = song,
                         number = song.trackNumber?.toString() ?: "${index + 1}",
                         isCurrent = nowPlaying?.trackId == song.id,
+                        downloadInfo = downloadInfos[song.id],
                         onPlay = { viewModel.playAt(index) },
                         onFavorite = { viewModel.toggleSongFavorite(song.id) },
                         onActions = { actionSong = song },
@@ -323,6 +333,7 @@ fun AlbumDetailScreen(
                             // Numbering restarts per disc, like Symfonium.
                             number = song.trackNumber?.toString() ?: "${index + 1}",
                             isCurrent = nowPlaying?.trackId == song.id,
+                            downloadInfo = downloadInfos[song.id],
                             onPlay = { viewModel.playAt(songs.indexOf(song)) },
                             onFavorite = { viewModel.toggleSongFavorite(song.id) },
                             onActions = { actionSong = song },
@@ -472,7 +483,11 @@ fun AlbumDetailScreen(
                     addSongTarget = song
                     actionSong = null
                 },
-                SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song.id) },
+                SheetAction(
+                    if (downloadInfos[song.id]?.kind == com.sofi.music.core.model.DownloadKind.PERMANENT)
+                        "Eliminar descarga" else "Descargar",
+                    Icons.Default.Download,
+                ) { onDownloadSong(song.id) },
                 SheetAction("Iniciar radio", Icons.Default.Radio) {
                     actionSong = null
                     radioScope.launch {
@@ -512,7 +527,10 @@ fun AlbumDetailScreen(
                     showCoverMenu = false
                     addAlbumTarget = true
                 },
-                SheetAction("Descargar álbum", Icons.Default.Download) {
+                SheetAction(
+                    if (downloadState == AlbumDownloadState.FULL) "Eliminar descarga" else "Descargar álbum",
+                    Icons.Default.Download,
+                ) {
                     showCoverMenu = false
                     onDownloadAlbum()
                 },
@@ -691,6 +709,7 @@ private fun AlbumTrackRow(
     song: Song,
     number: String,
     isCurrent: Boolean,
+    downloadInfo: com.sofi.music.core.providers.DownloadRepository.DownloadInfo?,
     onPlay: () -> Unit,
     onFavorite: () -> Unit,
     onActions: () -> Unit,
@@ -731,6 +750,9 @@ private fun AlbumTrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            downloadInfo?.let { info ->
+                DownloadBadge(status = info.status, kind = info.kind)
+            }
         }
         GlassIconButton(
             icon = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,

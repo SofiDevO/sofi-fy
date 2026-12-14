@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,9 +109,16 @@ fun MusicApp(
     val currentDestination = backStackEntry?.destination
 
     val topLevelRoutes = TopLevelDestination.entries.map { it.route }.toSet()
-    val showBottomBar = currentDestination?.hierarchy?.any {
-        it.route in topLevelRoutes
-    } == true
+    val activeTopLevelRoute = currentDestination?.hierarchy?.firstNotNullOfOrNull { destination ->
+        destination.route?.takeIf { it in topLevelRoutes }
+    }
+    var selectedTopLevelRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
+    LaunchedEffect(activeTopLevelRoute) {
+        activeTopLevelRoute?.let { selectedTopLevelRoute = it }
+    }
+    val currentRoute = currentDestination?.route.orEmpty()
+    val showDetailBottomBar = currentRoute.startsWith("album/") || currentRoute.startsWith("artist/")
+    val showBottomBar = activeTopLevelRoute != null || showDetailBottomBar
 
     val nowPlaying by holder.nowPlaying.collectAsStateWithLifecycle()
     val isPlaying by holder.isPlaying.collectAsStateWithLifecycle()
@@ -365,9 +373,7 @@ fun MusicApp(
                     }
                     if (showBottomBar) {
                         GlassBottomBar(
-                            currentRoute = currentDestination?.hierarchy
-                                ?.first { dest -> topLevelRoutes.contains(dest.route) }
-                                ?.route,
+                            currentRoute = activeTopLevelRoute ?: selectedTopLevelRoute,
                             onNavigate = { route -> navigateTab(navController, route) },
                         )
                     }

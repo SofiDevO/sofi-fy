@@ -206,6 +206,34 @@ class DownloadRepository @Inject constructor(
         downloadDao.delete(songId)
     }
 
+    suspend fun hasDownload(songId: String): Boolean {
+        val entity = downloadDao.byId(songId) ?: return false
+        return entity.kind == DownloadKind.PERMANENT.name &&
+            entity.status in setOf(
+                DownloadStatus.COMPLETED.name,
+                DownloadStatus.PENDING.name,
+                DownloadStatus.DOWNLOADING.name,
+            )
+    }
+
+    suspend fun hasAnyDownload(songIds: List<String>): Boolean =
+        songIds.any { hasDownload(it) }
+
+    suspend fun hasAllDownloads(songIds: List<String>): Boolean =
+        songIds.isNotEmpty() && songIds.all { hasDownload(it) }
+
+    suspend fun removeMany(songIds: Collection<String>): Int {
+        var removed = 0
+        songIds.distinct().forEach { songId ->
+            val entity = downloadDao.byId(songId) ?: return@forEach
+            if (entity.kind == DownloadKind.PERMANENT.name) {
+                remove(songId)
+                removed++
+            }
+        }
+        return removed
+    }
+
     /**
      * D2: removes every local copy of an album (permanent + cache).
      * Returns the number of songs removed. Never touches the server.

@@ -54,9 +54,8 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
         // v1.1.4: warm the lyrics cache for the active song so the sheet opens
         // from memory/disk instead of waiting for a server round-trip.
         lyricsPrefetcher.start()
-        // Un único refrescador coalescente: estado + progreso + acciones + fin
-        // de descarga de carátula pasan todos por WidgetRefresher, evitando
-        // sesiones de Glance que se cancelan entre sí (renders a los 30/50 s).
+        // El proveedor nativo RemoteViews pinta estado, acciones, progreso y
+        // carátulas con una sola ruta de actualización del AppWidgetManager.
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             combine(
                 playerHolder.nowPlaying,

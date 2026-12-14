@@ -3,16 +3,17 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
-    android:background="@drawable/widget_bg_rounded"
+    android:gravity="center_vertical"
     android:padding="6dp"
-    android:gravity="center_vertical">
+    android:background="@drawable/widget_bg_rounded">
 
     <ImageView
         android:id="@+id/widget_artwork"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:scaleType="centerCrop"
-        android:src="@drawable/ic_widget_note" />
+        android:src="@drawable/ic_widget_note"
+        android:contentDescription="Carátula" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -20,7 +21,7 @@
         android:layout_weight="1"
         android:orientation="vertical"
         android:layout_marginStart="8dp"
-        android:layout_marginEnd="4dp">
+        android:layout_marginEnd="5dp">
 
         <TextView
             android:id="@+id/widget_title"
@@ -37,17 +38,27 @@
             android:id="@+id/widget_artist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#AAAAAA"
+            android:textColor="#C4C8D0"
             android:textSize="12sp"
             android:maxLines="1"
-            android:ellipsize="end"
-            android:text="" />
+            android:ellipsize="end" />
+
+        <ProgressBar
+            android:id="@+id/widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_marginTop="5dp"
+            android:max="100"
+            android:progress="0"
+            android:progressTint="#FFFFFFFF"
+            android:progressBackgroundTint="#55FFFFFF" />
     </LinearLayout>
 
     <ImageButton
         android:id="@+id/widget_prev"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="40dp"
+        android:layout_height="44dp"
         android:background="@drawable/widget_button_bg"
         android:src="@drawable/ic_widget_prev"
         android:scaleType="centerInside"
@@ -55,17 +66,17 @@
 
     <ImageButton
         android:id="@+id/widget_play_pause"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="44dp"
+        android:layout_height="48dp"
         android:background="@drawable/widget_button_bg"
         android:src="@drawable/ic_widget_play"
         android:scaleType="centerInside"
-        android:contentDescription="Play/Pausa" />
+        android:contentDescription="Reproducir o pausar" />
 
     <ImageButton
         android:id="@+id/widget_next"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="40dp"
+        android:layout_height="44dp"
         android:background="@drawable/widget_button_bg"
         android:src="@drawable/ic_widget_next"
         android:scaleType="centerInside"
@@ -73,10 +84,10 @@
 
     <ImageButton
         android:id="@+id/widget_favorite"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="40dp"
+        android:layout_height="44dp"
         android:background="@drawable/widget_button_bg"
         android:src="@drawable/ic_widget_heart_outline"
         android:scaleType="centerInside"
-        android:contentDescription="Favorito" />
+        android:contentDescription="Marcar como favorita" />
 </LinearLayout>

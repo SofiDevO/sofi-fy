@@ -10,6 +10,8 @@ import androidx.work.WorkManager
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.database.dao.PlaylistDao
+import com.sofi.music.core.database.dao.DownloadedPlaylistDao
+import com.sofi.music.core.database.entity.DownloadedPlaylistEntity
 import com.sofi.music.core.database.entity.PlaylistEntity
 import com.sofi.music.core.database.entity.PlaylistSongEntity
 import com.sofi.music.core.database.entity.SyncQueueEntry
@@ -19,6 +21,7 @@ import com.sofi.music.core.database.mapper.toEntity
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.SyncState
+import com.sofi.music.core.model.AudioFormat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -43,7 +46,9 @@ import javax.inject.Singleton
 class PlaylistRepository @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val dao: PlaylistDao,
+    private val downloadedPlaylistDao: DownloadedPlaylistDao,
     private val libraryDao: LibraryDao,
+    private val downloadRepository: DownloadRepository,
     private val providerManager: ProviderManager,
     private val offlineGate: OfflineGate,
     private val offlineMode: OfflineModeManager,
@@ -112,6 +117,27 @@ class PlaylistRepository @Inject constructor(
     val pendingSyncCount: Flow<Int> = dao.observePendingCount()
     val failedSyncCount: Flow<Int> = dao.observeFailedCount()
 
+    /** Playlists configured to automatically download future additions. */
+    fun observeDownloadedPlaylistIds(): Flow<Set<String>> =
+        downloadedPlaylistDao.observePlaylistIds().map { it.toSet() }
+
+    suspend fun isDownloadTracked(playlistId: String): Boolean =
+        downloadedPlaylistDao.get(playlistId) != null
+
+    suspend fun trackDownloadedPlaylist(playlistId: String, format: AudioFormat) {
+        downloadedPlaylistDao.upsert(
+            DownloadedPlaylistEntity(
+                playlistId = playlistId,
+                format = format.name,
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    suspend fun untrackDownloadedPlaylist(playlistId: String) {
+        downloadedPlaylistDao.delete(playlistId)
+    }
+
     // ---------- Remote refresh ----------
 
     /**
@@ -177,6 +203,7 @@ class PlaylistRepository @Inject constructor(
                             ),
                         )
                         if (songs != null) {
+                            val previousSongIds = dao.getPlaylistSongs(localId).map { it.id }.toSet()
                             dao.replaceCrossings(
                                 localId,
                                 songs.mapIndexed { index, song ->
@@ -184,6 +211,10 @@ class PlaylistRepository @Inject constructor(
                                 },
                             )
                             dao.updateStats(localId, songs.size, songs.sumOf { it.duration }, now)
+                            enqueueNewDownloadedPlaylistSongs(
+                                localId,
+                                songs.filterNot { it.id in previousSongIds },
+                            )
                         }
                         imported++
                     }
@@ -195,7 +226,10 @@ class PlaylistRepository @Inject constructor(
                         dao.getServerPlaylistsByProvider(registered.provider.id)
                             .filter { it.syncState == SyncState.SYNCED.name }
                             .filter { it.remoteId != null && it.remoteId !in remoteParts }
-                            .forEach { dao.deletePlaylistCascade(it.id) }
+                            .forEach {
+                                dao.deletePlaylistCascade(it.id)
+                                downloadedPlaylistDao.delete(it.id)
+                            }
                     }
                 }
                 else -> Unit
@@ -289,6 +323,7 @@ class PlaylistRepository @Inject constructor(
             }
         }
         dao.deletePlaylistCascade(playlistId)
+        downloadedPlaylistDao.delete(playlistId)
     }
 
     /** Manual retry from the sync indicator. Exhausted entries are re-armed. */
@@ -303,6 +338,7 @@ class PlaylistRepository @Inject constructor(
 
     private suspend fun rewriteSongs(playlistId: String, desiredIds: List<String>) {
         val entity = dao.getPlaylist(playlistId) ?: return
+        val previousSongIds = dao.getPlaylistSongs(playlistId).map { it.id }.toSet()
         val resolved = desiredIds.mapNotNull { libraryDao.getSong(it) }
         val now = System.currentTimeMillis()
         dao.replaceCrossings(
@@ -312,6 +348,10 @@ class PlaylistRepository @Inject constructor(
             },
         )
         dao.updateStats(playlistId, resolved.size, resolved.sumOf { it.duration }, now)
+        enqueueNewDownloadedPlaylistSongs(
+            playlistId,
+            resolved.filterNot { it.id in previousSongIds }.map { it.toDomain() },
+        )
         if (!entity.isLocalOnly) {
             dao.setSyncState(playlistId, SyncState.PENDING_SYNC.name)
             enqueue(
@@ -321,6 +361,17 @@ class PlaylistRepository @Inject constructor(
             )
             scheduleSync()
         }
+    }
+
+    private suspend fun enqueueNewDownloadedPlaylistSongs(
+        playlistId: String,
+        songs: List<com.sofi.music.core.model.Song>,
+    ) {
+        if (songs.isEmpty()) return
+        val tracked = downloadedPlaylistDao.get(playlistId) ?: return
+        val format = runCatching { AudioFormat.valueOf(tracked.format) }
+            .getOrDefault(AudioFormat.OPUS)
+        downloadRepository.enqueuePermanent(songs, format)
     }
 
     /**

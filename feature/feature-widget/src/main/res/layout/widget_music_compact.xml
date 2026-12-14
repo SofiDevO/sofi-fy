@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:padding="5dp"
+    android:background="@drawable/widget_bg_rounded">
+
+    <ImageView
+        android:id="@+id/widget_artwork"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:scaleType="centerCrop"
+        android:src="@drawable/ic_widget_note"
+        android:contentDescription="Carátula" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:layout_marginStart="7dp"
+        android:layout_marginEnd="3dp">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="Nada reproduciendo" />
+
+        <TextView
+            android:id="@+id/widget_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#C4C8D0"
+            android:textSize="10sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <ProgressBar
+            android:id="@+id/widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginTop="3dp"
+            android:max="100"
+            android:progress="0"
+            android:progressTint="#FFFFFFFF"
+            android:progressBackgroundTint="#55FFFFFF"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/widget_prev"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:visibility="gone"
+        android:contentDescription="Anterior" />
+
+    <ImageButton
+        android:id="@+id/widget_play_pause"
+        android:layout_width="38dp"
+        android:layout_height="42dp"
+        android:background="@drawable/widget_button_bg"
+        android:src="@drawable/ic_widget_play"
+        android:scaleType="centerInside"
+        android:contentDescription="Reproducir o pausar" />
+
+    <ImageButton
+        android:id="@+id/widget_next"
+        android:layout_width="34dp"
+        android:layout_height="40dp"
+        android:background="@drawable/widget_button_bg"
+        android:src="@drawable/ic_widget_next"
+        android:scaleType="centerInside"
+        android:contentDescription="Siguiente" />
+
+    <ImageButton
+        android:id="@+id/widget_favorite"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:visibility="gone"
+        android:contentDescription="Marcar como favorita" />
+</LinearLayout>

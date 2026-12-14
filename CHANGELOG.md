@@ -2,6 +2,17 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.23 — 2026-12-14
+
+- Menú inferior visible también en detalles de álbum y artista.
+- Indicadores de descarga por canción y estado activo en la cabecera de álbum.
+- Las playlists descargadas quedan registradas y descargan canciones que se agreguen después, también tras sincronizar cambios remotos.
+- Descargar de nuevo una canción, álbum o playlist permite quitar sus archivos guardados.
+- Acciones de playlist y descarga reordenadas en el menú contextual del reproductor.
+- Compartir genera una tarjeta con carátula, título y artista, y abre el selector del sistema con permisos de lectura de URI.
+- Widget reimplementado con RemoteViews nativo para un solo flujo de renderizado y controles; agrega diseño compacto, progreso y configuración consistente.
+- Room v7 registra playlists descargadas y migra las que ya tenían todas sus canciones guardadas.
+
 ## v1.2.22 — 2026-11-29
 
 - **Widget 100% AppWidgetManager.** Cambiado de Glance a `AppWidgetManager.updateAppWidget()` directo. Bypass completo del caching de Glance en Huawei.

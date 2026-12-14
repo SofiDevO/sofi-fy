@@ -38,6 +38,7 @@ class ArtistDetailViewModel @Inject constructor(
 
     /** Pista en reproducción, para marcar la canción activa en "Populares". */
     val nowPlaying: StateFlow<com.sofi.music.core.model.PlayableTrack?> = controller.nowPlaying
+    val downloadInfos = downloads.downloadInfos
 
     val artist = repository.observeArtist(artistId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -184,6 +185,8 @@ class ArtistDetailViewModel @Inject constructor(
             val pair = repository.observeAlbumWithSongs(albumId, respectOffline = false).first() ?: return@launch
             val songs = pair.second
             if (songs.isEmpty()) return@launch
+            // Removal lives in album detail, where the download state is shown;
+            // this menu entry always says "Descargar", so never remove here.
             downloads.enqueuePermanent(songs, downloads.defaultFormat())
         }
     }

@@ -2,12 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
+        <activity
+            android:name=".WidgetConfigurationActivity"
+            android:exported="true" />
         <receiver
             android:name=".MusicWidgetReceiver"
             android:exported="false"
             android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS" />
+                <action android:name="com.sofi.music.widget.PLAY_PAUSE" />
+                <action android:name="com.sofi.music.widget.PREV" />
+                <action android:name="com.sofi.music.widget.NEXT" />
+                <action android:name="com.sofi.music.widget.FAVORITE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

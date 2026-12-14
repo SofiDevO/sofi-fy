@@ -30,6 +30,8 @@ data class DownloadSheetState(
     val subtitle: String = "",
     val songIds: List<String> = emptyList(),
     val albumId: String? = null,
+    val playlistId: String? = null,
+    val isRemoval: Boolean = false,
     val format: AudioFormat = AudioFormat.OPUS,
     val destination: DownloadDestination = DownloadDestination.DEVICE,
     val kind: DownloadKind = DownloadKind.PERMANENT,
@@ -64,6 +66,7 @@ class DownloadSheetViewModel @Inject constructor(
     fun openSong(songId: String) {
         viewModelScope.launch {
             val song = libraryRepository.getSong(songId) ?: return@launch
+            val isRemoval = downloadRepository.hasDownload(songId)
             _state.update {
                 it.copy(
                     visible = true,
@@ -71,6 +74,8 @@ class DownloadSheetViewModel @Inject constructor(
                     subtitle = song.artist,
                     songIds = listOf(songId),
                     albumId = song.albumId,
+                    playlistId = null,
+                    isRemoval = isRemoval,
                     format = it.defaultFormat,
                     kind = DownloadKind.PERMANENT,
                     message = null,
@@ -88,6 +93,7 @@ class DownloadSheetViewModel @Inject constructor(
                 _state.update { it.copy(visible = true, message = "Album not cached yet — open it first") }
                 return@launch
             }
+            val isRemoval = downloadRepository.hasAllDownloads(songs.map { it.id })
             _state.update {
                 it.copy(
                     visible = true,
@@ -95,6 +101,8 @@ class DownloadSheetViewModel @Inject constructor(
                     subtitle = "${songs.size} songs · ${artist.ifBlank { songs.first().artist }}",
                     songIds = songs.map { s -> s.id },
                     albumId = albumId,
+                    playlistId = null,
+                    isRemoval = isRemoval,
                     format = it.defaultFormat,
                     kind = DownloadKind.PERMANENT,
                     message = null,
@@ -111,12 +119,16 @@ class DownloadSheetViewModel @Inject constructor(
                 _state.update { it.copy(visible = true, message = "Playlist not cached yet — open it first") }
                 return@launch
             }
+            val isRemoval = playlistRepository.isDownloadTracked(playlistId) ||
+                downloadRepository.hasAllDownloads(songs.map { it.id })
             _state.update {
                 it.copy(
                     visible = true,
                     title = title.ifBlank { "Playlist" },
                     subtitle = "${songs.size} songs",
                     songIds = songs.map { s -> s.id },
+                    playlistId = playlistId,
+                    isRemoval = isRemoval,
                     format = it.defaultFormat,
                     kind = DownloadKind.PERMANENT,
                     message = null,
@@ -136,13 +148,27 @@ class DownloadSheetViewModel @Inject constructor(
         if (s.songIds.isEmpty() || s.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            val songs = s.songIds.mapNotNull { libraryRepository.getSong(it) }
-            val enqueued = downloadRepository.enqueue(songs, s.format, s.destination, s.kind)
+            val resultMessage: String
+            if (s.isRemoval) {
+                val removed = downloadRepository.removeMany(s.songIds)
+                s.playlistId?.let { playlistRepository.untrackDownloadedPlaylist(it) }
+                resultMessage = "Descargas eliminadas: $removed"
+            } else {
+                val songs = s.songIds.mapNotNull { libraryRepository.getSong(it) }
+                val enqueued = downloadRepository.enqueue(songs, s.format, s.destination, s.kind)
+                if (s.playlistId != null && s.kind == DownloadKind.PERMANENT &&
+                    s.destination == DownloadDestination.DEVICE
+                ) {
+                    playlistRepository.trackDownloadedPlaylist(s.playlistId, s.format)
+                }
+                resultMessage = "$enqueued añadidas a Descargas"
+            }
             _state.update {
                 it.copy(
                     busy = false,
                     visible = false,
-                    message = "$enqueued added to downloads",
+                    isRemoval = false,
+                    message = resultMessage,
                 )
             }
         }

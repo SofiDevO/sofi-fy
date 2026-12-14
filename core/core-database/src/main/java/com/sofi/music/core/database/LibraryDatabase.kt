@@ -4,12 +4,14 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sofi.music.core.database.dao.DownloadDao
+import com.sofi.music.core.database.dao.DownloadedPlaylistDao
 import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.database.dao.LyricsDao
 import com.sofi.music.core.database.dao.PlaylistDao
 import com.sofi.music.core.database.entity.AlbumEntity
 import com.sofi.music.core.database.entity.ArtistEntity
 import com.sofi.music.core.database.entity.DownloadEntity
+import com.sofi.music.core.database.entity.DownloadedPlaylistEntity
 import com.sofi.music.core.database.entity.LyricsCacheEntity
 import com.sofi.music.core.database.entity.PlaylistEntity
 import com.sofi.music.core.database.entity.PlaylistSongEntity
@@ -27,16 +29,18 @@ import com.sofi.music.core.database.entity.FollowedArtist
         PlaylistEntity::class,
         PlaylistSongEntity::class,
         DownloadEntity::class,
+        DownloadedPlaylistEntity::class,
         SmartPlaylistEntity::class,
         SyncQueueEntry::class,
         LyricsCacheEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun downloadDao(): DownloadDao
+    abstract fun downloadedPlaylistDao(): DownloadedPlaylistDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun lyricsDao(): LyricsDao
 
@@ -155,6 +159,38 @@ abstract class LibraryDatabase : RoomDatabase() {
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_providerId` ON `followed_artists` (`providerId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_isFavorite` ON `followed_artists` (`isFavorite`)")
+            }
+        }
+
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `downloaded_playlists` (
+                        `playlistId` TEXT NOT NULL PRIMARY KEY,
+                        `format` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                // Recover the previous implicit convention: if every song in a
+                // playlist had a persistent offline row, keep the playlist live.
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO `downloaded_playlists` (`playlistId`, `format`, `createdAt`)
+                    SELECT ps.`playlistId`, MIN(d.`format`), MIN(d.`downloadDate`)
+                    FROM `playlist_songs` ps
+                    INNER JOIN `downloads` d ON d.`songId` = ps.`songId`
+                    WHERE d.`kind` = 'PERMANENT'
+                      AND d.`status` IN ('COMPLETED', 'PENDING', 'DOWNLOADING', 'PAUSED')
+                    GROUP BY ps.`playlistId`
+                    HAVING COUNT(DISTINCT ps.`songId`) = (
+                        SELECT COUNT(DISTINCT allSongs.`songId`)
+                        FROM `playlist_songs` allSongs
+                        WHERE allSongs.`playlistId` = ps.`playlistId`
+                    )
+                    """.trimIndent(),
+                )
             }
         }
     }

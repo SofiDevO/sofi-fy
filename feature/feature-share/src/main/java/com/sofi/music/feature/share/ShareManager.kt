@@ -2,19 +2,26 @@ package com.sofi.music.feature.share
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.core.content.FileProvider
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.model.Song
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -57,38 +64,65 @@ class ShareManager @Inject constructor(
     suspend fun generateShareImage(track: PlayableTrack, text: String): File {
         return withContext(Dispatchers.IO) {
             val shareDir = File(context.cacheDir, "share").apply { mkdirs() }
-            val file = File(shareDir, "share_${track.trackId}.png")
+            val id = MessageDigest.getInstance("SHA-256")
+                .digest(track.trackId.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+            val file = File(shareDir, "share_$id.png")
 
             val bitmap = Bitmap.createBitmap(1080, 1080, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
-            canvas.drawColor(Color.BLACK)
+            canvas.drawColor(Color.rgb(12, 14, 18))
 
             val art = loadArtwork(track.coverArtUrl)
             if (art != null) {
-                val size = 820
-                val left = (1080 - size) / 2f
-                val top = (1080 - size) / 2f
-                val paint = Paint().apply { isAntiAlias = true }
-                canvas.drawRoundRect(left, top, left + size, top + size, 45f, 45f, paint)
-                canvas.drawBitmap(art, left, top, null)
+                val size = 800f
+                val left = (1080f - size) / 2f
+                val top = 72f
+                val bounds = RectF(left, top, left + size, top + size)
+                val clip = Path().apply { addRoundRect(bounds, 36f, 36f, Path.Direction.CW) }
+                val scale = maxOf(size / art.width, size / art.height)
+                val sourceWidth = (size / scale).toInt().coerceAtMost(art.width)
+                val sourceHeight = (size / scale).toInt().coerceAtMost(art.height)
+                val source = Rect(
+                    (art.width - sourceWidth) / 2,
+                    (art.height - sourceHeight) / 2,
+                    (art.width + sourceWidth) / 2,
+                    (art.height + sourceHeight) / 2,
+                )
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                canvas.save()
+                canvas.clipPath(clip)
+                canvas.drawBitmap(art, source, bounds, paint)
+                canvas.restore()
+                if (!art.isRecycled) art.recycle()
             }
 
-            val textPaint = Paint().apply {
+            val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 58f
-                isAntiAlias = true
+                textSize = 56f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
             }
-            val lines = text.split("\n").filter { it.isNotBlank() }
-            val lineHeight = 84f
-            var y = (1080 - lines.size * lineHeight) / 2f + 60f
-            lines.forEach { line ->
-                canvas.drawText(line, 540f, y, textPaint)
-                y += lineHeight
+            val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(190, 196, 207)
+                textSize = 40f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
             }
+            val title = TextUtils.ellipsize(track.title, titlePaint, 940f, TextUtils.TruncateAt.END).toString()
+            val artist = TextUtils.ellipsize(track.artist, artistPaint, 940f, TextUtils.TruncateAt.END).toString()
+            canvas.drawText(title, 540f, 950f, titlePaint)
+            if (artist.isNotBlank()) canvas.drawText(artist, 540f, 1010f, artistPaint)
 
-            FileOutputStream(file).use { out ->
+            val temp = File(shareDir, "share_$id.tmp")
+            FileOutputStream(temp).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            bitmap.recycle()
+            if (file.exists()) file.delete()
+            if (!temp.renameTo(file)) {
+                temp.copyTo(file, overwrite = true)
+                temp.delete()
             }
             file
         }
@@ -100,7 +134,11 @@ class ShareManager @Inject constructor(
                 url == null -> null
                 url.startsWith("content://") || url.startsWith("file://") ->
                     context.contentResolver.openInputStream(Uri.parse(url))
-                url.startsWith("http") -> java.net.URL(url).openConnection().getInputStream()
+                url.startsWith("http") -> java.net.URL(url).openConnection().run {
+                    connectTimeout = 5_000
+                    readTimeout = 5_000
+                    getInputStream()
+                }
                 else -> null
             }
             return stream?.use { BitmapFactory.decodeStream(it) }
@@ -110,20 +148,23 @@ class ShareManager @Inject constructor(
     }
 
     /** Shares image + text via the system chooser. */
-    fun share(imageFile: File, text: String) {
+    fun share(imageFile: File, text: String): Boolean {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", imageFile)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_TEXT, text)
+            putExtra(Intent.EXTRA_TITLE, "${imageFile.nameWithoutExtension}")
+            clipData = ClipData.newUri(context.contentResolver, "Carátula compartida", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         val chooser = Intent.createChooser(intent, "Compartir con sofi-fy")
-        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             context.startActivity(chooser)
+            return true
         } catch (e: ActivityNotFoundException) {
-            // No shareable app available; fail silently (no crash).
+            return false
         }
     }
 

@@ -94,6 +94,7 @@ fun ArtistDetailScreen(
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val similarArtists by viewModel.similarArtists.collectAsStateWithLifecycle()
     val topSongs by viewModel.topSongs.collectAsStateWithLifecycle()
+    val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val backdropUrl by viewModel.backdropUrl.collectAsStateWithLifecycle()
@@ -367,7 +368,10 @@ fun ArtistDetailScreen(
                     viewModel.addAlbumToQueue(album.id)
                     actionAlbum = null
                 },
-                SheetAction("Descargar", Icons.Default.Download) {
+                SheetAction(
+                    "Descargar",
+                    Icons.Default.Download,
+                ) {
                     viewModel.downloadAlbum(album.id)
                     actionAlbum = null
                 },
@@ -402,7 +406,10 @@ fun ArtistDetailScreen(
                     addSongTarget = song
                     actionSong = null
                 },
-                SheetAction("Descargar", Icons.Default.Download) {
+                SheetAction(
+                    if (downloadInfos[song.id]?.kind == com.sofi.music.core.model.DownloadKind.PERMANENT) "Eliminar descarga" else "Descargar",
+                    Icons.Default.Download,
+                ) {
                     onDownloadSong(song.id)
                     actionSong = null
                 },

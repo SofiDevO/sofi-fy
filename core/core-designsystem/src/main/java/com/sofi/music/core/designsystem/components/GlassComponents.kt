@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -174,6 +175,8 @@ fun GlassIconButton(
     tint: Color = LocalBaseThemeColors.current.textPrimary,
     /** Overrides the icon tint in both states (e.g. fixed red heart). */
     iconTint: Color? = null,
+    /** Shows an indeterminate progress ring while retaining the same target. */
+    loading: Boolean = false,
 ) {
     val accent = LocalAccent.current
     Surface(
@@ -190,12 +193,20 @@ fun GlassIconButton(
         border = if (filled) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = iconTint ?: if (filled) Color.White else tint,
-                modifier = Modifier.size((size * 0.45f).dp),
-            )
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size((size * 0.45f).dp),
+                    color = accent,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = iconTint ?: if (filled) Color.White else tint,
+                    modifier = Modifier.size((size * 0.45f).dp),
+                )
+            }
         }
     }
 }

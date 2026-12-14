@@ -15,8 +15,8 @@ import com.sofi.music.core.model.PlayableTrack
  * Este snapshot en SharedPreferences es la fuente de verdad del widget: se
  * guarda en cada refresco con la pista en vivo, y `provideGlance` lo usa como
  * fallback cuando `PlayerHolder.nowPlaying` está vacío. Así, al cerrar la app,
- * el widget sigue mostrando la última canción (mismo comportamiento que el
- * mini player del home, que restaura desde `PlaybackPersistence`).
+ * el widget nativo sigue mostrando la última canción (mismo comportamiento
+ * que el mini player del home, que restaura desde `PlaybackPersistence`).
  *
  * Deliberadamente mínimo: solo lo que se pinta. Sin acento (el fondo es fijo),
  * sin cola, sin estado del player.
@@ -49,7 +49,7 @@ internal object WidgetLastTrack {
             .apply()
     }
 
-    /** Lectura síncrona y barata: `provideGlance` no puede hacer I/O pesado. */
+    /** Lectura síncrona y barata para construir un RemoteViews sin bloquear por red. */
     fun load(context: Context): Snapshot? {
         val p = prefs(context)
         val id = p.getString(KEY_ID, null) ?: return null

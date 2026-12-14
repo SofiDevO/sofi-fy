@@ -67,6 +67,13 @@ fun DownloadSheet(
             Text(state.title, style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(state.subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
 
+            if (state.isRemoval) {
+                Text(
+                    "Se eliminarán las copias descargadas de este elemento del dispositivo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            } else {
             Spacer(modifier = Modifier.height(8.dp))
             Text("Format", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
             AudioFormat.entries.forEach { format ->
@@ -134,6 +141,7 @@ fun DownloadSheet(
                     }
                 }
             }
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
             Button(
@@ -149,7 +157,7 @@ fun DownloadSheet(
                     CircularProgressIndicator(Modifier.height(20.dp).width(20.dp), color = Color.White, strokeWidth = 2.dp)
                 } else {
                     Text(
-                        "Descargar (${state.songIds.size})",
+                        if (state.isRemoval) "Eliminar descarga" else "Descargar (${state.songIds.size})",
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }

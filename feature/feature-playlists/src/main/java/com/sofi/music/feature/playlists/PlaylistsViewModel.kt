@@ -51,6 +51,9 @@ class PlaylistsViewModel @Inject constructor(
     val playlists: StateFlow<List<Playlist>> = repository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val downloadedPlaylistIds: StateFlow<Set<String>> = repository.observeDownloadedPlaylistIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     val smartPlaylists: StateFlow<List<SmartPlaylist>> = smartEngine.observeSmartPlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

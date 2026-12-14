@@ -9,11 +9,6 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.glance.appwidget.updateAll
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 /**
  * Fase 8 · Long-press → "Editar widget". Android no permite long-press en hijos
@@ -57,9 +52,7 @@ class WidgetConfigurationActivity : Activity() {
                 WidgetPrefs.set(this@WidgetConfigurationActivity, WidgetPrefs.KEY_PROGRESS, progress.isChecked)
                 WidgetPrefs.set(this@WidgetConfigurationActivity, WidgetPrefs.KEY_FAVORITE, favorite.isChecked)
                 WidgetPrefs.set(this@WidgetConfigurationActivity, WidgetPrefs.KEY_CONTROLS, controls.isChecked)
-                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                    MusicWidget().updateAll(this@WidgetConfigurationActivity)
-                }
+                WidgetRefresher.forceRepaint(this@WidgetConfigurationActivity)
                 val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 setResult(RESULT_OK, result)
                 finish()

@@ -120,6 +120,7 @@ fun NowPlayingScreen(
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val shuffle by viewModel.shuffleEnabled.collectAsStateWithLifecycle()
     val repeat by viewModel.repeatMode.collectAsStateWithLifecycle()
+    val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
 
@@ -158,20 +159,17 @@ fun NowPlayingScreen(
             showQueue = true
         },
         com.sofi.music.core.designsystem.components.SheetAction(
-            "Letra",
-            Icons.AutoMirrored.Filled.MenuBook,
+            "Agregar a playlist",
+            Icons.AutoMirrored.Filled.QueueMusic,
         ) {
             showArtworkActions = false
-            showLyrics = true
+            addSongTarget = current
         },
         com.sofi.music.core.designsystem.components.SheetAction(
-            "Ficha técnica",
-            Icons.Default.Info,
-        ) {
-            showArtworkActions = false
-            showTechInfo = true
-            viewModel.loadAudioMetadata(current.trackId)
-        },
+            if (downloadInfos[current.trackId]?.kind == com.sofi.music.core.model.DownloadKind.PERMANENT)
+                "Eliminar descarga" else "Descargar",
+            Icons.Default.Download,
+        ) { onDownloadSong(current.trackId) },
         com.sofi.music.core.designsystem.components.SheetAction(
             if (artworkFav) "Quitar de favoritos" else "Añadir a favoritos",
             if (artworkFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -188,29 +186,33 @@ fun NowPlayingScreen(
             radioSeed = current
         },
         com.sofi.music.core.designsystem.components.SheetAction(
-            "Ir al artista",
-            Icons.Default.Person,
-            enabled = current.artistId != null,
-        ) { current.artistId?.let(onArtistClick) },
-        com.sofi.music.core.designsystem.components.SheetAction(
             "Ir al álbum",
             Icons.Default.Album,
             enabled = current.albumId != null,
         ) { current.albumId?.let(onAlbumClick) },
         com.sofi.music.core.designsystem.components.SheetAction(
+            "Ir al artista",
+            Icons.Default.Person,
+            enabled = current.artistId != null,
+        ) { current.artistId?.let(onArtistClick) },
+        com.sofi.music.core.designsystem.components.SheetAction(
             "Compartir",
             Icons.Default.Share,
         ) { showShare = true },
         com.sofi.music.core.designsystem.components.SheetAction(
-            "Descargar",
-            Icons.Default.Download,
-        ) { onDownloadSong(current.trackId) },
-        com.sofi.music.core.designsystem.components.SheetAction(
-            "Agregar a playlist",
-            Icons.AutoMirrored.Filled.QueueMusic,
+            "Letra",
+            Icons.AutoMirrored.Filled.MenuBook,
         ) {
             showArtworkActions = false
-            addSongTarget = current
+            showLyrics = true
+        },
+        com.sofi.music.core.designsystem.components.SheetAction(
+            "Ficha técnica",
+            Icons.Default.Info,
+        ) {
+            showArtworkActions = false
+            showTechInfo = true
+            viewModel.loadAudioMetadata(current.trackId)
         },
     )
 

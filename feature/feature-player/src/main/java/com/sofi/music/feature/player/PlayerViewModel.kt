@@ -28,11 +28,13 @@ class PlayerViewModel @Inject constructor(
     private val controller: PlaybackController,
     private val libraryRepository: com.sofi.music.core.providers.LibraryRepository,
     private val playlistRepository: com.sofi.music.core.providers.PlaylistRepository,
+    private val downloads: com.sofi.music.core.providers.DownloadRepository,
     private val extractor: ArtworkColorExtractor,
     private val accentState: DynamicAccentState,
 ) : ViewModel() {
 
     val nowPlaying: StateFlow<PlayableTrack?> = controller.nowPlaying
+    val downloadInfos = downloads.downloadInfos
     val isPlaying: StateFlow<Boolean> = controller.isPlaying
     val position: StateFlow<Long> = controller.position
     val duration: StateFlow<Long> = controller.duration

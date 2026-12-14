@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.sofi.music.core.database.LibraryDatabase
 import com.sofi.music.core.database.dao.DownloadDao
+import com.sofi.music.core.database.dao.DownloadedPlaylistDao
 import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.database.dao.LyricsDao
 import com.sofi.music.core.database.dao.PlaylistDao
@@ -29,6 +30,7 @@ object DatabaseModule {
                 LibraryDatabase.MIGRATION_3_4,
                 LibraryDatabase.MIGRATION_4_5,
                 LibraryDatabase.MIGRATION_5_6,
+                LibraryDatabase.MIGRATION_6_7,
             )
             .build()
 
@@ -37,6 +39,9 @@ object DatabaseModule {
 
     @Provides
     fun provideDownloadDao(db: LibraryDatabase): DownloadDao = db.downloadDao()
+
+    @Provides
+    fun provideDownloadedPlaylistDao(db: LibraryDatabase): DownloadedPlaylistDao = db.downloadedPlaylistDao()
 
     @Provides
     fun providePlaylistDao(db: LibraryDatabase): PlaylistDao = db.playlistDao()

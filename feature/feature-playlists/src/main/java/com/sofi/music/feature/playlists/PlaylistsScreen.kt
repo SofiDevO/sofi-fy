@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -92,6 +93,7 @@ fun PlaylistsScreen(
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val downloadedPlaylistIds by viewModel.downloadedPlaylistIds.collectAsStateWithLifecycle()
     val smart by viewModel.smartPlaylists.collectAsStateWithLifecycle()
     val pending by viewModel.pendingSync.collectAsStateWithLifecycle()
     val failed by viewModel.failedSync.collectAsStateWithLifecycle()
@@ -273,8 +275,8 @@ fun PlaylistsScreen(
                 SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.play(playlist) },
                 SheetAction("Aleatorio", Icons.Default.Shuffle) { viewModel.shuffle(playlist) },
                 SheetAction(
-                    "Descargar",
-                    Icons.Default.Download,
+                    if (playlist.id in downloadedPlaylistIds) "Eliminar descarga" else "Descargar",
+                    if (playlist.id in downloadedPlaylistIds) Icons.Default.DownloadDone else Icons.Default.Download,
                     enabled = playlist.songCount > 0,
                 ) { onDownloadPlaylist(playlist.id, playlist.name) },
                 SheetAction("Renombrar", Icons.Default.Edit) {
@@ -369,6 +371,7 @@ fun PlaylistDetailScreen(
     val playlist by flow.collectAsStateWithLifecycle(null)
     val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
     val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
+    val downloadedPlaylistIds by viewModel.downloadedPlaylistIds.collectAsStateWithLifecycle()
     val allPlaylists by viewModel.playlists.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
@@ -442,9 +445,15 @@ fun PlaylistDetailScreen(
                             size = 36,
                         )
                         Spacer(Modifier.width(10.dp))
+                        val isDownloaded = current.id in downloadedPlaylistIds ||
+                            (current.songs.isNotEmpty() && current.songs.all { song ->
+                                val info = downloadInfos[song.id]
+                                info?.kind == com.sofi.music.core.model.DownloadKind.PERMANENT &&
+                                    info.status == com.sofi.music.core.model.DownloadStatus.COMPLETED
+                            })
                         GlassIconButton(
-                            icon = Icons.Default.Download,
-                            contentDescription = "Descargar",
+                            icon = if (isDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
+                            contentDescription = if (isDownloaded) "Eliminar descarga" else "Descargar playlist",
                             onClick = { onDownloadPlaylist(current.id, current.name) },
                             size = 36,
                         )
@@ -576,7 +585,11 @@ fun PlaylistDetailScreen(
                     addSongTarget = song
                     actionSong = null
                 },
-                SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song.id) },
+                SheetAction(
+                    if (downloadInfos[song.id]?.kind == com.sofi.music.core.model.DownloadKind.PERMANENT)
+                        "Eliminar descarga" else "Descargar",
+                    Icons.Default.Download,
+                ) { onDownloadSong(song.id) },
                 SheetAction(
                     "Mover arriba",
                     Icons.Default.ArrowUpward,

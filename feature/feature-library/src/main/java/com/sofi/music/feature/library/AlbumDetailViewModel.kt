@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** D2: download state of the album for the dynamic button. */
-enum class AlbumDownloadState { NONE, PARTIAL, FULL }
+enum class AlbumDownloadState { NONE, PARTIAL, DOWNLOADING, FULL }
 
 data class AlbumDetailState(
     val album: Album? = null,
@@ -65,20 +65,29 @@ class AlbumDetailViewModel @Inject constructor(
 
     /** P0-31: current track from the player, used for the active-row indicator. */
     val nowPlaying: StateFlow<PlayableTrack?> = controller.nowPlaying
+    val downloadInfos = downloads.downloadInfos
 
     // ---------- D2: dynamic download button ----------
 
     /** D2: NONE = nothing downloaded, PARTIAL = some tracks, FULL = all tracks permanent. */
     val downloadState: StateFlow<AlbumDownloadState> = combine(
         songs,
-        downloads.downloadStatuses,
-    ) { trackList, statuses ->
+        downloads.downloadInfos,
+    ) { trackList, infos ->
         if (trackList.isEmpty()) return@combine AlbumDownloadState.NONE
-        val permanentIds = statuses.filter { it.value == DownloadStatus.COMPLETED }.keys
+        val permanentIds = infos.filter {
+            it.value.kind == DownloadKind.PERMANENT && it.value.status == DownloadStatus.COMPLETED
+        }.keys
+        val activeIds = infos.filter {
+            it.value.kind == DownloadKind.PERMANENT &&
+                it.value.status in setOf(DownloadStatus.PENDING, DownloadStatus.DOWNLOADING)
+        }.keys
         val downloadedCount = trackList.count { it.id in permanentIds }
+        val albumSongIds = trackList.mapTo(mutableSetOf()) { it.id }
         when {
-            downloadedCount == 0 -> AlbumDownloadState.NONE
             downloadedCount == trackList.size -> AlbumDownloadState.FULL
+            activeIds.any { it in albumSongIds } -> AlbumDownloadState.DOWNLOADING
+            downloadedCount == 0 -> AlbumDownloadState.NONE
             else -> AlbumDownloadState.PARTIAL
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlbumDownloadState.NONE)
@@ -98,13 +107,6 @@ class AlbumDetailViewModel @Inject constructor(
             val trackList = songs.value
             if (trackList.isEmpty()) return@launch
             downloads.enqueuePermanent(trackList, downloads.defaultFormat())
-        }
-    }
-
-    /** D2: remove every permanent local copy of this album (server untouched). */
-    fun removeAlbumDownload() {
-        viewModelScope.launch {
-            downloads.removeAlbum(albumId)
         }
     }
 

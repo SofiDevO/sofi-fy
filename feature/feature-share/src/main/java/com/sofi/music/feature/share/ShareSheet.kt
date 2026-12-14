@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ fun ShareSheet(
     modifier: Modifier = Modifier,
 ) {
     val format by viewModel.shareTextFormat.collectAsStateWithLifecycle()
+    val shareState by viewModel.state.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     val previewText = remember(track, format) { viewModel.previewText(track, format) }
@@ -55,6 +57,13 @@ fun ShareSheet(
             style = MaterialTheme.typography.titleMedium,
             color = colors.textPrimary,
         )
+        shareState.error?.let { error ->
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,12 +109,16 @@ fun ShareSheet(
             }
             Spacer(modifier = Modifier.weight(1f))
             TextButton(
+                enabled = !shareState.isSharing,
                 onClick = {
-                    viewModel.share(track)
-                    onDismissRequest()
+                    viewModel.share(track) { shared -> if (shared) onDismissRequest() }
                 },
             ) {
-                Text("Compartir", color = accent)
+                if (shareState.isSharing) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = accent, strokeWidth = 2.dp)
+                } else {
+                    Text("Compartir", color = accent)
+                }
             }
         }
     }

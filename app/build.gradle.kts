@@ -28,8 +28,8 @@ android {
         applicationId = "com.sofi.music"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10043
-        versionName = "1.2.22"
+        versionCode = 10044
+        versionName = "1.2.23"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -111,7 +111,6 @@ dependencies {
     implementation(project(":feature:feature-share"))
     implementation(project(":feature:feature-settings"))
     implementation(project(":feature:feature-widget"))
-    implementation(libs.glance.appwidget)
 
     // Provider modules
     implementation(project(":provider:provider-api"))
