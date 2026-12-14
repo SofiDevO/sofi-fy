@@ -396,11 +396,13 @@ private fun navigateTab(
     route: String,
 ) {
     navController.navigate(route) {
-        // HOME is the real root once auth is popped. Popping to the graph's
-        // declared start (auth) was a no-op and stacked every tab.
-        popUpTo(Routes.HOME) { saveState = true }
+        // HOME is the real root once auth is popped. Every bottom-bar item
+        // must land on its section's root screen: pop everything above HOME
+        // and do NOT save/restore state, otherwise the previously stacked
+        // detail screens are restored instead of the root.
+        popUpTo(Routes.HOME) { saveState = false }
         launchSingleTop = true
-        restoreState = true
+        restoreState = false
     }
 }
 

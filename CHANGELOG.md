@@ -2,6 +2,10 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.24 — 2026-12-14
+
+- Barra inferior: cada elemento (Home, Library, Search, Favorites, Playlists, Settings) vuelve siempre a la pantalla principal de su sección, sin importar en qué detalle estés. Se dejaron de guardar/restaurar pilas de navegación que hacían que el botón pareciera no responder.
+
 ## v1.2.23 — 2026-12-14
 
 - Menú inferior visible también en detalles de álbum y artista.
