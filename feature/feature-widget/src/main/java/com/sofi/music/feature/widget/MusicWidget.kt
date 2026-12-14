@@ -180,40 +180,10 @@ object WidgetRefresher {
                 views.setInt(
                     R.id.widget_favorite,
                     "setImageResource",
-                    if (favorite) R.drawable.ic_widget_heart else R.drawable.ic_widget_heart_outline,
+                    if (favorite) R.drawable.ic_widget_heart_red else R.drawable.ic_widget_heart_outline,
                 )
-                views.setInt(
-                    R.id.widget_favorite,
-                    "setColorFilter",
-                    if (favorite) FAVORITE_RED else Color.WHITE,
-                )
-                views.setViewVisibility(
-                    R.id.widget_artwork,
-                    if (WidgetPrefs.showArtwork(context)) View.VISIBLE else View.GONE,
-                )
-                views.setViewVisibility(
-                    R.id.widget_favorite,
-                    if (wide && WidgetPrefs.showFavorite(context)) View.VISIBLE else View.GONE,
-                )
-                views.setViewVisibility(
-                    R.id.widget_prev,
-                    if (wide && WidgetPrefs.showControls(context)) View.VISIBLE else View.GONE,
-                )
-                views.setViewVisibility(
-                    R.id.widget_play_pause,
-                    if (WidgetPrefs.showControls(context)) View.VISIBLE else View.GONE,
-                )
-                views.setViewVisibility(
-                    R.id.widget_next,
-                    if (WidgetPrefs.showControls(context)) View.VISIBLE else View.GONE,
-                )
-                if (wide) {
-                    views.setViewVisibility(
-                        R.id.widget_progress,
-                        if (WidgetPrefs.showProgress(context)) View.VISIBLE else View.GONE,
-                    )
-                    views.setProgressBar(R.id.widget_progress, 100, progress, false)
-                }
+                views.setViewVisibility(R.id.widget_progress, View.VISIBLE)
+                views.setProgressBar(R.id.widget_progress, 100, progress, false)
 
                 val density = context.resources.displayMetrics.density
                 val artworkSize = if (wide) 56 else 42
@@ -265,7 +235,6 @@ object WidgetRefresher {
     }
 
     private const val WIDE_WIDGET_MIN_WIDTH_DP = 270
-    private const val FAVORITE_RED = 0xFFE63328.toInt()
 }
 
 @EntryPoint
@@ -320,11 +289,12 @@ private object ArtworkCache {
                     SingletonImageLoader.get(context).execute(request).image?.toBitmap()
                 }.getOrNull()
                 loaded?.let { raw ->
+                    // Never recycle the bitmap returned by Coil: it may be owned
+                    // by Coil's memory cache and is still drawn elsewhere.
                     val usable = if (raw.config == Bitmap.Config.HARDWARE) {
                         raw.copy(Bitmap.Config.ARGB_8888, false)
                     } else raw
                     usable?.let { bitmaps.put(key, it) }
-                    if (usable !== raw && !raw.isRecycled) raw.recycle()
                 }
                 inFlight.remove(key)
                 if (loaded != null) WidgetRefresher.request(context)
