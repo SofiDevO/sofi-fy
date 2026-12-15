@@ -120,14 +120,20 @@ class AdminRepository @Inject constructor(
         )
     }
 
-    /** Create a public link for the song that is currently playing. */
-    suspend fun shareCurrentTrack(description: String?, expiresAtMillis: Long?) =
+    /**
+     * Create a public link for the song that is currently playing.
+     * Returns the created share so callers can copy/share its URL.
+     */
+    suspend fun shareCurrentTrack(description: String?, expiresAtMillis: Long?): ShareInfo? =
         withContext(Dispatchers.IO) {
-            val instance = activeServer() ?: return@withContext noServer()
+            val instance = activeServer() ?: run {
+                noServer()
+                return@withContext null
+            }
             val songId = playbackController.nowPlaying.value?.trackId
             if (songId == null) {
                 _state.value = _state.value.copy(status = "Reproduce una canción para compartir su enlace")
-                return@withContext
+                return@withContext null
             }
             _state.value = _state.value.copy(busy = true, status = "Creando enlace…")
             when (val result = instance.createShare(listOf(songId), description, expiresAtMillis)) {
@@ -137,12 +143,16 @@ class AdminRepository @Inject constructor(
                         busy = false,
                         status = "Enlace público creado",
                     )
+                    result.data
                 }
-                is Result.Error -> _state.value = _state.value.copy(
-                    busy = false,
-                    status = "No se pudo crear el enlace: ${result.exception.message}",
-                )
-                else -> Unit
+                is Result.Error -> {
+                    _state.value = _state.value.copy(
+                        busy = false,
+                        status = "No se pudo crear el enlace: ${result.exception.message}",
+                    )
+                    null
+                }
+                else -> null
             }
         }
 

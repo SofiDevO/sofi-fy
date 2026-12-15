@@ -22,7 +22,7 @@ enum class BaseTheme(
         textPrimary = Color(0xFFE6EDF3),
         // Elevated so secondary text keeps ≥4.5:1 even over a high-contrast
         // glass chip (white wash @0.12), not just over the plain surface.
-        textSecondary = Color(0xFF9EA6B0),
+        textSecondary = Color(0xFFB0BAC6),
     ),
     Obsidian(
         "Obsidian",
@@ -30,7 +30,7 @@ enum class BaseTheme(
         surfaceBase = Color(0xFF0A0A0C),
         glassTint = Color(0xFF17171A),
         textPrimary = Color(0xFFF2F2F2),
-        textSecondary = Color(0xFF9E9EA6),
+        textSecondary = Color(0xFFB4B4BC),
     ),
     Charcoal(
         "Charcoal",
@@ -38,7 +38,7 @@ enum class BaseTheme(
         surfaceBase = Color(0xFF232329),
         glassTint = Color(0xFF2C2C34),
         textPrimary = Color(0xFFEAEAEA),
-        textSecondary = Color(0xFFACACB4),
+        textSecondary = Color(0xFFC0C0C8),
     ),
     Navy(
         "Navy",
@@ -46,7 +46,7 @@ enum class BaseTheme(
         surfaceBase = Color(0xFF101A35),
         glassTint = Color(0xFF16223F),
         textPrimary = Color(0xFFE8EEF7),
-        textSecondary = Color(0xFF8FA3C4),
+        textSecondary = Color(0xFFA8BAD8),
     ),
     Forest(
         "Forest",
@@ -54,7 +54,7 @@ enum class BaseTheme(
         surfaceBase = Color(0xFF12281F),
         glassTint = Color(0xFF183328),
         textPrimary = Color(0xFFE7F2EC),
-        textSecondary = Color(0xFF8FB3A4),
+        textSecondary = Color(0xFFA8C8BA),
     ),
     Wine(
         "Wine",
@@ -62,7 +62,7 @@ enum class BaseTheme(
         surfaceBase = Color(0xFF241427),
         glassTint = Color(0xFF2E1B31),
         textPrimary = Color(0xFFF2E9F3),
-        textSecondary = Color(0xFFB49BB8),
+        textSecondary = Color(0xFFC8B0CC),
     ),
     Custom(
         "Custom",
@@ -71,7 +71,7 @@ enum class BaseTheme(
         glassTint = Color(0xFF21262D),
         textPrimary = Color(0xFFE6EDF3),
         // Same accessibility floor as Midnight (see comment above).
-        textSecondary = Color(0xFF9EA6B0),
+        textSecondary = Color(0xFFB0BAC6),
     ),
 }
 

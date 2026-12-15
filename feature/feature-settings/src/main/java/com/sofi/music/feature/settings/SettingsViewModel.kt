@@ -213,8 +213,17 @@ class SettingsViewModel @Inject constructor(
 
     fun resetSyncStatus() { _syncStatus.value = SyncStatus.Idle }
 
+    /** Last public link created, consumed by the UI to copy it once. */
+    private val _sharedUrl = MutableStateFlow<String?>(null)
+    val sharedUrl: StateFlow<String?> = _sharedUrl.asStateFlow()
+
     fun shareCurrentTrack(description: String?, expiresAtMillis: Long?) =
-        viewModelScope.launch { adminRepository.shareCurrentTrack(description, expiresAtMillis) }
+        viewModelScope.launch {
+            val created = adminRepository.shareCurrentTrack(description, expiresAtMillis)
+            _sharedUrl.value = created?.url
+        }
+
+    fun consumeSharedUrl() { _sharedUrl.value = null }
 
     fun deleteShare(shareId: String) = viewModelScope.launch {
         adminRepository.deleteShare(shareId)

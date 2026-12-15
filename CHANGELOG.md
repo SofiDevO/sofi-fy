@@ -2,6 +2,16 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.25 — 2026-12-14
+
+- Settings rediseñado con navegación por grupos (Conexión, Inicio, Apariencia, Reproducción, Descargas, Accesibilidad, Servidores, Administración, Continuidad, Acerca de) y filas consistentes.
+- Editor de «Página de inicio» rediseñado: ojo para mostrar/ocultar cada sección (en vez de switch), chips etiquetados de Estilo y Tamaño y reordenación arrastrando el asa (con acciones accesibles «Mover arriba/abajo»). El acceso se movió al inicio de Settings.
+- Chips con estado de selección expuesto a lectores de pantalla (`Role.RadioButton`).
+- Contraste corregido: switches con thumb blanco sobre el track de acento, estado apagado visible, chips con texto primario y textos secundarios más legibles.
+- Personalización de color más intuitiva: cuadrícula de temas con nombre y check de selección; en "Custom", vista previa en vivo, selector visual de color (área de saturación/brillo + franja de tono) y sliders de ajuste fino.
+- Enlaces públicos: el enlace recién creado se copia al portapapeles; cada enlace se puede seleccionar, copiar, compartir o revocar.
+- La versión de la app (`versionName` + `versionCode`) aparece en el footer de Settings.
+
 ## v1.2.24 — 2026-12-14
 
 - Barra inferior: cada elemento (Home, Library, Search, Favorites, Playlists, Settings) vuelve siempre a la pantalla principal de su sección, sin importar en qué detalle estés. Se dejaron de guardar/restaurar pilas de navegación que hacían que el botón pareciera no responder.
