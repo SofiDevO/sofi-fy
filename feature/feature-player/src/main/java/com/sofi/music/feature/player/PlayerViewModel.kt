@@ -94,8 +94,7 @@ class PlayerViewModel @Inject constructor(
     /** P0-19: create a new playlist and add the current track in one step. */
     fun createPlaylistWithSong(name: String, trackId: String) {
         viewModelScope.launch {
-            val playlist = playlistRepository.createPlaylist(name)
-            playlistRepository.addSongs(playlist.id, listOf(trackId))
+            playlistRepository.createPlaylistWithSong(name, trackId)
         }
     }
 

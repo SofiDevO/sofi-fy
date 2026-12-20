@@ -12,6 +12,8 @@ data class Artist(
     val albums: List<Album> = emptyList(),
     val isFavorite: Boolean,
     val syncState: SyncState,
+    /** Other provider copies merged into this visual entry (never deleted). */
+    val copyIds: List<String> = emptyList(),
 )
 
 data class Genre(

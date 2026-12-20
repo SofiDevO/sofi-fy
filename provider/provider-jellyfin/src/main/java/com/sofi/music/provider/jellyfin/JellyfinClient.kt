@@ -62,7 +62,7 @@ class JellyfinClient(
         path: String,
         params: Map<String, String> = emptyMap(),
     ): T = httpClient.get("$baseUrl$path") {
-        header("X-Emby-Authorization", authHeader())
+        header("Authorization", authHeader())
         params.forEach { (k, v) -> parameter(k, v) }
     }.body()
 
@@ -71,7 +71,7 @@ class JellyfinClient(
         body: Any? = null,
         params: Map<String, String> = emptyMap(),
     ): T = httpClient.post("$baseUrl$path") {
-        header("X-Emby-Authorization", authHeader())
+        header("Authorization", authHeader())
         params.forEach { (k, v) -> parameter(k, v) }
         if (body != null) {
             contentType(ContentType.Application.Json)
@@ -94,8 +94,17 @@ class JellyfinClient(
     // ---- Quick Connect ----
 
     /** Step 1: initiate — returns the short code the user enters in the web UI. */
-    suspend fun quickConnectInit(): QuickConnectResult =
-        post("/QuickConnect/Init")
+    suspend fun quickConnectInit(): QuickConnectResult = try {
+        // Jellyfin 12 renamed the route to Initiate.
+        post("/QuickConnect/Initiate")
+    } catch (e: Exception) {
+        // Older servers only expose /Init; rethrow the original if that fails too.
+        try {
+            post("/QuickConnect/Init")
+        } catch (_: Exception) {
+            throw e
+        }
+    }
 
     /** Step 2: poll until authorized=true with the returned Secret. */
     suspend fun quickConnectCheck(secret: String): QuickConnectResult =
@@ -234,7 +243,7 @@ class JellyfinClient(
             postRaw("/UserFavoriteItems/$itemId", mapOf("userId" to userId))
         } else {
             httpClient.delete("$baseUrl/UserFavoriteItems/$itemId") {
-                header("X-Emby-Authorization", authHeader())
+                header("Authorization", authHeader())
                 parameter("userId", userId)
             }
         }
@@ -315,7 +324,7 @@ class JellyfinClient(
      */
     suspend fun markPlayed(itemId: String) {
         httpClient.post("$baseUrl/UserPlayedItems/$itemId") {
-            header("X-Emby-Authorization", authHeader())
+            header("Authorization", authHeader())
             parameter("userId", userId)
         }
     }
@@ -350,7 +359,7 @@ class JellyfinClient(
 
     private suspend fun postRaw(path: String, params: Map<String, String> = emptyMap()) {
         httpClient.post("$baseUrl$path") {
-            header("X-Emby-Authorization", authHeader())
+            header("Authorization", authHeader())
             params.forEach { (k, v) -> parameter(k, v) }
         }
     }
@@ -520,7 +529,7 @@ class JellyfinClient(
     suspend fun createPlaylist(name: String, songIds: List<String>): String {
         val body = """{"Name":${jsonStr(name)},"Ids":[${songIds.joinToString(","){jsonStr(it)}}]}"""
         val response = httpClient.post("$baseUrl/Playlists") {
-            header("X-Emby-Authorization", authHeader())
+            header("Authorization", authHeader())
             contentType(ContentType.Application.Json)
             setBody(body)
         }.body<JellyfinPlaylistCreationResult>()
@@ -529,13 +538,13 @@ class JellyfinClient(
 
     suspend fun deletePlaylist(playlistId: String) {
         httpClient.delete("$baseUrl/Items/$playlistId") {
-            header("X-Emby-Authorization", authHeader())
+            header("Authorization", authHeader())
         }
     }
 
     suspend fun addToPlaylist(playlistId: String, songIds: List<String>) {
         httpClient.post("$baseUrl/Playlists/$playlistId/Items?Ids=${songIds.joinToString(",")}") {
-            header("X-Emby-Authorization", authHeader())
+            header("Authorization", authHeader())
         }
     }
 
@@ -546,7 +555,7 @@ class JellyfinClient(
     suspend fun removeFromPlaylist(playlistId: String, entryIds: List<String>) {
         if (entryIds.isEmpty()) return
         httpClient.delete("$baseUrl/Playlists/$playlistId/Items?entryIds=${entryIds.joinToString(",")}") {
-            header("X-Emby-Authorization", authHeader())
+            header("Authorization", authHeader())
         }
     }
 
@@ -570,7 +579,7 @@ class JellyfinClient(
      */
     suspend fun renamePlaylist(playlistId: String, name: String) {
         httpClient.post("$baseUrl/Playlists/$playlistId") {
-            header("X-Emby-Authorization", authHeader())
+            header("Authorization", authHeader())
             contentType(ContentType.Application.Json)
             setBody("""{"Name":${jsonStr(name)}}""")
         }

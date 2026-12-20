@@ -60,6 +60,20 @@ interface LibraryDao {
     @Query("SELECT * FROM albums WHERE id = :albumId")
     suspend fun getAlbum(albumId: String): AlbumEntity?
 
+    // ---- Visual merge: every provider copy sharing a mergeKey ----
+
+    @Query("SELECT * FROM albums WHERE mergeKey = :mergeKey")
+    suspend fun getAlbumCopies(mergeKey: String): List<AlbumEntity>
+
+    @Query("SELECT * FROM albums WHERE mergeKey = :mergeKey")
+    fun observeAlbumCopies(mergeKey: String): Flow<List<AlbumEntity>>
+
+    @Query("SELECT * FROM albums WHERE id = :albumId")
+    fun observeAlbum(albumId: String): Flow<AlbumEntity?>
+
+    @Query("SELECT * FROM albums WHERE artistId IN (:artistIds)")
+    fun observeAlbumsOfArtists(artistIds: List<String>): Flow<List<AlbumEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAlbums(albums: List<AlbumEntity>)
 
@@ -83,6 +97,9 @@ interface LibraryDao {
     @Query("SELECT * FROM artists WHERE id = :artistId")
     suspend fun getArtist(artistId: String): ArtistEntity?
 
+    @Query("SELECT * FROM artists WHERE mergeKey = :mergeKey")
+    suspend fun getArtistCopies(mergeKey: String): List<ArtistEntity>
+
     @Query("SELECT * FROM albums WHERE artistId = :artistId ORDER BY name COLLATE NOCASE ASC")
     fun observeAlbumsOfArtist(artistId: String): Flow<List<AlbumEntity>>
 
@@ -102,6 +119,17 @@ interface LibraryDao {
 
     @Query("SELECT * FROM songs WHERE id = :songId")
     suspend fun getSong(songId: String): SongEntity?
+
+    // ---- Visual merge: every provider copy sharing a mergeKey ----
+
+    @Query("SELECT * FROM songs WHERE mergeKey = :mergeKey")
+    suspend fun getSongCopies(mergeKey: String): List<SongEntity>
+
+    @Query("SELECT * FROM songs WHERE id IN (:songIds)")
+    suspend fun getSongsByIds(songIds: List<String>): List<SongEntity>
+
+    @Query("SELECT * FROM songs WHERE albumId IN (:albumIds)")
+    fun observeSongsOfAlbums(albumIds: List<String>): Flow<List<SongEntity>>
 
     @Query("SELECT * FROM songs ORDER BY title COLLATE NOCASE ASC")
     suspend fun getAllSongs(): List<SongEntity>

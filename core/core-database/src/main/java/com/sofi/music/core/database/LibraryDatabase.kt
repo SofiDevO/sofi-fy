@@ -34,7 +34,7 @@ import com.sofi.music.core.database.entity.FollowedArtist
         SyncQueueEntry::class,
         LyricsCacheEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -159,6 +159,27 @@ abstract class LibraryDatabase : RoomDatabase() {
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_providerId` ON `followed_artists` (`providerId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_followed_artists_isFavorite` ON `followed_artists` (`isFavorite`)")
+            }
+        }
+
+        /**
+         * Visual merge: cross-provider identity columns. Backfilled with a
+         * lower-case approximation; the next library sync writes the exact
+         * normalized keys. Cached rows are replaced by sync, so no data loss.
+         */
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `mergeKey` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE `songs` SET `mergeKey` = lower(title) || '|' || lower(artist)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_songs_mergeKey` ON `songs` (`mergeKey`)")
+
+                db.execSQL("ALTER TABLE `albums` ADD COLUMN `mergeKey` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE `albums` SET `mergeKey` = lower(name) || '|' || lower(artist)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_albums_mergeKey` ON `albums` (`mergeKey`)")
+
+                db.execSQL("ALTER TABLE `artists` ADD COLUMN `mergeKey` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE `artists` SET `mergeKey` = lower(name)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_artists_mergeKey` ON `artists` (`mergeKey`)")
             }
         }
 

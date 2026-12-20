@@ -20,4 +20,6 @@ data class Album(
     val rating: Int?,                    // 0-5 estrellas (UC-11)
     val dateAdded: Instant?,
     val syncState: SyncState,
+    /** Other provider copies merged into this visual entry (never deleted). */
+    val copyIds: List<String> = emptyList(),
 )

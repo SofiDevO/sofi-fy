@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.common.getOrThrow
 import com.sofi.music.core.datastore.SettingsStore
+import com.sofi.music.core.media.PlaybackController
 import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.model.StreamQuality
 import com.sofi.music.core.providers.AdminRepository
@@ -33,6 +34,7 @@ class SettingsViewModel @Inject constructor(
     private val adminRepository: AdminRepository,
     private val lyricsRepository: LyricsRepository,
     private val offlineMode: OfflineModeManager,
+    private val playbackController: PlaybackController,
 ) : ViewModel() {
 
     // ---------- Fase D: offline mode ----------
@@ -56,9 +58,78 @@ class SettingsViewModel @Inject constructor(
         providerManager.providers
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Disconnect a server: drops credentials + config, keeps the rest. */
+    /** Sign out of a server: drops credentials, config and its cached library. */
     fun removeProvider(providerId: String) = viewModelScope.launch {
+        libraryRepository.removeProviderLibrary(providerId)
         providerManager.removeProvider(providerId)
+        adminRepository.refresh()
+    }
+
+    /** Local folders picked with the system directory picker. */
+    val localDirectories: StateFlow<List<String>> = providerManager.localDirectories
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addLocalDirectory(uri: android.net.Uri) = viewModelScope.launch {
+        providerManager.addLocalDirectory(uri)
+        libraryRepository.syncAll()
+    }
+
+    fun removeLocalDirectory(uri: String) = viewModelScope.launch {
+        providerManager.removeLocalDirectory(uri)
+        libraryRepository.syncAll()
+    }
+
+    /** Option A: manual rescan of the local library (tags, art, .lrc, folders). */
+    private val _localScanStatus = MutableStateFlow<String?>(null)
+    val localScanStatus: StateFlow<String?> = _localScanStatus.asStateFlow()
+
+    fun enrichLocalLibrary() = viewModelScope.launch {
+        _localScanStatus.value = "Escaneando biblioteca local…"
+        providerManager.invalidateLocalLibrary()
+        _localScanStatus.value = when (val result = libraryRepository.syncLocal()) {
+            is com.sofi.music.core.common.Result.Success ->
+                "Biblioteca local actualizada (${result.data} canciones)"
+            is com.sofi.music.core.common.Result.Error ->
+                "No se pudo escanear: ${result.exception.message}"
+            else -> null
+        }
+    }
+
+    /** Option A: online lyrics fallback (LRCLIB); off by default. */
+    val onlineLyricsEnabled: StateFlow<Boolean> = settings.observeOnlineLyricsEnabled()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setOnlineLyrics(enabled: Boolean) = viewModelScope.launch {
+        settings.setOnlineLyricsEnabled(enabled)
+    }
+
+    /**
+     * Immediate feedback for the online-lyrics switch: looks the current
+     * track up now and reports whether lyrics exist and where they came from.
+     */
+    private val _onlineLyricsProbe = MutableStateFlow<String?>(null)
+    val onlineLyricsProbe: StateFlow<String?> = _onlineLyricsProbe.asStateFlow()
+
+    fun probeOnlineLyrics() = viewModelScope.launch {
+        if (!onlineLyricsEnabled.value) {
+            _onlineLyricsProbe.value = "Activa «Letras en línea» primero"
+            return@launch
+        }
+        val track = playbackController.nowPlaying.value
+        if (track == null) {
+            _onlineLyricsProbe.value = "Reproduce una canción primero"
+            return@launch
+        }
+        _onlineLyricsProbe.value = "Buscando letras de «${track.title}»…"
+        _onlineLyricsProbe.value = when (
+            val result = lyricsRepository.getLyrics(track.trackId, track.artist, track.title)
+        ) {
+            is com.sofi.music.core.common.Result.Success ->
+                "Letras disponibles (${result.data.source.name.lowercase()}) para «${track.title}»"
+            is com.sofi.music.core.common.Result.Error ->
+                "Sin letras para «${track.title}»: ${result.exception.message ?: "no encontradas"}"
+            else -> null
+        }
     }
 
     /**

@@ -77,6 +77,7 @@ import com.sofi.music.feature.player.NowPlayingScreen
 import com.sofi.music.feature.playlists.PlaylistDetailScreen
 import com.sofi.music.feature.playlists.PlaylistsScreen
 import com.sofi.music.feature.settings.LicensesScreen
+import com.sofi.music.feature.settings.ServerSettingsScreen
 import com.sofi.music.feature.settings.SettingsScreen
 import com.sofi.music.navigation.TopLevelDestination
 import com.sofi.music.navigation.Routes
@@ -181,8 +182,11 @@ fun MusicApp(
                     val providerType = navBackStackEntry.arguments?.getString("providerType")
                     AuthRoute(
                         onConnected = {
+                            // Return to the existing Home instead of stacking a
+                            // second one (add-server starts from Settings).
                             navController.navigate(Routes.HOME) {
-                                popUpTo(Routes.AUTH) { inclusive = true }
+                                popUpTo(Routes.HOME) { inclusive = false }
+                                launchSingleTop = true
                             }
                         },
                         providerType = providerType,
@@ -343,9 +347,16 @@ fun MusicApp(
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenHomeLayout = { navController.navigate(Routes.HOME_LAYOUT) },
-                        onAddServer = { navController.navigate(Routes.ADD_MUSIC) },
+                        onOpenServerSettings = { navController.navigate(Routes.SERVER_SETTINGS) },
                         onOpenLicenses = { navController.navigate(Routes.LICENSES) },
                         onOpenDownloads = { navController.navigate(Routes.DOWNLOADS) },
+                    )
+                }
+
+                composable(Routes.SERVER_SETTINGS) {
+                    ServerSettingsScreen(
+                        onBack = { navController.popBackStack() },
+                        onAddServer = { navController.navigate(Routes.ADD_MUSIC) },
                     )
                 }
 

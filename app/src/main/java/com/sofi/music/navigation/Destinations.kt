@@ -26,6 +26,7 @@ object Routes {
     const val PLAYLISTS = "playlists"
     const val PLAYLIST_DETAIL = "playlist/{playlistId}"
     const val SETTINGS = "settings"
+    const val SERVER_SETTINGS = "server_settings"
     const val LICENSES = "licenses"
 
     fun album(albumId: String) = "album/$albumId"

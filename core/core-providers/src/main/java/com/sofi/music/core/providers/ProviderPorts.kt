@@ -37,13 +37,24 @@ class ProviderStreamResolver @Inject constructor(
         // Offline-first: any completed local copy wins.
         downloadRepository.localFileUri(songId)?.let { return Resolution.Direct(it) }
 
+        // Restored queues may reference rows that a later rescan removed (the
+        // id still points at the file/provider for local and server ids).
+        val song = libraryRepository.getSong(songId)
+            ?: return when (val r = libraryRepository.getStreamUrlForId(songId, positionMs)) {
+                is Result.Success -> Resolution.Direct(r.data)
+                is Result.Error -> Resolution.Failure(
+                    r.exception.message ?: "Unknown track: $songId",
+                )
+                Result.Loading -> Resolution.Failure("resolver not ready")
+            }
+
         // Fase E: no local copy + offline → clear failure instead of a timeout.
-        if (offlineMode.isOfflineNow()) {
+        // Music already on the device (local provider) plays with no network.
+        if (song.providerId != com.sofi.music.core.model.ProviderType.LOCAL.name &&
+            offlineMode.isOfflineNow()
+        ) {
             return Resolution.Failure("Sin conexión y sin copia local")
         }
-
-        val song = libraryRepository.getSong(songId)
-            ?: return Resolution.Failure("Unknown track: $songId")
 
         return when (val result = libraryRepository.getStreamUrl(song, positionMs)) {
             is Result.Success -> {

@@ -110,6 +110,10 @@ fun AlbumDetailScreen(
 
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
     var addAlbumTarget by remember { mutableStateOf(false) }
+    // Sheet targets are cleared on dismiss; the dialog keeps its own targets so
+    // the first tap on "Crear playlist nueva" actually opens the input.
+    var createSongTarget by remember { mutableStateOf<Song?>(null) }
+    var createAlbumTarget by remember { mutableStateOf(false) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     // P1-17: radio failure notice (queue is only replaced on success).
@@ -576,7 +580,9 @@ fun AlbumDetailScreen(
             title = "Agregar a playlist",
             onDismissRequest = { addSongTarget = null },
             actions = listOf(
-                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                SheetAction("Crear playlist nueva", Icons.Default.Add, dismissOnClick = false) {
+                    createSongTarget = song
+                    addSongTarget = null
                     showCreatePlaylist = true
                 },
             ) + if (playlists.isEmpty()) {
@@ -599,7 +605,9 @@ fun AlbumDetailScreen(
             title = "Agregar álbum a playlist",
             onDismissRequest = { addAlbumTarget = false },
             actions = listOf(
-                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                SheetAction("Crear playlist nueva", Icons.Default.Add, dismissOnClick = false) {
+                    createAlbumTarget = true
+                    addAlbumTarget = false
                     showCreatePlaylist = true
                 },
             ) + if (playlists.isEmpty()) {
@@ -616,12 +624,16 @@ fun AlbumDetailScreen(
     }
 
     // ---- P0-27: create playlist dialog (song or album target) ----
-    if (showCreatePlaylist && (addSongTarget != null || addAlbumTarget)) {
+    if (showCreatePlaylist && (createSongTarget != null || createAlbumTarget)) {
         val dialogAccent = LocalAccent.current
-        val isAlbum = addAlbumTarget
-        val songTarget = addSongTarget
+        val isAlbum = createAlbumTarget
+        val songTarget = createSongTarget
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showCreatePlaylist = false },
+            onDismissRequest = {
+                showCreatePlaylist = false
+                createSongTarget = null
+                createAlbumTarget = false
+            },
             title = { Text(if (isAlbum) "Nueva playlist con el álbum" else "Crear playlist nueva") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
@@ -641,14 +653,16 @@ fun AlbumDetailScreen(
                         }
                         newPlaylistName = ""
                         showCreatePlaylist = false
-                        addSongTarget = null
-                        addAlbumTarget = false
+                        createSongTarget = null
+                        createAlbumTarget = false
                     }
                 }) { Text("Crear", color = dialogAccent) }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     showCreatePlaylist = false
+                    createSongTarget = null
+                    createAlbumTarget = false
                 }) { Text("Cancelar", color = dialogAccent) }
             },
         )

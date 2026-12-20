@@ -8,6 +8,7 @@ import androidx.work.workDataOf
 import com.sofi.music.core.common.Result as CommonResult
 import com.sofi.music.core.common.resultOf
 import com.sofi.music.core.database.dao.DownloadDao
+import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.DownloadStatus
 import com.sofi.music.core.model.ProviderType
@@ -35,6 +36,7 @@ class DownloadWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val downloadDao: DownloadDao,
+    private val libraryDao: LibraryDao,
     private val providerManager: ProviderManager,
     private val downloadRepository: DownloadRepository,
     private val offlineArtworkStore: OfflineArtworkStore,
@@ -148,7 +150,13 @@ class DownloadWorker @AssistedInject constructor(
         if (localPath.startsWith("file://")) java.net.URI(localPath).path ?: localPath.removePrefix("file://")
         else localPath
 
-    private fun providerInstance(songId: String): MusicProvider? {
+    private suspend fun providerInstance(songId: String): MusicProvider? {
+        // The owning instance comes from Room: two servers of the same type
+        // share the id prefix, so a type-only lookup picked the wrong one.
+        val ownerId = libraryDao.getSong(songId)?.providerId
+        providerManager.providers.value
+            .firstOrNull { it.provider.id == ownerId }
+            ?.let { return it.instance }
         val type = when {
             songId.startsWith("NAVIDROME_") -> ProviderType.NAVIDROME
             songId.startsWith("JELLYFIN_") -> ProviderType.JELLYFIN

@@ -1,17 +1,20 @@
 package com.sofi.music.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "albums",
-    indices = [Index("artistId"), Index("providerId"), Index("isFavorite"), Index("dateAdded")],
+    indices = [Index("artistId"), Index("providerId"), Index("isFavorite"), Index("dateAdded"), Index("mergeKey")],
 )
 data class AlbumEntity(
     @PrimaryKey val id: String,
     val providerId: String,
     val remoteId: String,
+    /** Cross-provider identity for the visual merge (see MergeIdentity). */
+    @ColumnInfo(defaultValue = "") val mergeKey: String = "",
     val name: String,
     val artist: String,
     val artistId: String?,
@@ -44,12 +47,14 @@ data class FollowedArtist(
 
 @Entity(
     tableName = "artists",
-    indices = [Index("providerId"), Index("isFavorite")],
+    indices = [Index("providerId"), Index("isFavorite"), Index("mergeKey")],
 )
 data class ArtistEntity(
     @PrimaryKey val id: String,
     val providerId: String,
     val remoteId: String,
+    /** Cross-provider identity for the visual merge (see MergeIdentity). */
+    @ColumnInfo(defaultValue = "") val mergeKey: String = "",
     val name: String,
     val albumCount: Int,
     val songCount: Int,

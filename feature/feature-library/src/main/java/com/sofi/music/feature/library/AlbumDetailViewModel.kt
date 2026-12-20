@@ -242,8 +242,7 @@ class AlbumDetailViewModel @Inject constructor(
 
     fun createPlaylistWithSong(name: String, trackId: String) {
         viewModelScope.launch {
-            val playlist = playlistRepository.createPlaylist(name)
-            playlistRepository.addSongs(playlist.id, listOf(trackId))
+            playlistRepository.createPlaylistWithSong(name, trackId)
         }
     }
 
@@ -260,11 +259,7 @@ class AlbumDetailViewModel @Inject constructor(
     /** P0-27: create a new playlist containing all tracks of this album. */
     fun createPlaylistWithAlbum(name: String, targetAlbumId: String = albumId) {
         viewModelScope.launch {
-            val tracks = repository.observeAlbumWithSongs(targetAlbumId).first()?.second.orEmpty()
-            val playlist = playlistRepository.createPlaylist(name)
-            if (tracks.isNotEmpty()) {
-                playlistRepository.addSongs(playlist.id, tracks.map { it.id })
-            }
+            playlistRepository.createPlaylistWithAlbum(name, targetAlbumId)
         }
     }
 }

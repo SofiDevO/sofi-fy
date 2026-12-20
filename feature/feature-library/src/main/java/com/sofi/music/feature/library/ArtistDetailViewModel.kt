@@ -169,8 +169,7 @@ class ArtistDetailViewModel @Inject constructor(
 
     fun createPlaylistWithSong(name: String, trackId: String) {
         viewModelScope.launch {
-            val playlist = playlistRepo.createPlaylist(name)
-            playlistRepo.addSongs(playlist.id, listOf(trackId))
+            playlistRepo.createPlaylistWithSong(name, trackId)
         }
     }
 

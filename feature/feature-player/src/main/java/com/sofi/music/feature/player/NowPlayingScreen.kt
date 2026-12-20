@@ -135,6 +135,8 @@ fun NowPlayingScreen(
     var showArtworkActions by remember { mutableStateOf(false) }
     // P0-19: playlist picker opened from the artwork action sheet.
     var addSongTarget by remember { mutableStateOf<PlayableTrack?>(null) }
+    // The sheet clears its target on dismiss; the dialog keeps its own.
+    var createSongTarget by remember { mutableStateOf<PlayableTrack?>(null) }
     // P1-17: radio confirmation — never replaces the queue silently.
     var radioSeed by remember { mutableStateOf<PlayableTrack?>(null) }
     var radioFailed by remember { mutableStateOf(false) }
@@ -646,7 +648,12 @@ fun NowPlayingScreen(
                 com.sofi.music.core.designsystem.components.SheetAction(
                     "Crear playlist nueva",
                     Icons.Default.Add,
-                ) { showCreatePlaylist = true },
+                    dismissOnClick = false,
+                ) {
+                    createSongTarget = song
+                    addSongTarget = null
+                    showCreatePlaylist = true
+                },
             ) + if (playlists.isEmpty()) {
                 listOf(
                     com.sofi.music.core.designsystem.components.SheetAction(
@@ -670,11 +677,11 @@ fun NowPlayingScreen(
     }
 
     // P0-19: dialog to create a new playlist and add the current track.
-    if (showCreatePlaylist && addSongTarget != null) {
-        val song = addSongTarget!!
+    if (showCreatePlaylist && createSongTarget != null) {
+        val song = createSongTarget!!
         val dialogAccent = LocalAccent.current
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showCreatePlaylist = false },
+            onDismissRequest = { showCreatePlaylist = false; createSongTarget = null },
             title = { Text("Crear playlist nueva") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
@@ -690,13 +697,14 @@ fun NowPlayingScreen(
                         viewModel.createPlaylistWithSong(newPlaylistName.trim(), song.trackId)
                         newPlaylistName = ""
                         showCreatePlaylist = false
-                        addSongTarget = null
+                        createSongTarget = null
                     }
                 }) { Text("Crear", color = dialogAccent) }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     showCreatePlaylist = false
+                    createSongTarget = null
                 }) { Text("Cancelar", color = dialogAccent) }
             },
         )

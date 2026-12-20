@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.sofi.music.core.common.Result as CommonResult
+import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.database.dao.PlaylistDao
 import com.sofi.music.core.database.entity.SyncQueueEntry
 import com.sofi.music.core.database.mapper.remotePart
@@ -30,6 +31,7 @@ class PlaylistSyncWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val playlistDao: PlaylistDao,
+    private val libraryDao: LibraryDao,
     private val providerManager: ProviderManager,
 ) : CoroutineWorker(appContext, params) {
 
@@ -200,12 +202,17 @@ class PlaylistSyncWorker @AssistedInject constructor(
                 }
                 // Subsonic has no reorder endpoint and Jellyfin's add/remove
                 // cannot express order: remove every entry, re-add in order.
-                // Local files have no remote id and are skipped.
-                // Only ids belonging to the target provider type travel to the
-                // server; local files and other providers are skipped.
-                val prefix = "${instance.type.name}_"
+                // Only songs owned by THIS server travel to it: local files and
+                // songs from another provider stay in the local mirror only.
                 val desired = payload.songIds
-                    .filter { it.startsWith(prefix) }
+                    .filter { songId ->
+                        val owner = libraryDao.getSong(songId)?.providerId
+                        if (payload.providerId != null) {
+                            owner == payload.providerId
+                        } else {
+                            owner != null && owner.startsWith("${instance.type.name}_")
+                        }
+                    }
                     .map { it.remotePart() }
                 val updated = instance.updatePlaylist(
                     playlistId = remoteId,

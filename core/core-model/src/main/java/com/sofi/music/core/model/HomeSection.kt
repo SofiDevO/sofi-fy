@@ -21,6 +21,7 @@ enum class HomeSectionType(val title: String) {
     RANDOM_ALBUMS("Álbumes aleatorios"),
     FAVORITE_SONGS("Pistas favoritas"),
     TOP_RATED("Mejor valoradas"),
+    LOCAL_MUSIC("Música local"),
     ;
 
     /** Styles that make sense for this content type. */
@@ -41,7 +42,8 @@ enum class HomeSectionType(val title: String) {
         PLAYLISTS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST, HomeSectionStyle.WIDE)
         GENRES -> listOf(HomeSectionStyle.GRID, HomeSectionStyle.CAROUSEL, HomeSectionStyle.LIST)
         RANDOM_ALBUMS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST, HomeSectionStyle.WIDE)
-        FAVORITE_SONGS -> listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL, HomeSectionStyle.WIDE)
+        FAVORITE_SONGS, LOCAL_MUSIC ->
+            listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL, HomeSectionStyle.WIDE)
         /** P0-58: top rated mixes songs + albums, so all styles are allowed. */
         TOP_RATED -> listOf(
             HomeSectionStyle.LIST,
@@ -128,6 +130,8 @@ data class HomeSectionConfig(val sections: List<HomeSection>) {
                 HomeSection(HomeSectionType.RANDOM_ALBUMS, HomeSectionStyle.CAROUSEL, enabled = false),
                 HomeSection(HomeSectionType.FAVORITE_SONGS, HomeSectionStyle.LIST, enabled = false),
                 HomeSection(HomeSectionType.TOP_RATED, HomeSectionStyle.LIST, enabled = false),
+                // Only renders when the local library actually has songs.
+                HomeSection(HomeSectionType.LOCAL_MUSIC, HomeSectionStyle.LIST),
             ),
         )
 

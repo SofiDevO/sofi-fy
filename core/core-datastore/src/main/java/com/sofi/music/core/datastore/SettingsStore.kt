@@ -188,6 +188,19 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[streamQualityKey] = quality.name }
     }
 
+    /**
+     * Option A: online lyrics lookup (LRCLIB) when no provider has lyrics.
+     * Off by default: it sends artist/title to a public service.
+     */
+    private val onlineLyricsKey = androidx.datastore.preferences.core.booleanPreferencesKey("online_lyrics")
+
+    fun observeOnlineLyricsEnabled(): Flow<Boolean> =
+        context.settingsDataStore.data.map { prefs -> prefs[onlineLyricsKey] ?: false }
+
+    suspend fun setOnlineLyricsEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[onlineLyricsKey] = enabled }
+    }
+
     /** P1-20: selected library/folder ID; null = all libraries. */
     private val musicFolderIdKey = androidx.datastore.preferences.core.stringPreferencesKey("music_folder_id")
 

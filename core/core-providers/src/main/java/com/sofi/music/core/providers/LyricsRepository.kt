@@ -3,6 +3,7 @@ package com.sofi.music.core.providers
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.database.dao.LyricsDao
 import com.sofi.music.core.database.entity.LyricsCacheEntity
+import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.model.LyricLine
 import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.LyricsSource
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.decodeFromString
@@ -34,6 +36,8 @@ class LyricsRepository @Inject constructor(
     private val providerManager: ProviderManager,
     private val offlineMode: OfflineModeManager,
     private val lyricsDao: LyricsDao,
+    private val settings: SettingsStore,
+    private val lrclib: LrclibClient,
 ) {
     companion object {
         private const val TTL_MS = 7L * 24 * 60 * 60 * 1000
@@ -113,6 +117,16 @@ class LyricsRepository @Inject constructor(
                     is Result.Error -> errors += result.exception
                     is Result.Loading -> Unit
                 }
+            }
+
+            // Option A: opt-in online lookup (LRCLIB) for local files and
+            // servers without lyrics. Off by default (privacy).
+            val onlineEnabled = runCatching {
+                settings.observeOnlineLyricsEnabled().first()
+            }.getOrDefault(false)
+            if (onlineEnabled) {
+                lrclib.find(artist, title)
+                    ?.let { return remember(songId, it.copy(songId = songId)) }
             }
         }
         return Result.Error(

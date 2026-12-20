@@ -1,6 +1,7 @@
 package com.sofi.music.core.providers
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -69,12 +70,17 @@ class ProviderManager @Inject constructor(
     private val _ready = MutableStateFlow(false)
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
+    /** Folders picked with the system picker for the Local provider (SAF tree URIs). */
+    private val _localDirectories = MutableStateFlow<List<String>>(emptyList())
+    val localDirectories: StateFlow<List<String>> = _localDirectories.asStateFlow()
+
     data class RegisteredProvider(
         val provider: Provider,
         val instance: MusicProvider,
     )
 
     init {
+        _localDirectories.value = localProvider.directories().map { it.toString() }
         restoreProviders()
     }
 
@@ -88,7 +94,13 @@ class ProviderManager @Inject constructor(
                     .orEmpty()
 
                 val registered = configs.mapNotNull { config ->
-                    val instance = instantiate(config.type, config.id) ?: return@mapNotNull null
+                    // The Local provider is a single device-wide library: legacy
+                    // configs stored one id per "add" (LOCAL_<uuid>) but the
+                    // songs always carried the fixed LOCAL id.
+                    val providerId = if (config.type == ProviderType.LOCAL) {
+                        LocalProvider.PROVIDER_ID
+                    } else config.id
+                    val instance = instantiate(config.type, providerId) ?: return@mapNotNull null
                     val credentials = credentialStore.getCredentials(config.id)
                     if (credentials != null && config.type != ProviderType.LOCAL) {
                         // Re-authenticate silently (token restore for Subsonic = recompute, Jellyfin needs relogin if token invalid)
@@ -103,7 +115,7 @@ class ProviderManager @Inject constructor(
                     }
                     RegisteredProvider(
                         provider = Provider(
-                            id = config.id,
+                            id = providerId,
                             type = config.type,
                             name = config.name,
                             serverUrl = config.serverUrl,
@@ -133,6 +145,7 @@ class ProviderManager @Inject constructor(
         apiKey: String?,
         displayName: String,
     ): Result<Provider> {
+        if (type == ProviderType.LOCAL) return ensureLocalProvider()
         val providerId = "${type.name}_${UUID.randomUUID()}"
         val instance = instantiate(type, providerId)
             ?: return Result.Error(IllegalStateException("Unknown provider type"))
@@ -180,7 +193,53 @@ class ProviderManager @Inject constructor(
         }
     }
 
+    /**
+     * Registers the local library (once) after persisting the picked folder.
+     * The tree URI grant is taken by [LocalProvider.addDirectory].
+     */
+    suspend fun connectLocalDirectory(directoryUri: Uri): Result<Provider> {
+        localProvider.addDirectory(directoryUri)
+        _localDirectories.value = localProvider.directories().map { it.toString() }
+        return ensureLocalProvider()
+    }
+
+    /** Adds another folder to the existing local library and syncs it next. */
+    suspend fun addLocalDirectory(directoryUri: Uri): Result<Provider> {
+        localProvider.addDirectory(directoryUri)
+        _localDirectories.value = localProvider.directories().map { it.toString() }
+        return ensureLocalProvider()
+    }
+
+    suspend fun removeLocalDirectory(directoryUri: String) {
+        localProvider.removeDirectory(Uri.parse(directoryUri))
+        _localDirectories.value = localProvider.directories().map { it.toString() }
+    }
+
+    /** Manual "improve local library": the next sync rescans every folder. */
+    fun invalidateLocalLibrary() = localProvider.invalidate()
+
+    private suspend fun ensureLocalProvider(): Result<Provider> {
+        val existing = _providers.value.firstOrNull { it.provider.type == ProviderType.LOCAL }
+        if (existing != null) return Result.Success(existing.provider)
+        val provider = Provider(
+            id = LocalProvider.PROVIDER_ID,
+            type = ProviderType.LOCAL,
+            name = "Biblioteca local",
+            serverUrl = null,
+            userId = null,
+            isActive = true,
+        )
+        _providers.update { it + RegisteredProvider(provider, localProvider) }
+        persistConfigs()
+        return Result.Success(provider)
+    }
+
     suspend fun removeProvider(providerId: String) {
+        val removed = _providers.value.firstOrNull { it.provider.id == providerId }
+        if (removed?.provider?.type == ProviderType.LOCAL) {
+            localProvider.clearDirectories()
+            _localDirectories.value = emptyList()
+        }
         credentialStore.deleteCredentials(providerId)
         _providers.update { list -> list.filterNot { it.provider.id == providerId } }
         persistConfigs()

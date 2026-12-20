@@ -95,6 +95,10 @@ class HomeViewModel @Inject constructor(
     val favoriteSongs = repository.observeFavoriteSongs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Songs from the device/local library; the Home section hides when empty. */
+    val localSongs = repository.observeSongs(providerId = com.sofi.music.core.model.ProviderType.LOCAL.name)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val playlists = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -201,6 +205,13 @@ class HomeViewModel @Inject constructor(
         controller.loadMedia(songs.map { it.toPlayable() }, index, PlaybackSource.RECENTS)
     }
 
+    /** Local music section: play the device library from [index]. */
+    fun playLocalAt(index: Int) {
+        val songs = localSongs.value
+        if (songs.isEmpty()) return
+        controller.loadMedia(songs.map { it.toPlayable() }, index, PlaybackSource.RECENTS)
+    }
+
     /** Plays the featured album's full tracklist from track one. */
     fun playFeatured() {
         val album = featuredAlbum.value ?: return
@@ -264,8 +275,7 @@ class HomeViewModel @Inject constructor(
     /** P0-13: create a new playlist and add a song to it in one step. */
     fun createPlaylistWithSong(name: String, songId: String) {
         viewModelScope.launch {
-            val playlist = playlistRepository.createPlaylist(name)
-            playlistRepository.addSongs(playlist.id, listOf(songId))
+            playlistRepository.createPlaylistWithSong(name, songId)
         }
     }
 
@@ -280,9 +290,7 @@ class HomeViewModel @Inject constructor(
     /** P0-27: create a playlist containing all tracks of an album. */
     fun createPlaylistWithAlbum(name: String, albumId: String) {
         viewModelScope.launch {
-            val tracks = repository.observeAlbumWithSongs(albumId).first()?.second.orEmpty()
-            val playlist = playlistRepository.createPlaylist(name)
-            if (tracks.isNotEmpty()) playlistRepository.addSongs(playlist.id, tracks.map { it.id })
+            playlistRepository.createPlaylistWithAlbum(name, albumId)
         }
     }
 

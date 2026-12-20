@@ -6,6 +6,7 @@ import com.sofi.music.core.database.entity.PlaylistEntity
 import com.sofi.music.core.database.entity.SongEntity
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
+import com.sofi.music.core.model.MergeIdentity
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
@@ -41,6 +42,7 @@ fun Song.toEntity(remoteId: String) = SongEntity(
     id = id,
     providerId = providerId,
     remoteId = remoteId,
+    mergeKey = MergeIdentity.songKey(title, artist),
     title = title,
     artist = artist,
     artistId = artistId,
@@ -87,6 +89,7 @@ fun Album.toEntity(remoteId: String) = AlbumEntity(
     id = id,
     providerId = providerId,
     remoteId = remoteId,
+    mergeKey = MergeIdentity.albumKey(name, artist),
     name = name,
     artist = artist,
     artistId = artistId,
@@ -120,6 +123,7 @@ fun Artist.toEntity(remoteId: String) = ArtistEntity(
     id = id,
     providerId = providerId,
     remoteId = remoteId,
+    mergeKey = MergeIdentity.artistKey(name),
     name = name,
     albumCount = albumCount,
     songCount = songCount,

@@ -79,7 +79,13 @@ class PlaylistsViewModel @Inject constructor(
 
     fun playlist(id: String): Flow<Playlist?> = repository.observePlaylist(id)
 
-    fun create(name: String) = viewModelScope.launch { repository.createPlaylist(name) }
+    /** Connected providers, for the playlist destination selector. */
+    val providers = providerManager.providers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun create(name: String, providerId: String? = null) = viewModelScope.launch {
+        repository.createPlaylist(name, providerId = providerId)
+    }
 
     fun rename(id: String, name: String) = viewModelScope.launch {
         repository.updateMetadata(id, name = name)
@@ -103,10 +109,7 @@ class PlaylistsViewModel @Inject constructor(
     }
 
     fun createPlaylistWithSong(name: String, songId: String) {
-        viewModelScope.launch {
-            val playlist = repository.createPlaylist(name)
-            repository.addSongs(playlist.id, listOf(songId))
-        }
+        viewModelScope.launch { repository.createPlaylistWithSong(name, songId) }
     }
 
     fun removeSong(id: String, songId: String) = viewModelScope.launch {

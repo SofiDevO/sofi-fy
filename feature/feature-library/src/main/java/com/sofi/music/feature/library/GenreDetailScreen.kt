@@ -81,6 +81,8 @@ fun GenreDetailScreen(
 
     var actionSong by remember { mutableStateOf<Song?>(null) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
+    // Kept apart: the sheet clears addSongTarget on dismiss.
+    var createSongTarget by remember { mutableStateOf<Song?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     // P1-17: radio failure notice (queue is only replaced on success).
@@ -262,7 +264,9 @@ fun GenreDetailScreen(
             title = "Agregar a playlist",
             onDismissRequest = { addSongTarget = null },
             actions = listOf(
-                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                SheetAction("Crear playlist nueva", Icons.Default.Add, dismissOnClick = false) {
+                    createSongTarget = song
+                    addSongTarget = null
                     showCreatePlaylist = true
                 },
             ) + if (playlists.isEmpty()) {
@@ -293,10 +297,10 @@ fun GenreDetailScreen(
     }
 
     // ---- Create playlist dialog ----
-    if (showCreatePlaylist && addSongTarget != null) {
-        val song = addSongTarget!!
+    if (showCreatePlaylist && createSongTarget != null) {
+        val song = createSongTarget!!
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showCreatePlaylist = false },
+            onDismissRequest = { showCreatePlaylist = false; createSongTarget = null },
             title = { Text("Crear playlist nueva") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
@@ -312,13 +316,14 @@ fun GenreDetailScreen(
                         viewModel.createPlaylistWithSong(newPlaylistName.trim(), song.id)
                         newPlaylistName = ""
                         showCreatePlaylist = false
-                        addSongTarget = null
+                        createSongTarget = null
                     }
                 }) { Text("Crear", color = accent) }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     showCreatePlaylist = false
+                    createSongTarget = null
                     newPlaylistName = ""
                 }) { Text("Cancelar") }
             },

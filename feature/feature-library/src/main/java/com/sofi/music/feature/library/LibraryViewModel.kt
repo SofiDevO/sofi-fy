@@ -253,8 +253,7 @@ class LibraryViewModel @Inject constructor(
     /** P0-13: create a new playlist and add a song to it in one step. */
     fun createPlaylistWithSong(name: String, songId: String) {
         viewModelScope.launch {
-            val playlist = playlistRepository.createPlaylist(name)
-            playlistRepository.addSongs(playlist.id, listOf(songId))
+            playlistRepository.createPlaylistWithSong(name, songId)
         }
     }
 
@@ -269,9 +268,7 @@ class LibraryViewModel @Inject constructor(
     /** P0-27: create a playlist containing all tracks of an album. */
     fun createPlaylistWithAlbum(name: String, albumId: String) {
         viewModelScope.launch {
-            val tracks = repository.observeAlbumWithSongs(albumId).first()?.second.orEmpty()
-            val playlist = playlistRepository.createPlaylist(name)
-            if (tracks.isNotEmpty()) playlistRepository.addSongs(playlist.id, tracks.map { it.id })
+            playlistRepository.createPlaylistWithAlbum(name, albumId)
         }
     }
 

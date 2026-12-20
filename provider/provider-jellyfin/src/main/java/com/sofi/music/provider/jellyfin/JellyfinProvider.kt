@@ -42,7 +42,15 @@ class JellyfinProvider(
     override suspend fun authenticate(credentials: ProviderCredentials): Result<Unit> = resultOf {
         val url = credentials.serverUrl.trimEnd('/')
         if (credentials.apiKey != null) {
-            client.updateConnection(url, credentials.username ?: "unknown", credentials.apiKey)
+            // Token/API-key login (also used by Quick Connect): the token is
+            // valid, but calls need the real user UUID, not the display name.
+            client.updateConnection(url, credentials.username.orEmpty(), credentials.apiKey)
+            val me = runCatching { client.currentUser() }.getOrNull()
+            client.updateConnection(
+                url,
+                me?.Id ?: credentials.username.orEmpty(),
+                credentials.apiKey,
+            )
             // probe: one-item fetch validates the key
             client.getAlbums(limit = 1)
         } else {

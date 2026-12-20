@@ -18,6 +18,7 @@ import com.sofi.music.core.database.entity.SyncQueueEntry
 import com.sofi.music.core.database.mapper.remotePart
 import com.sofi.music.core.database.mapper.toDomain
 import com.sofi.music.core.database.mapper.toEntity
+import com.sofi.music.core.model.MergeIdentity
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.SyncState
@@ -186,6 +187,33 @@ class PlaylistRepository @Inject constructor(
                                 libraryDao.upsertSongs(listOf(song.toEntity(song.id.remotePart())))
                             }
                         }
+                        // Songs from other providers (local files, another server)
+                        // can never travel to this server. Keep them in the local
+                        // mirror so the playlist the user built stays intact.
+                        val previous = if (songs != null) dao.getPlaylistSongs(localId) else emptyList()
+                        val remoteIds = songs?.map { it.id }?.toSet().orEmpty()
+                        // One batched lookup instead of a query per crossing.
+                        val previousById = libraryDao
+                            .getSongsByIds(previous.map { it.id })
+                            .associateBy { it.id }
+                        val foreign = previous.filter { crossing ->
+                            crossing.id !in remoteIds &&
+                                previousById[crossing.id]?.providerId
+                                    ?.let { it != registered.provider.id } == true
+                        }
+                        val foreignDuration = foreign.sumOf {
+                            previousById[it.id]?.duration ?: 0L
+                        }
+                        val mirroredIds = if (songs != null) {
+                            mergeMirror(
+                                remote = songs.map { it.id },
+                                foreign = foreign.map { it.id },
+                                previous = previous.map { it.id },
+                            )
+                        } else {
+                            emptyList()
+                        }
+                        val mirroredDuration = (songs?.sumOf { it.duration } ?: 0L) + foreignDuration
                         dao.upsertPlaylist(
                             PlaylistEntity(
                                 id = localId,
@@ -193,8 +221,8 @@ class PlaylistRepository @Inject constructor(
                                 remoteId = remotePart,
                                 name = playlist.name,
                                 description = playlist.description,
-                                songCount = songs?.size ?: existing?.songCount ?: 0,
-                                duration = songs?.sumOf { it.duration } ?: existing?.duration ?: 0L,
+                                songCount = if (songs != null) mirroredIds.size else existing?.songCount ?: 0,
+                                duration = if (songs != null) mirroredDuration else existing?.duration ?: 0L,
                                 coverArtUrl = playlist.coverArtUrl,
                                 isLocalOnly = false,
                                 syncState = SyncState.SYNCED.name,
@@ -203,14 +231,14 @@ class PlaylistRepository @Inject constructor(
                             ),
                         )
                         if (songs != null) {
-                            val previousSongIds = dao.getPlaylistSongs(localId).map { it.id }.toSet()
+                            val previousSongIds = previous.map { it.id }.toSet()
                             dao.replaceCrossings(
                                 localId,
-                                songs.mapIndexed { index, song ->
-                                    PlaylistSongEntity(localId, song.id, index, now + index)
+                                mirroredIds.mapIndexed { index, songId ->
+                                    PlaylistSongEntity(localId, songId, index, now + index)
                                 },
                             )
-                            dao.updateStats(localId, songs.size, songs.sumOf { it.duration }, now)
+                            dao.updateStats(localId, mirroredIds.size, mirroredDuration, now)
                             enqueueNewDownloadedPlaylistSongs(
                                 localId,
                                 songs.filterNot { it.id in previousSongIds },
@@ -240,10 +268,27 @@ class PlaylistRepository @Inject constructor(
 
     // ---------- Optimistic mutations ----------
 
-    suspend fun createPlaylist(name: String, localOnly: Boolean = false): Playlist =
+    /**
+     * Creates a playlist on [providerId] (a connected server), or local-only
+     * when it is null and no server exists / it points at the Local provider.
+     */
+    suspend fun createPlaylist(
+        name: String,
+        localOnly: Boolean = false,
+        providerId: String? = null,
+    ): Playlist =
         withContext(Dispatchers.IO) {
-            val server = providerManager.providers.value.firstOrNull {
-                it.provider.isActive && it.provider.type != ProviderType.LOCAL
+            val explicit = providerId
+                ?.let { id -> providerManager.providers.value.firstOrNull { it.provider.id == id } }
+            val server = when {
+                // A valid server id wins.
+                explicit != null && explicit.provider.type != ProviderType.LOCAL -> explicit
+                // The local library (or "Solo local") means a local-only playlist.
+                explicit != null -> null
+                // No choice: keep the previous default (first active server).
+                else -> providerManager.providers.value.firstOrNull {
+                    it.provider.isActive && it.provider.type != ProviderType.LOCAL
+                }
             }
             val onlyLocal = localOnly || server == null
             val id = "LOCAL_${UUID.randomUUID()}"
@@ -293,9 +338,49 @@ class PlaylistRepository @Inject constructor(
             }
         }
 
+    /**
+     * Adds songs to a playlist. Each merged song is retargeted to the copy
+     * owned by the playlist's server; songs that server doesn't have (local or
+     * another provider) stay in the local mirror and are skipped on sync.
+     */
     suspend fun addSongs(playlistId: String, songIds: List<String>) = withContext(Dispatchers.IO) {
+        val providerId = dao.getPlaylist(playlistId)?.providerId
         val current = dao.getPlaylistSongs(playlistId).map { it.id }
-        rewriteSongs(playlistId, current + songIds)
+        rewriteSongs(playlistId, current + songIds.map { resolveCopyForProvider(it, providerId) })
+    }
+
+    /**
+     * Creates a playlist on the server that owns [songId] (the user's visual
+     * song) and adds it. Local-only songs create a local playlist.
+     */
+    suspend fun createPlaylistWithSong(name: String, songId: String): Playlist =
+        withContext(Dispatchers.IO) {
+            val ownerId = libraryDao.getSong(songId)?.providerId
+            val playlist = createPlaylist(name, providerId = ownerId)
+            addSongs(playlist.id, listOf(songId))
+            playlist
+        }
+
+    /** Same rule for an album: the playlist is created where the album lives. */
+    suspend fun createPlaylistWithAlbum(name: String, albumId: String): Playlist =
+        withContext(Dispatchers.IO) {
+            val ownerId = libraryDao.getAlbum(albumId)?.providerId
+            val playlist = createPlaylist(name, providerId = ownerId)
+            val tracks = libraryDao.getSongsOfAlbum(albumId).map { it.id }
+            if (tracks.isNotEmpty()) addSongs(playlist.id, tracks)
+            playlist
+        }
+
+    /**
+     * The copy of [songId] that belongs to [providerId], or the same id when
+     * that server doesn't own any copy (mirror keeps it local-only).
+     */
+    private suspend fun resolveCopyForProvider(songId: String, providerId: String?): String {
+        if (providerId == null) return songId
+        val entity = libraryDao.getSong(songId) ?: return songId
+        val copies = libraryDao.getSongCopies(entity.mergeKey.ifBlank { entity.id })
+            .filter { MergeIdentity.durationCompatible(it.duration, entity.duration) }
+        return copies.firstOrNull { it.providerId == providerId }?.id ?: songId
     }
 
     suspend fun removeSongs(playlistId: String, songIds: Set<String>) = withContext(Dispatchers.IO) {
@@ -404,6 +489,24 @@ class PlaylistRepository @Inject constructor(
                 priority = priority,
             ),
         )
+    }
+
+    /**
+     * Server order first, then foreign (local / other-server) songs back at
+     * their old index: a remote refresh must never make them disappear from
+     * the local mirror.
+     */
+    private fun mergeMirror(
+        remote: List<String>,
+        foreign: List<String>,
+        previous: List<String>,
+    ): List<String> {
+        val merged = remote.toMutableList()
+        foreign.forEach { songId ->
+            val oldIndex = previous.indexOf(songId).coerceAtLeast(0)
+            merged.add(oldIndex.coerceIn(0, merged.size), songId)
+        }
+        return merged.distinct()
     }
 
     private fun scheduleSync() {

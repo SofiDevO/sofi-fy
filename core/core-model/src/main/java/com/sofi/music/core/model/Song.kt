@@ -26,4 +26,6 @@ data class Song(
     val lastPlayed: Instant?,
     val dateAdded: Instant?,
     val syncState: SyncState,
+    /** Other provider copies merged into this visual entry (never deleted). */
+    val copyIds: List<String> = emptyList(),
 )

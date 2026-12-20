@@ -108,6 +108,7 @@ fun HomeScreen(
     val randomAlbums by viewModel.randomAlbums.collectAsStateWithLifecycle()
     val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
     val topRatedSongs by viewModel.topRatedSongs.collectAsStateWithLifecycle()
+    val localSongs by viewModel.localSongs.collectAsStateWithLifecycle()
     val downloadStatuses by viewModel.downloadStatuses.collectAsStateWithLifecycle()
     val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
     val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
@@ -125,6 +126,9 @@ fun HomeScreen(
     var actionPlaylist by remember { mutableStateOf<Playlist?>(null) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
     var addAlbumTarget by remember { mutableStateOf<Album?>(null) }
+    // Sheet targets are cleared on dismiss; the create dialog keeps its own.
+    var createSongTarget by remember { mutableStateOf<Song?>(null) }
+    var createAlbumTarget by remember { mutableStateOf<Album?>(null) }
     // P0-25: per-section visible count for lazy "Ver más".
     val visibleSongCounts = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     var showCreatePlaylist by remember { mutableStateOf(false) }
@@ -176,7 +180,7 @@ fun HomeScreen(
             // Fase D: nothing downloaded yet — point the user at Downloads.
             if (effectiveOffline && recentlyAdded.isEmpty() && topSongs.isEmpty() &&
                 favoriteSongs.isEmpty() && playlists.isEmpty() && genres.isEmpty() &&
-                featured == null
+                featured == null && localSongs.isEmpty()
             ) {
                 item(key = "offline_empty") {
                     // Simple inline offline-empty state (Fase D).
@@ -405,6 +409,22 @@ fun HomeScreen(
                             onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
                             downloadStatuses = downloadStatuses,
                         )
+
+                    com.sofi.music.core.model.HomeSectionType.LOCAL_MUSIC ->
+                        SectionSongs(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            size = section.size,
+                            songs = localSongs,
+                            onPlayAt = viewModel::playLocalAt,
+                            onAlbumClick = onAlbumClick,
+                            onSongActions = { actionSong = it },
+                            visibleCount = visibleSongCounts[key] ?: 3,
+                            onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
+                            downloadStatuses = downloadStatuses,
+                            downloadInfos = downloadInfos,
+                        )
                 }
             }
         }
@@ -501,7 +521,9 @@ fun HomeScreen(
                 showCreatePlaylist = false
             },
             actions = listOf(
-                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                SheetAction("Crear playlist nueva", Icons.Default.Add, dismissOnClick = false) {
+                    createSongTarget = song
+                    addSongTarget = null
                     showCreatePlaylist = true
                 }
             ) + if (playlists.isEmpty()) {
@@ -528,7 +550,9 @@ fun HomeScreen(
                 showCreatePlaylist = false
             },
             actions = listOf(
-                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                SheetAction("Crear playlist nueva", Icons.Default.Add, dismissOnClick = false) {
+                    createAlbumTarget = album
+                    addAlbumTarget = null
                     showCreatePlaylist = true
                 }
             ) + if (playlists.isEmpty()) {
@@ -545,12 +569,16 @@ fun HomeScreen(
     }
 
     // P0-13 / P0-27: dialog to create a new playlist and add the song/album to it.
-    if (showCreatePlaylist && (addSongTarget != null || addAlbumTarget != null)) {
-        val song = addSongTarget
-        val album = addAlbumTarget
+    if (showCreatePlaylist && (createSongTarget != null || createAlbumTarget != null)) {
+        val song = createSongTarget
+        val album = createAlbumTarget
         val dialogAccent = LocalAccent.current
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showCreatePlaylist = false },
+            onDismissRequest = {
+                showCreatePlaylist = false
+                createSongTarget = null
+                createAlbumTarget = null
+            },
             title = { Text(if (album != null) "Nueva playlist con el álbum" else "Crear playlist nueva") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
@@ -566,10 +594,10 @@ fun HomeScreen(
                         val name = newPlaylistName.trim()
                         if (album != null) {
                             viewModel.createPlaylistWithAlbum(name, album.id)
-                            addAlbumTarget = null
+                            createAlbumTarget = null
                         } else {
                             song?.let { viewModel.createPlaylistWithSong(name, it.id) }
-                            addSongTarget = null
+                            createSongTarget = null
                         }
                         newPlaylistName = ""
                         showCreatePlaylist = false
@@ -579,6 +607,8 @@ fun HomeScreen(
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     showCreatePlaylist = false
+                    createSongTarget = null
+                    createAlbumTarget = null
                     newPlaylistName = ""
                 }) { Text("Cancelar") }
             },

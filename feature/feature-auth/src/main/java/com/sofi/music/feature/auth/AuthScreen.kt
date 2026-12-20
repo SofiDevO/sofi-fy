@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -208,8 +209,16 @@ private fun LocalProviderCard(viewModel: AuthViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var denied by remember { mutableStateOf(false) }
 
-    // MediaStore audio is unreadable without the runtime grant. API 33 split
-    // READ_EXTERNAL_STORAGE into READ_MEDIA_AUDIO.
+    // SAF directory picker: the per-folder grant is persisted by the provider,
+    // so no runtime audio permission is needed to read the user's selection.
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) viewModel.connectLocalDirectory(uri)
+    }
+
+    // Symfonium-style "audio permission" path: index what MediaStore already
+    // knows about the device instead of picking a folder.
     val permissions = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
@@ -217,7 +226,7 @@ private fun LocalProviderCard(viewModel: AuthViewModel) {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
     }
-    val launcher = rememberLauncherForActivityResult(
+    val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
         if (result.values.all { it }) viewModel.connect() else denied = true
@@ -232,31 +241,37 @@ private fun LocalProviderCard(viewModel: AuthViewModel) {
     ) {
         Text("Local library", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
         Text(
-            "Play the music stored on this device. sofi-fy reads your MediaStore audio library automatically.",
+            "Elige la carpeta donde guardas tu música o usa la biblioteca de audio del dispositivo. sofi-fy escanea las canciones y las agrega a tu biblioteca.",
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )
         if (denied) {
             Text(
-                "Permission denied. Enable audio access in Settings to use the local library.",
+                "Permiso de audio denegado. Actívalo en Ajustes del sistema para usar la biblioteca del dispositivo.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFFFF6B6B),
             )
         }
         Button(
-            onClick = {
-                val granted = permissions.all {
-                    context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
-                }
-                if (granted) viewModel.connect() else launcher.launch(permissions)
-            },
+            onClick = { folderPicker.launch(null) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = accent),
         ) {
-            Text("Add local library", fontSize = 15.sp)
+            Text("Elegir carpeta de música", fontSize = 15.sp)
+        }
+        TextButton(
+            onClick = {
+                val granted = permissions.all {
+                    context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+                }
+                if (granted) viewModel.connect() else permissionLauncher.launch(permissions)
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Usar la biblioteca del dispositivo", color = colors.textSecondary)
         }
     }
 }
@@ -282,6 +297,14 @@ private fun ServerCard(uiState: AuthUiState, viewModel: AuthViewModel) {
             style = MaterialTheme.typography.titleMedium,
             color = colors.textPrimary,
         )
+
+        if (uiState.selectedProvider == SelectedProvider.JELLYFIN) {
+            Text(
+                text = "Se requiere Jellyfin 12 o superior.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFFFB74D),
+            )
+        }
 
         GlassField(
             value = uiState.serverUrl,

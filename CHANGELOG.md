@@ -2,6 +2,39 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.29 — 2026-12-18
+
+- Letras en línea: el switch explica que se consulta LRCLIB bajo demanda (al abrir la letra), no descarga la biblioteca.
+- Nueva acción «Probar con la canción actual» en Settings → Servidor → Carpetas locales: informa si hay letras y su origen, o el motivo de no encontrarlas.
+- La pantalla de letras vacía ahora indica que se buscó en biblioteca, servidores y (si está activo) LRCLIB.
+
+## v1.2.28 — 2026-12-18
+
+- Merge visual multi-servidor: una sola fila por canción, álbum y artista aunque exista en varios proveedores (las copias se conservan en Room con `mergeKey`, Room v8).
+- Favoritos y ratings de un elemento fusionado se replican a todas sus copias.
+- Playlists: al agregar una canción fusionada se usa la copia del servidor de la playlist; crear una playlist desde una canción la crea en el servidor de esa canción; al crear desde Playlists se elige servidor (o «Solo local») y el detalle muestra a cuál está ligada.
+- Fix: «Crear playlist nueva» desde el menú contextual abre el diálogo de nombre al primer intento (antes el cierre del sheet borraba el objetivo).
+- Optimización: el merge se ejecuta fuera del hilo principal y el refresco de playlists resuelve canciones en un solo query.
+
+## v1.2.27 — 2026-12-18
+
+- Jellyfin 12: se usa el header `Authorization: MediaBrowser …` (el legacy `X-Emby-Authorization` ya no se acepta y devolvía 400 en el login).
+- Quick Connect reparado: usa la URL del servidor, la ruta `/QuickConnect/Initiate` y el modelo real (`Code`/`Authenticated`); al aprobar, la sesión se registra con su token.
+- Reproducción local: si la cola restaurada apunta a una canción que ya no está en Room, el stream se resuelve igual desde el id (la URI del archivo va embebida).
+- Home: nueva sección «Música local», visible solo cuando hay canciones del dispositivo.
+- Biblioteca local: `cover.jpg`/`folder.jpg` de la carpeta como carátula cuando el archivo no trae arte embebida.
+- Letras locales: archivos `.lrc` junto a la canción (con timestamps sincronizados).
+- «Mejorar biblioteca local»: rescan manual desde Settings → Servidor; completa artista/álbum desde el nombre del archivo y la carpeta cuando faltan tags.
+- «Letras en línea» (opcional, apagado por defecto): busca en LRCLIB cuando no hay letras locales ni del servidor.
+
+## v1.2.26 — 2026-12-18
+
+- Multi-servidor: «Agregar servidor» ya no cierra el formulario; cada canción se resuelve contra el servidor que realmente la contiene y la sincronización continúa aunque un servidor falle.
+- Biblioteca local por carpeta: el botón abre el selector nativo de directorios (SAF), la carpeta se escanea recursivamente (título, artista, álbum, duración, carátula embebida) y se reproduce con su URI persistido.
+- Settings: nueva pantalla «Servidor» que agrupa cuentas conectadas, cerrar sesión, carpetas locales, administración del servidor, enlaces públicos y continuidad.
+- Cerrar sesión de un servidor deja de sincronizarlo y retira su música de la biblioteca local (los datos del servidor no se tocan).
+- Playlists: al sincronizar con el servidor solo viajan las canciones de ese servidor; las locales o de otro proveedor se mantienen en el espejo local para que la lista no cambie para el usuario.
+
 ## v1.2.25 — 2026-12-14
 
 - Settings rediseñado con navegación por grupos (Conexión, Inicio, Apariencia, Reproducción, Descargas, Accesibilidad, Servidores, Administración, Continuidad, Acerca de) y filas consistentes.

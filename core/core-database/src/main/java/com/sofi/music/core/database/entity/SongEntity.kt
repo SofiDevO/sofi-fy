@@ -1,5 +1,6 @@
 package com.sofi.music.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -14,12 +15,15 @@ import androidx.room.PrimaryKey
         Index("isFavorite"),
         Index("rating"),
         Index("lastPlayed"),
+        Index("mergeKey"),
     ],
 )
 data class SongEntity(
     @PrimaryKey val id: String,
     val providerId: String,
     val remoteId: String,
+    /** Cross-provider identity for the visual merge (see MergeIdentity). */
+    @ColumnInfo(defaultValue = "") val mergeKey: String = "",
     val title: String,
     val artist: String,
     val artistId: String?,

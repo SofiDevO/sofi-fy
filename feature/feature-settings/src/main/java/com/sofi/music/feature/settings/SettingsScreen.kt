@@ -1,6 +1,5 @@
 package com.sofi.music.feature.settings
 
-import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -45,8 +44,6 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,8 +51,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
@@ -64,12 +59,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,9 +73,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,7 +90,6 @@ import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.StreamQuality
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.provider.api.ShareInfo
-import kotlinx.coroutines.launch
 
 /**
  * Settings hub. One scrollable page grouped by intent: connection, look &
@@ -113,7 +102,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenHomeLayout: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
-    onAddServer: () -> Unit = {},
+    onOpenServerSettings: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -131,52 +120,11 @@ fun SettingsScreen(
     val animationsEnabled by viewModel.animationsEnabled.collectAsStateWithLifecycle()
     val customColor by viewModel.customBaseColor.collectAsStateWithLifecycle()
     val usedBytes by viewModel.cacheUsedBytes.collectAsStateWithLifecycle()
-    val providers by viewModel.providers.collectAsStateWithLifecycle()
-    val serverCapabilities by viewModel.serverCapabilities.collectAsStateWithLifecycle()
-    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
-    val continuityStatus by viewModel.continuityStatus.collectAsStateWithLifecycle()
-    val admin by viewModel.adminState.collectAsStateWithLifecycle()
-    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
-    val sharedUrl by viewModel.sharedUrl.collectAsStateWithLifecycle()
-    var showRestoreConfirm by remember { mutableStateOf(false) }
     val bottomPadding = LocalPlayerBottomPadding.current
-
-    val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-
-    // A newly created public link is copied right away; without this the URL
-    // was just text the user could neither copy nor select.
-    LaunchedEffect(sharedUrl) {
-        val url = sharedUrl ?: return@LaunchedEffect
-        clipboard.setText(AnnotatedString(url))
-        snackbarHostState.showSnackbar("Enlace copiado al portapapeles")
-        viewModel.consumeSharedUrl()
-    }
-
-    fun copyLink(url: String) {
-        clipboard.setText(AnnotatedString(url))
-        scope.launch { snackbarHostState.showSnackbar("Enlace copiado al portapapeles") }
-    }
-
-    fun sendLink(url: String) {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, url)
-        }
-        context.startActivity(Intent.createChooser(send, "Compartir enlace"))
-    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = bottomPadding + 8.dp),
-            )
-        },
         topBar = {
             TopAppBar(
                 title = { Text("Settings", color = colors.textPrimary) },
@@ -365,217 +313,15 @@ fun SettingsScreen(
                 }
             }
 
-            // ---------- Servers ----------
+            // ---------- Server ----------
             item {
-                SettingsSection(title = "Servidores", icon = Icons.Default.Dns) {
-                    if (providers.isEmpty()) {
-                        SettingsRow(
-                            title = "Sin servidores conectados",
-                            subtitle = "Agrega tu biblioteca para empezar",
-                        )
-                    }
-                    providers.forEachIndexed { index, registered ->
-                        val provider = registered.provider
-                        if (index > 0) SettingsDivider()
-                        SettingsRow(
-                            title = provider.name,
-                            subtitle = buildString {
-                                append(providerTypeLabel(provider.type))
-                                provider.serverUrl?.let { url ->
-                                    append(" · ")
-                                    append(url)
-                                }
-                            },
-                            trailing = {
-                                TextButton(onClick = { viewModel.removeProvider(provider.id) }) {
-                                    Text("Desconectar", color = LocalAccent.current)
-                                }
-                            },
-                        )
-                    }
-                    if (serverCapabilities.names.isNotEmpty()) {
-                        SettingsDivider()
-                        SettingsRow(
-                            title = "Extensiones del servidor",
-                            subtitle = serverCapabilities.names.sorted().joinToString(", ") {
-                                com.sofi.music.provider.api.ServerCapabilities.label(it)
-                            },
-                        )
-                    }
-                    SettingsDivider()
+                SettingsSection(title = "Servidor", icon = Icons.Default.Dns) {
                     SettingsRow(
-                        title = "Agregar servidor",
-                        subtitle = "Navidrome, Subsonic, Jellyfin o música local",
-                        icon = Icons.Default.Add,
-                        onClick = onAddServer,
+                        title = "Servidor y administración",
+                        subtitle = "Cuentas, sincronización, biblioteca, enlaces públicos y continuidad",
+                        icon = Icons.Default.Dns,
+                        onClick = onOpenServerSettings,
                     )
-                }
-            }
-
-            // ---------- Server administration ----------
-            item {
-                SettingsSection(title = "Administración", icon = Icons.Default.Dns) {
-                    val info = admin.serverInfo
-                    if (info == null) {
-                        SettingsRow(title = "Sin datos del servidor")
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (!info.avatarUrl.isNullOrBlank()) {
-                                CoverImage(
-                                    url = info.avatarUrl,
-                                    contentDescription = "Avatar de ${info.userName ?: "usuario"}",
-                                    modifier = Modifier.size(40.dp),
-                                    cornerRadius = 50,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(info.name, color = colors.textPrimary)
-                                Text(
-                                    buildString {
-                                        append(providerTypeLabel(info.type))
-                                        info.version?.let { append(" · v$it") }
-                                        info.userName?.let { append(" · $it") }
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-
-                    val scan = admin.scanStatus
-                    if (scan != null) {
-                        SettingsDivider()
-                        SettingsRow(
-                            title = "Escanear ahora",
-                            subtitle = if (scan.scanning) {
-                                "Escaneo en curso"
-                            } else {
-                                "Último escaneo: ${scan.lastScan ?: "desconocido"} · ${scan.count} canciones"
-                            },
-                            icon = Icons.Default.Refresh,
-                            onClick = { viewModel.startServerScan() },
-                        )
-                    }
-
-                    SettingsDivider()
-                    SettingsRow(
-                        title = when (syncStatus) {
-                            SettingsViewModel.SyncStatus.Syncing -> "Sincronizando…"
-                            SettingsViewModel.SyncStatus.Done -> "Sincronizado"
-                            SettingsViewModel.SyncStatus.Failed -> "Fallo al sincronizar · reintentar"
-                            SettingsViewModel.SyncStatus.Idle -> "Sincronizar"
-                        },
-                        subtitle = "Escaneo del servidor, biblioteca y letras",
-                        icon = Icons.Default.Sync,
-                        onClick = viewModel::synchronize,
-                    )
-
-                    if (admin.folders.size > 1) {
-                        SettingsDivider()
-                        SettingsRow(title = "Biblioteca")
-                        SettingsChipGroup {
-                            SettingsChip(
-                                label = "Todas",
-                                selected = admin.selectedFolderId == null,
-                                onClick = { viewModel.selectMusicFolder(null) },
-                            )
-                            admin.folders.forEach { folder ->
-                                SettingsChip(
-                                    label = folder.name,
-                                    selected = admin.selectedFolderId == folder.id,
-                                    onClick = { viewModel.selectMusicFolder(folder.id) },
-                                )
-                            }
-                        }
-                    }
-
-                    // Public links; Jellyfin/Local hide the whole block.
-                    if (info?.type == ProviderType.NAVIDROME) {
-                        SettingsDivider()
-                        SettingsRow(
-                            title = "Enlaces públicos",
-                            subtitle = "Crea un enlace temporal de la canción actual",
-                        )
-                        var shareExpiry by remember { mutableStateOf(0) }
-                        SettingsChipGroup {
-                            listOf(0, 1, 7).forEach { days ->
-                                SettingsChip(
-                                    label = if (days == 0) "Sin caducidad" else "$days d",
-                                    selected = shareExpiry == days,
-                                    onClick = { shareExpiry = days },
-                                )
-                            }
-                        }
-                        SettingsRow(
-                            title = "Compartir canción actual",
-                            subtitle = "El enlace se copia al portapapeles",
-                            icon = Icons.Default.Share,
-                            onClick = {
-                                val expires = if (shareExpiry == 0) null else {
-                                    System.currentTimeMillis() + shareExpiry * 24L * 60 * 60 * 1_000
-                                }
-                                viewModel.shareCurrentTrack(null, expires)
-                            },
-                        )
-                        admin.shares.forEach { share ->
-                            SettingsDivider()
-                            ShareLinkRow(
-                                share = share,
-                                onCopy = ::copyLink,
-                                onShare = ::sendLink,
-                                onRevoke = { viewModel.deleteShare(share.id) },
-                            )
-                        }
-                    }
-
-                    if (admin.status != null) {
-                        SettingsDivider()
-                        SettingsRow(
-                            title = "Estado",
-                            subtitle = admin.status.orEmpty(),
-                        )
-                    }
-                }
-            }
-
-            // ---------- Continuity ----------
-            item {
-                SettingsSection(title = "Continuidad", icon = Icons.Default.Refresh) {
-                    SettingsRow(
-                        title = "Restaurar cola del servidor",
-                        subtitle = "Navidrome guarda la cola; Jellyfin ofrece puntos de reanudación.",
-                        onClick = {
-                            if (viewModel.hasActiveQueue()) showRestoreConfirm = true
-                            else viewModel.restoreServerQueue()
-                        },
-                    )
-                    if (continuityStatus != null) {
-                        SettingsDivider()
-                        SettingsRow(
-                            title = "Estado",
-                            subtitle = continuityStatus.orEmpty(),
-                        )
-                    }
-                    if (bookmarks.isNotEmpty()) {
-                        SettingsDivider()
-                        SettingsRow(title = "Puntos de reanudación")
-                        bookmarks.take(5).forEach { point ->
-                            SettingsRow(
-                                title = point.title,
-                                subtitle = formatPosition(point.positionMs),
-                                onClick = { viewModel.resumeBookmark(point.songId, point.positionMs) },
-                            )
-                        }
-                    }
                 }
             }
 
@@ -594,28 +340,6 @@ fun SettingsScreen(
         }
     }
 
-    if (showRestoreConfirm) {
-        AlertDialog(
-            onDismissRequest = { showRestoreConfirm = false },
-            title = { Text("Reemplazar la cola actual") },
-            text = {
-                Text(
-                    "Tienes una cola en reproducción. ¿Descartarla y cargar la cola guardada en el servidor?"
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRestoreConfirm = false
-                    viewModel.restoreServerQueue()
-                }) { Text("Restaurar", color = LocalAccent.current) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestoreConfirm = false }) {
-                    Text("Cancelar", color = colors.textSecondary)
-                }
-            },
-        )
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -623,7 +347,7 @@ fun SettingsScreen(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun SettingsSection(
+internal fun SettingsSection(
     title: String,
     icon: ImageVector,
     content: @Composable ColumnScope.() -> Unit,
@@ -655,7 +379,7 @@ private fun SettingsSection(
 }
 
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     title: String,
     subtitle: String? = null,
     icon: ImageVector? = null,
@@ -709,7 +433,7 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun SettingsSwitchRow(
+internal fun SettingsSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -748,7 +472,7 @@ private fun settingsSwitchColors(): SwitchColors {
 }
 
 @Composable
-private fun SettingsDivider() {
+internal fun SettingsDivider() {
     Box(
         Modifier
             .fillMaxWidth()
@@ -759,7 +483,7 @@ private fun SettingsDivider() {
 }
 
 @Composable
-private fun SettingsChipGroup(content: @Composable RowScope.() -> Unit) {
+internal fun SettingsChipGroup(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -771,7 +495,7 @@ private fun SettingsChipGroup(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-private fun SettingsChip(
+internal fun SettingsChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -1075,7 +799,7 @@ private fun ColorSlider(
 }
 
 @Composable
-private fun ShareLinkRow(
+internal fun ShareLinkRow(
     share: ShareInfo,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
@@ -1158,7 +882,7 @@ private const val BRIGHTNESS_MIN = 0.02f
 private const val BRIGHTNESS_MAX = 0.30f
 
 /** P0-7: friendly label per provider type. */
-private fun providerTypeLabel(type: ProviderType): String = when (type) {
+internal fun providerTypeLabel(type: ProviderType): String = when (type) {
     ProviderType.NAVIDROME -> "Subsonic / Navidrome"
     ProviderType.JELLYFIN -> "Jellyfin"
     ProviderType.LOCAL -> "Almacenamiento local"
@@ -1169,7 +893,7 @@ private fun cacheLimitLabel(mb: Int): String =
 
 private fun formatGb(bytes: Long): String = "%.1f GB".format(bytes / (1024f * 1024f * 1024f))
 
-private fun formatPosition(ms: Long): String {
+internal fun formatPosition(ms: Long): String {
     val total = ms / 1_000L
     return "Reanudar en %d:%02d".format(total / 60L, total % 60L)
 }

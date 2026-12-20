@@ -3,6 +3,8 @@ package com.sofi.music.feature.playlists
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,12 +99,15 @@ fun PlaylistsScreen(
     val smart by viewModel.smartPlaylists.collectAsStateWithLifecycle()
     val pending by viewModel.pendingSync.collectAsStateWithLifecycle()
     val failed by viewModel.failedSync.collectAsStateWithLifecycle()
+    val providers by viewModel.providers.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
 
     var tab by remember { mutableIntStateOf(PlaylistTab.SERVER.ordinal) }
     var showCreate by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
+    // null = local-only; otherwise the server the playlist is tied to.
+    var createProviderId by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
     var renameName by remember { mutableStateOf("") }
     var actionPlaylist by remember { mutableStateOf<Playlist?>(null) }
@@ -129,7 +134,12 @@ fun PlaylistsScreen(
         floatingActionButton = {
             if (tab != PlaylistTab.SMART.ordinal) {
                 FloatingActionButton(
-                    onClick = { showCreate = true },
+                    onClick = {
+                        createProviderId = providers.firstOrNull {
+                            it.provider.type != com.sofi.music.core.model.ProviderType.LOCAL
+                        }?.provider?.id
+                        showCreate = true
+                    },
                     containerColor = accent,
                     // P0-3: stay above the mini player + bottom bar overlay.
                     modifier = Modifier.padding(bottom = bottomPadding + 16.dp),
@@ -231,11 +241,36 @@ fun PlaylistsScreen(
                         label = { Text("Name") },
                         singleLine = true,
                     )
+                    Spacer(Modifier.size(12.dp))
+                    Text("¿Dónde guardarla?", color = colors.textSecondary)
+                    Row(
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        providers
+                            .filter {
+                                it.provider.type != com.sofi.music.core.model.ProviderType.LOCAL
+                            }
+                            .forEach { registered ->
+                                GlassChip(
+                                    label = registered.provider.name,
+                                    selected = createProviderId == registered.provider.id,
+                                    onClick = { createProviderId = registered.provider.id },
+                                )
+                            }
+                        GlassChip(
+                            label = "Solo local",
+                            selected = createProviderId == null,
+                            onClick = { createProviderId = null },
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (newName.isNotBlank()) viewModel.create(newName.trim())
+                    if (newName.isNotBlank()) viewModel.create(newName.trim(), createProviderId)
                     newName = ""
                     showCreate = false
                 }) { Text("Create", color = accent) }
@@ -374,6 +409,7 @@ fun PlaylistDetailScreen(
     val downloadedPlaylistIds by viewModel.downloadedPlaylistIds.collectAsStateWithLifecycle()
     val allPlaylists by viewModel.playlists.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
+    val providers by viewModel.providers.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     val bottomPadding = LocalPlayerBottomPadding.current
@@ -384,6 +420,9 @@ fun PlaylistDetailScreen(
     var actionIndex by remember { mutableIntStateOf(-1) }
     var addSongTarget by remember { mutableStateOf<Song?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
+    // Kept apart from addSongTarget: the action sheet clears that one when it
+    // dismisses, and the dialog must survive that (first tap used to be lost).
+    var createPlaylistTarget by remember { mutableStateOf<Song?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
 
     Scaffold(
@@ -487,6 +526,14 @@ fun PlaylistDetailScreen(
                         Text(
                             "${current.songCount} canciones",
                             color = colors.textSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            " · " + (
+                                providers.firstOrNull { it.provider.id == current.providerId }
+                                    ?.provider?.name ?: "Solo local"
+                                ),
+                            color = accent,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.weight(1f))
@@ -629,7 +676,9 @@ fun PlaylistDetailScreen(
             title = "Agregar a playlist",
             onDismissRequest = { addSongTarget = null },
             actions = listOf(
-                SheetAction("Crear playlist nueva", Icons.Default.Add) {
+                SheetAction("Crear playlist nueva", Icons.Default.Add, dismissOnClick = false) {
+                    createPlaylistTarget = song
+                    addSongTarget = null
                     showCreatePlaylist = true
                 },
             ) + if (allPlaylists.isEmpty()) {
@@ -645,10 +694,10 @@ fun PlaylistDetailScreen(
         )
     }
 
-    if (showCreatePlaylist && addSongTarget != null) {
-        val song = addSongTarget!!
+    if (showCreatePlaylist && createPlaylistTarget != null) {
+        val song = createPlaylistTarget!!
         AlertDialog(
-            onDismissRequest = { showCreatePlaylist = false },
+            onDismissRequest = { showCreatePlaylist = false; createPlaylistTarget = null },
             title = { Text("Crear playlist nueva", color = colors.textPrimary) },
             text = {
                 androidx.compose.material3.OutlinedTextField(
@@ -664,13 +713,14 @@ fun PlaylistDetailScreen(
                         viewModel.createPlaylistWithSong(newPlaylistName.trim(), song.id)
                         newPlaylistName = ""
                         showCreatePlaylist = false
-                        addSongTarget = null
+                        createPlaylistTarget = null
                     }
                 }) { Text("Crear", color = accent) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showCreatePlaylist = false
+                    createPlaylistTarget = null
                     newPlaylistName = ""
                 }) { Text("Cancelar") }
             },

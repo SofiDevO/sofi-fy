@@ -188,13 +188,19 @@ data class JellyfinUserView(
 
 // ---- Quick Connect ----
 
+/**
+ * Jellyfin's Quick Connect state. The user-facing code is [Code] and the poll
+ * reports [Authenticated]; older Emby-shaped fields (CodeName/Authorized) never
+ * existed here and made deserialization fail.
+ */
 @Serializable
 data class QuickConnectResult(
     val Secret: String,
-    val CodeName: String,
-    val BrandName: String? = null,
+    val Code: String = "",
+    val Authenticated: Boolean = false,
     @SerialName("DeviceId") val deviceId: String? = null,
-    val UserIds: List<String>? = null,
-    val Authorized: Boolean = false,
-    val Active: Boolean = true,
+    val DeviceName: String? = null,
+    val AppName: String? = null,
+    val AppVersion: String? = null,
+    val DateAdded: String? = null,
 )
