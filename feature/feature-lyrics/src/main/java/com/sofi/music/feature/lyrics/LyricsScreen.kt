@@ -5,38 +5,46 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -44,14 +52,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.designsystem.components.WaveformTrack
 import com.sofi.music.core.designsystem.theme.InterFontFamily
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.ui.components.CoverImage
 import kotlinx.coroutines.delay
 
 /**
@@ -71,9 +82,6 @@ enum class LyricsScrollMode {
 /** Cooldown before auto-follow resumes after manual scroll (ms). */
 private const val COOLDOWN_MS = 4_000L
 
-/** Vertical position of the active line in the viewport (0.0 = top, 1.0 = bottom). */
-private const val ACTIVE_LINE_POSITION = 0.40f
-
 /**
  * Lyrics panel with focus state machine and GPU-accelerated line rendering.
  *
@@ -81,6 +89,11 @@ private const val ACTIVE_LINE_POSITION = 0.40f
  * - Auto-scrolls to the current line while in AUTO_FOLLOW mode.
  * - Tapping a line seeks; manual scroll suspends auto-scroll for [COOLDOWN_MS].
  * - Each line renders a visual state (past/active/future) with GPU transitions.
+ *
+ * Visual redesign (glass note 22): blurred cover backdrop tinted with the
+ * accent, accent rails per line and a seekable waveform timeline. The backdrop
+ * blur is done on the bitmap (Coil transformation), so it also works on the
+ * Android 10 device where `Modifier.blur` is a no-op.
  */
 @Composable
 fun LyricsScreen(
@@ -90,6 +103,8 @@ fun LyricsScreen(
     val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val positionState by viewModel.position.collectAsStateWithLifecycle()
+    val duration by viewModel.duration.collectAsStateWithLifecycle()
+    val track by viewModel.currentTrack.collectAsStateWithLifecycle()
     val lyrics = lyricsState
     val position = positionState
     val colors = LocalBaseThemeColors.current
@@ -120,130 +135,185 @@ fun LyricsScreen(
     val currentIndex = remember(lyrics, position) { viewModel.currentLineIndex(position, lyrics) }
 
     // ---- P1-LYR-1: focus state machine ----
-    val scrollState = remember { mutableStateOf(LyricsScrollMode.AUTO_FOLLOW) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isDragged by interactionSource.collectIsDraggedAsState()
+    val scrollMode = remember { mutableStateOf(LyricsScrollMode.AUTO_FOLLOW) }
+    // True while the programmatic auto-scroll animation runs, so it is not
+    // mistaken for a manual scroll.
+    var autoScrolling by remember { mutableStateOf(false) }
 
-    // Detect manual scroll → suspend auto-follow.
-    LaunchedEffect(isDragged) {
-        if (isDragged) {
-            scrollState.value = LyricsScrollMode.USER_SCROLLING
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling && !autoScrolling) {
+                scrollMode.value = LyricsScrollMode.USER_SCROLLING
+            }
         }
     }
 
     // Cooldown: after manual scroll ends, wait then resume auto-follow.
-    LaunchedEffect(scrollState.value) {
-        if (scrollState.value == LyricsScrollMode.USER_SCROLLING) {
+    LaunchedEffect(scrollMode.value) {
+        if (scrollMode.value == LyricsScrollMode.USER_SCROLLING) {
             delay(COOLDOWN_MS)
             // Only resume if the user hasn't scrolled again during the cooldown.
-            if (scrollState.value == LyricsScrollMode.USER_SCROLLING) {
-                scrollState.value = LyricsScrollMode.AUTO_FOLLOW
+            if (scrollMode.value == LyricsScrollMode.USER_SCROLLING) {
+                scrollMode.value = LyricsScrollMode.AUTO_FOLLOW
             }
         }
     }
 
     // Auto-scroll when in AUTO_FOLLOW mode and the active line changes.
-    LaunchedEffect(currentIndex, scrollState.value) {
-        if (scrollState.value == LyricsScrollMode.AUTO_FOLLOW && currentIndex >= 0) {
+    LaunchedEffect(currentIndex, scrollMode.value) {
+        if (scrollMode.value == LyricsScrollMode.AUTO_FOLLOW && currentIndex >= 0) {
             // Scroll to the active line; contentPadding handles the centering.
-            listState.animateScrollToItem(currentIndex)
+            autoScrolling = true
+            try {
+                listState.animateScrollToItem(currentIndex)
+            } finally {
+                autoScrolling = false
+            }
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                // P0-40: subtle gradient from the song accent down to dark.
-                Brush.verticalGradient(
-                    colors = listOf(
-                        accent.copy(alpha = 0.30f),
-                        Color.Black.copy(alpha = 0.55f),
-                        colors.background,
-                    ),
-                ),
-            ),
-    ) {
-        // P0-40: soft blurred accent halos behind the text (static → cheap).
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .size(280.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.45f), Color.Transparent),
-                    ),
-                )
-                .blur(64.dp),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(240.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.35f), Color.Transparent),
-                    ),
-                )
-                .blur(64.dp),
+    Box(modifier = modifier.fillMaxSize()) {
+        LyricsBackdrop(
+            coverUrl = track?.coverArtUrl,
+            accent = accent,
+            background = colors.background,
         )
 
-        when {
-            status == LyricsStatus.LOADING -> Box(
-                modifier = Modifier.fillMaxSize(),
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Drag handle painted over our own backdrop (the sheet itself is
+            // window-transparent and edge-to-edge, so the status bar strip is
+            // no longer a raw hole showing the screen behind).
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 10.dp, bottom = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(color = accent)
+                Box(
+                    modifier = Modifier
+                        .width(36.dp)
+                        .height(4.dp)
+                        .background(
+                            color = Color.White.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(2.dp),
+                        ),
+                )
             }
 
-            // v1.1.6: a failed lookup (or an empty payload) no longer spins
-            // forever — the user gets the agreed message.
-            status == LyricsStatus.NO_LYRICS || lines.isEmpty() -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                androidx.compose.foundation.layout.Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "Aún no tenemos estas letras",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
-                    )
-                    androidx.compose.foundation.layout.Spacer(
-                        modifier = androidx.compose.ui.Modifier.size(6.dp),
-                    )
-                    Text(
-                        text = "Se buscó en tu biblioteca y servidores. Con «Letras en línea» activo, también en LRCLIB.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            Box(modifier = Modifier.weight(1f)) {
+                when {
+                    status == LyricsStatus.LOADING -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = accent)
+                    }
+
+                    // v1.1.6: a failed lookup (or an empty payload) no longer
+                    // spins forever — the user gets the agreed message.
+                    status == LyricsStatus.NO_LYRICS || lines.isEmpty() -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "Aún no tenemos estas letras",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Se buscó en tu biblioteca y servidores. Con «Letras en línea» activo, también en LRCLIB.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 32.dp),
+                            )
+                        }
+                    }
+
+                    else -> LyricsList(
+                        lines = lines,
+                        currentIndex = currentIndex,
+                        accent = accent,
+                        textPrimary = colors.textPrimary,
+                        textSecondary = colors.textSecondary,
+                        onSeekTo = viewModel::seekTo,
+                        listState = listState,
                     )
                 }
             }
 
-            else -> LyricsList(
-                lines = lines,
-                currentIndex = currentIndex,
-                accent = accent,
-                textPrimary = colors.textPrimary,
-                textSecondary = colors.textSecondary,
-                onSeekTo = viewModel::seekTo,
-                listState = listState,
-                interactionSource = interactionSource,
-                scrollMode = scrollState.value,
-            )
+            if (lines.isNotEmpty()) {
+                LyricsTimeline(
+                    position = position,
+                    duration = duration,
+                    accent = accent,
+                    trackId = track?.trackId.orEmpty(),
+                    onSeek = viewModel::seekTo,
+                )
+            }
         }
     }
 }
 
 /**
- * Virtualized lyrics list with per-line visual states and GPU-accelerated transitions.
+ * Blurred cover art + accent gradient: the artwork stays recognizable at the
+ * top and fades into the theme background behind the lyrics for legibility.
+ */
+@Composable
+private fun BoxScope.LyricsBackdrop(
+    coverUrl: String?,
+    accent: Color,
+    background: Color,
+) {
+    if (!coverUrl.isNullOrBlank()) {
+        CoverImage(
+            url = coverUrl,
+            contentDescription = null,
+            cornerRadius = 0,
+            blurRadius = 30,
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = 0.80f },
+        )
+    }
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to accent.copy(alpha = 0.28f),
+                    0.20f to accent.copy(alpha = 0.08f),
+                    0.42f to background.copy(alpha = 0.85f),
+                    0.68f to background.copy(alpha = 0.98f),
+                    1.0f to background,
+                ),
+            ),
+    )
+    // Soft accent halo at the top (radial gradient already reads as a blur;
+    // Modifier.blur adds the real one on API 31+).
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .size(260.dp)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = 0.30f), Color.Transparent),
+                ),
+            )
+            .blur(48.dp),
+    )
+}
+
+/**
+ * Virtualized lyrics list with per-line visual states.
  *
- * Visual states (relative to activeIndex):
- * - Past: medium-high opacity, dimmed color.
- * - Active: scale 1.05x, pure white, bold.
- * - Future: reduced opacity (~0.5), progressive blur by distance.
+ * Each line carries a vertical accent rail, as in the approved reference:
+ * - Active: bright accent rail, pure white bold text.
+ * - Past: dimmed accent rail, high-opacity text.
+ * - Future: faint rail, reduced opacity and progressive blur by distance.
  */
 @Composable
 private fun LyricsList(
@@ -254,17 +324,13 @@ private fun LyricsList(
     textSecondary: Color,
     onSeekTo: (Long) -> Unit,
     listState: LazyListState,
-    interactionSource: MutableInteractionSource,
-    scrollMode: LyricsScrollMode,
 ) {
-    val density = LocalDensity.current
-
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         // Large top/bottom padding so the active line can be centered at ~35-45%.
-        contentPadding = PaddingValues(top = 320.dp, bottom = 320.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(top = 300.dp, bottom = 280.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         itemsIndexed(lines) { index, (timestamp, text) ->
             val relativeIndex = index - currentIndex
@@ -274,20 +340,9 @@ private fun LyricsList(
             // GPU-accelerated transitions for scale and opacity.
             // V1.1-3: snap to targets when animations are disabled.
             val animationsEnabled = LocalAnimationsEnabled.current
-            val targetScale = if (isActive) 1.05f else 1.0f
-            val scale by if (animationsEnabled) {
-                animateFloatAsState(
-                    targetValue = targetScale,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                    label = "lineScale",
-                )
-            } else {
-                remember(targetScale) { mutableFloatStateOf(targetScale) }
-            }
-
             val targetAlpha = when {
                 isActive -> 1.0f
-                isPast -> 0.7f
+                isPast -> 0.75f
                 else -> 0.45f
             }
             val alpha by if (animationsEnabled) {
@@ -307,25 +362,31 @@ private fun LyricsList(
                 0f
             }
 
+            val railColor = when {
+                isActive -> accent
+                isPast -> accent.copy(alpha = 0.40f)
+                else -> Color.White.copy(alpha = 0.14f)
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        this.alpha = alpha
-                        // P0-17: removed CompositingStrategy.Offscreen — it adds
-                        // GPU overhead per line without visual benefit here.
+                    .graphicsLayer { this.alpha = alpha }
+                    .drawBehind {
+                        val railWidth = 3.dp.toPx()
+                        val top = 12.dp.toPx()
+                        drawRoundRect(
+                            color = railColor,
+                            topLeft = Offset(20.dp.toPx(), top),
+                            size = Size(
+                                width = railWidth,
+                                height = (size.height - top * 2).coerceAtLeast(railWidth),
+                            ),
+                            cornerRadius = CornerRadius(railWidth / 2),
+                        )
                     }
-                    .then(
-                        if (targetBlur > 0f) Modifier.blur(targetBlur.dp)
-                        else Modifier
-                    )
                     .clickable { onSeekTo(timestamp) }
-                    .padding(
-                        horizontal = 20.dp,
-                        vertical = 14.dp,
-                    ),
+                    .padding(start = 34.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -342,8 +403,109 @@ private fun LyricsList(
                         isPast -> textPrimary.copy(alpha = 0.85f)
                         else -> textSecondary
                     },
+                    modifier = if (targetBlur > 0f) {
+                        Modifier.blur(targetBlur.dp)
+                    } else {
+                        Modifier
+                    },
                 )
             }
         }
     }
+}
+
+/**
+ * Bottom timeline: decorative waveform (deterministic per track) whose fill
+ * follows the real playback progress, plus current/total time.
+ *
+ * Tap or drag anywhere on the waveform to seek. The bars are stylistic: we do
+ * not decode audio to compute a real waveform, but their filled portion is
+ * always the true position fraction.
+ */
+@Composable
+private fun LyricsTimeline(
+    position: Long,
+    duration: Long,
+    accent: Color,
+    trackId: String,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val textPrimary = LocalBaseThemeColors.current.textPrimary
+    val progress = if (duration > 0) {
+        (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
+    val shownFraction = if (dragging) dragFraction else progress
+    val shownPosition = if (dragging) (dragFraction * duration.toFloat()).toLong() else position
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 8.dp, bottom = 16.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .pointerInput(duration) {
+                    if (duration <= 0L) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val width = size.width.toFloat()
+                        if (width <= 0f) return@awaitEachGesture
+                        dragging = true
+                        dragFraction = (down.position.x / width).coerceIn(0f, 1f)
+                        down.consume()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            dragFraction = (change.position.x / width).coerceIn(0f, 1f)
+                            change.consume()
+                        }
+                        dragging = false
+                        onSeek((dragFraction * duration.toFloat()).toLong())
+                    }
+                },
+        ) {
+            WaveformTrack(
+                progress = shownFraction,
+                seed = trackId.hashCode(),
+                accent = accent,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = formatTime(shownPosition),
+                color = textPrimary,
+                fontFamily = InterFontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = formatTime(duration),
+                color = textPrimary.copy(alpha = 0.55f),
+                fontFamily = InterFontFamily,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+private const val BAR_COUNT = 56
+
+private fun formatTime(ms: Long): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    val m = totalSec / 60
+    val s = totalSec % 60
+    return "%d:%02d".format(m, s)
 }

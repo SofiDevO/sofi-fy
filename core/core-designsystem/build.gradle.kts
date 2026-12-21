@@ -16,10 +16,13 @@ android {
     buildFeatures { compose = true }
     // `NullSafeMutableLiveData` and `SuspiciousModifierThen` crash
     // (NoClassDefFoundError) while analyzing the glass components: known
-    // lifecycle/compose-lint tool bugs, not our code.
+    // lifecycle/compose-lint tool bugs, not our code. `AutoboxingStateCreation`
+    // fails to initialize with the Compose 1.8 lint artifact in the androidTest
+    // analysis of this module (same class of tool bug).
     lint {
         disable += "NullSafeMutableLiveData"
         disable += "SuspiciousModifierThen"
+        disable += "AutoboxingStateCreation"
     }
 }
 

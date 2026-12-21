@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +79,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -84,6 +87,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -93,6 +99,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.GlassIconButton
@@ -103,6 +110,8 @@ import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.model.PlayableTrack
+import com.sofi.music.core.designsystem.components.WaveformTrack
+import com.sofi.music.core.designsystem.components.NeonBorder
 import com.sofi.music.feature.lyrics.LyricsScreen
 import com.sofi.music.feature.share.ShareSheet
 
@@ -123,6 +132,9 @@ fun NowPlayingScreen(
     val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
+    // Slightly lightened accent: the raw artwork color can be too dark to
+    // read over the player's dark backdrop.
+    val vividAccent = remember(accent) { lerp(accent, Color.White, 0.18f) }
 
     var showQueue by remember { mutableStateOf(false) }
     val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -239,16 +251,7 @@ fun NowPlayingScreen(
       Box(
           modifier = Modifier
               .fillMaxSize()
-              .background(
-                  Brush.verticalGradient(
-                      colors = listOf(
-                          colors.surfaceBase,
-                          Color.Black.copy(alpha = 0.55f),
-                          accent.copy(alpha = 0.28f),
-                      ),
-                  ),
-              )
-              .padding(padding)
+              .background(colors.background)
               .graphicsLayer { translationY = minimizeTranslation * 0.6f }
               .pointerInput(Unit) {
                   detectVerticalDragGestures(
@@ -271,11 +274,41 @@ fun NowPlayingScreen(
                   }
               },
       ) {
+        // ---- backdrop: blurred cover artwork + accent/dark gradient ----
+        // Bitmap-level blur (works on API 29) instead of relying on the
+        // artwork being visible behind a translucent scrim.
+        if (current.coverArtUrl != null) {
+            CoverImage(
+                url = current.coverArtUrl,
+                contentDescription = null,
+                cornerRadius = 0,
+                blurRadius = 30,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = 0.55f },
+            )
+        }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to accent.copy(alpha = 0.15f),
+                        0.15f to Color.Transparent,
+                        0.45f to colors.background.copy(alpha = 0.55f),
+                        0.75f to colors.background.copy(alpha = 0.92f),
+                        1.0f to colors.background,
+                    ),
+                ),
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // Insets applied once: the outer Box used to pad them too,
+                // which doubled the empty band at the bottom.
                 .padding(padding)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // P0-70: no top bar row — the collapse chevron floats over the
@@ -286,23 +319,15 @@ fun NowPlayingScreen(
             var dragOffset by remember { mutableFloatStateOf(0f) }
             val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
 
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
                         .aspectRatio(1f)
-                        .background(
-                            Brush.radialGradient(
-                                radius = 520f,
-                                colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
-                            ),
-                        ),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .padding(horizontal = 12.dp)
                         .graphicsLayer { translationX = dragOffset * 0.3f }
                         .combinedClickable(
                             onClick = { showLyrics = true },
@@ -326,51 +351,31 @@ fun NowPlayingScreen(
                     CoverImage(
                         url = current.coverArtUrl,
                         contentDescription = current.album,
+                        modifier = Modifier.fillMaxSize(),
+                        cornerRadius = 18,
+                    )
+                    // Neon comet traveling around the artwork.
+                    NeonBorder(
+                        accent = vividAccent,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f),
-                        cornerRadius = 12,
+                            .matchParentSize()
+                            .padding(1.dp),
+                        cornerRadius = 17.dp,
+                    )
+                    // P0-70: collapse chevron floating over the cover's corner.
+                    GlassIconButton(
+                        icon = Icons.Default.ExpandMore,
+                        contentDescription = "Collapse",
+                        onClick = onBack,
+                        size = 38,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(top = 6.dp, start = 6.dp),
                     )
                 }
-                // P0-70: collapse chevron floating over the cover's corner.
-                GlassIconButton(
-                    icon = Icons.Default.ExpandMore,
-                    contentDescription = "Collapse",
-                    onClick = onBack,
-                    size = 38,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = 6.dp, start = 6.dp),
-                )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Rating row: stars stay centered, kebab opens the same
-            // long-press menu for users who never discover long-press.
-            // Box layout so RatingStars' internal fillMaxWidth() can't push
-            // the kebab off-screen (it was rendering at 0dp width).
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    RatingControl(viewModel)
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.CenterEnd),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    IconButton(onClick = { showArtworkActions = true }) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = "Más acciones",
-                            tint = colors.textSecondary,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             // ---- title / artist / album / favorite (R2-10: navigable metadata) ----
             Row(
@@ -392,7 +397,7 @@ fun NowPlayingScreen(
                     Text(
                         current.artist,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (current.artistId != null) accent else colors.textSecondary,
+                        color = if (current.artistId != null) vividAccent else colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = (if (current.artistId != null) {
@@ -405,7 +410,7 @@ fun NowPlayingScreen(
                     Text(
                         current.album,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (current.albumId != null) accent else colors.textSecondary,
+                        color = if (current.albumId != null) vividAccent else colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = (if (current.albumId != null) {
@@ -418,6 +423,18 @@ fun NowPlayingScreen(
                 FavoriteButton(viewModel)
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Rating row: centered stars (the kebab moved to the bottom row).
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                RatingControl(viewModel)
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             // ---- seek bar (leaf-scoped state) ----
             SeekRow(viewModel)
 
@@ -425,7 +442,7 @@ fun NowPlayingScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
+                    .padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
@@ -433,7 +450,7 @@ fun NowPlayingScreen(
                     Icon(
                         Icons.Default.Shuffle,
                         contentDescription = "Shuffle",
-                        tint = if (shuffle) accent else colors.textSecondary,
+                        tint = if (shuffle) vividAccent else colors.textSecondary,
                     )
                 }
                 IconButton(onClick = viewModel::previous) {
@@ -444,22 +461,12 @@ fun NowPlayingScreen(
                         modifier = Modifier.size(30.dp),
                     )
                 }
-                // Play / pause keeps the accent fill but drops the glass chrome.
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                        .clickable { viewModel.togglePlayPause() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = Color.White,
-                        modifier = Modifier.size(30.dp),
-                    )
-                }
+                // Play / pause: accent disc with a blurred halo behind it.
+                PlayButton(
+                    isPlaying = isPlaying,
+                    accent = vividAccent,
+                    onClick = viewModel::togglePlayPause,
+                )
                 IconButton(onClick = viewModel::next) {
                     Icon(
                         imageVector = Icons.Default.SkipNext,
@@ -474,10 +481,27 @@ fun NowPlayingScreen(
                             Icons.Default.RepeatOne else Icons.Default.Repeat,
                         contentDescription = "Repeat: ${repeat.name.lowercase()}",
                         tint = if (repeat == com.sofi.music.core.media.RepeatModeUi.OFF)
-                            colors.textSecondary else accent,
+                            colors.textSecondary else vividAccent,
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // ---- quick actions: closes the layout with the actions that
+            // used to be reachable only through the kebab / long-press.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                QuickAction(Icons.AutoMirrored.Filled.MenuBook, "Letra") { showLyrics = true }
+                QuickAction(Icons.AutoMirrored.Filled.QueueMusic, "Cola") { showQueue = true }
+                QuickAction(Icons.Default.Share, "Compartir") { showShare = true }
+                QuickAction(Icons.Default.MoreVert, "Más") { showArtworkActions = true }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
         }
       }
     }
@@ -506,9 +530,11 @@ fun NowPlayingScreen(
         ModalBottomSheet(
             onDismissRequest = { showLyrics = false },
             sheetState = lyricsSheetState,
-            containerColor = colors.surfaceBase,
-            // P0-41: keep the drag handle below the status bar.
-            modifier = Modifier.statusBarsPadding(),
+            // The lyrics panel paints its own blurred-cover backdrop and its
+            // own drag handle, edge-to-edge under the status bar.
+            containerColor = Color.Transparent,
+            scrimColor = Color.Black.copy(alpha = 0.45f),
+            dragHandle = null,
         ) {
             LyricsScreen()
         }
@@ -712,8 +738,7 @@ fun NowPlayingScreen(
 }
 
 @Composable
-private fun FavoriteButton(viewModel: PlayerViewModel) {
-    // Local-first optimistic toggle: Room write, provider sync behind.
+private fun FavoriteButton(viewModel: PlayerViewModel) {    // Local-first optimistic toggle: Room write, provider sync behind.
     val current by viewModel.nowPlaying.collectAsStateWithLifecycle()
     var favorite by remember { mutableStateOf(false) }
     LaunchedEffect(current?.trackId) {
@@ -761,6 +786,7 @@ private fun RatingControl(viewModel: PlayerViewModel, modifier: Modifier = Modif
 private fun SeekRow(viewModel: PlayerViewModel) {
     val position by viewModel.position.collectAsStateWithLifecycle()
     val duration by viewModel.duration.collectAsStateWithLifecycle()
+    val track by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val accent = LocalAccent.current
     val colors = LocalBaseThemeColors.current
 
@@ -802,27 +828,17 @@ private fun SeekRow(viewModel: PlayerViewModel) {
             contentAlignment = Alignment.Center,
         ) {
             val active = if (dragging) dragFraction else fraction
-            Canvas(modifier = Modifier.fillMaxWidth().height(3.dp)) {
-                val radius = size.height / 2
-                val corners = CornerRadius(radius, radius)
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.12f),
-                    cornerRadius = corners,
-                    size = size,
-                )
-                if (active > 0f) {
-                    drawRoundRect(
-                        color = accent,
-                        cornerRadius = corners,
-                        size = Size(width = size.width * active, height = size.height),
-                    )
-                }
-                drawCircle(
-                    color = accent,
-                    radius = 5.dp.toPx(),
-                    center = Offset(x = size.width * active, y = size.height / 2),
-                )
-            }
+            // Compact waveform (same visual language as the lyrics timeline).
+            WaveformTrack(
+                progress = active,
+                seed = track?.trackId?.hashCode() ?: 0,
+                accent = accent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(20.dp),
+                barWidth = 2.dp,
+                gap = 2.dp,
+            )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -898,6 +914,88 @@ private fun RemoveButton(onClick: () -> Unit) {
             contentDescription = "Remove from queue",
             tint = LocalBaseThemeColors.current.textSecondary,
             modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+/**
+ * Play/pause control: accent disc with a specular border and a blurred
+ * accent halo behind it. `Modifier.blur` is real on API 31+; on Android 10
+ * the radial gradient still reads as a soft glow.
+ */
+@Composable
+private fun PlayButton(
+    isPlaying: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(110.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.75f), Color.Transparent),
+                    ),
+                )
+                .blur(26.dp),
+        )
+        Box(
+            modifier = Modifier
+                .size(68.dp)
+                .clip(CircleShape)
+                .background(accent)
+                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Specular highlight on the upper half of the disc.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                        ),
+                    ),
+            )
+            Icon(
+                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (isPlaying) "Pause" else "Play",
+                tint = Color.White,
+                modifier = Modifier.size(34.dp),
+            )
+        }
+    }
+}
+
+/** Compact action for the row under the transport controls. */
+@Composable
+private fun QuickAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = colors.textSecondary,
         )
     }
 }

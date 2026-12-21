@@ -86,7 +86,7 @@ fun GlassSurface(
 
     // When Haze renders the backdrop, keep only a light accent wash on top so
     // the blurred content still reads through the glass.
-    val tintAlpha = if (blurred) tint * 0.45f else tint
+    val tintAlpha = if (blurred) tint * 0.5f else tint
 
     val backdrop = if (blurred) {
         Modifier.hazeEffect(
@@ -95,7 +95,10 @@ fun GlassSurface(
                 backgroundColor = Color.Transparent,
                 tints = listOf(
                     HazeTint(
-                        base.glassTint.copy(alpha = (0.22f * boost).coerceIn(0f, 0.85f)),
+                        // Legibility over light artwork: a bit more of the base
+                        // tint than before (0.22) keeps white text readable
+                        // without hiding the blur.
+                        base.glassTint.copy(alpha = (0.32f * boost).coerceIn(0f, 0.85f)),
                     ),
                 ),
                 // P0-17: reduce blur from 26dp to 16dp — significant GPU savings
@@ -127,7 +130,7 @@ fun GlassSurface(
                     colors = listOf(
                         Color.White.copy(alpha = (tintAlpha + 0.03f).coerceIn(0f, 0.9f)),
                         accent.copy(alpha = tintAlpha * 0.5f),
-                        base.glassTint.copy(alpha = if (blurred) 0.10f else 0.35f),
+                        base.glassTint.copy(alpha = if (blurred) 0.22f else 0.35f),
                     ),
                 ),
             )

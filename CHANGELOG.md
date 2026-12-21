@@ -2,6 +2,16 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.30 — 2026-12-21
+
+- Blur real en Android 10/11: Haze 1.6.10 activa el fallback RenderScript en el mini reproductor y la barra inferior (antes, por debajo de API 31, solo se pintaba un scrim). Compose BOM 2025.05.00, material3 1.3.2 y activity-compose 1.10.1.
+- Lyrics rediseñadas: portada de fondo difuminada (blur a nivel de bitmap, funciona en API 29), degradado con el color de acento, riel por línea, línea activa destacada y timeline con waveform interactivo (tap o arrastre para saltar) con tiempos actual/total.
+- Waveform compacto también en el reproductor ampliado, en lugar de la barra fina de progreso.
+- Reproductor ampliado rediseñado: fondo con la portada difuminada, carátula flexible, espaciados consistentes, botón de play con halo y acciones rápidas abajo (Letra, Cola, Compartir, Más). Corregido el padding de insets duplicado que dejaba un hueco vacío inferior.
+- Borde neón animado alrededor de la portada (cometa de luz que recorre el perímetro) y glow neón en el waveform.
+- Separación entre mini reproductor y menú inferior reducida de 16 dp a 6 dp.
+- Menú de long-press con acabado de cristal tintado por el acento.
+
 ## v1.2.29 — 2026-12-18
 
 - Letras en línea: el switch explica que se consulta LRCLIB bajo demanda (al abrir la letra), no descarga la biblioteca.

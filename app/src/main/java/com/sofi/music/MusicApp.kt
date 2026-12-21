@@ -381,7 +381,9 @@ fun MusicApp(
                     if (hasActivePlayback && !onNowPlaying) {
                         MiniPlayer(
                             onExpand = { navController.navigate(Routes.NOW_PLAYING) },
-                            modifier = Modifier.padding(bottom = 8.dp),
+                            // Snug against the bottom bar: the bar adds its own
+                            // top padding (6 dp total between both pills).
+                            modifier = Modifier.padding(bottom = 2.dp),
                         )
                     }
                     if (showBottomBar) {
@@ -430,7 +432,8 @@ private fun GlassBottomBar(
         blurBackdrop = true,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 4.dp, bottom = 8.dp),
     ) {
         Row(
             modifier = Modifier

@@ -41,6 +41,10 @@ class LyricsViewModel @Inject constructor(
     val position: StateFlow<Long> = controller.position
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
+    /** Track duration for the bottom timeline. */
+    val duration: StateFlow<Long> = controller.duration
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
     val lyrics: StateFlow<Lyrics?> = combine(
         currentTrack,
         lyricsRepository.cache,

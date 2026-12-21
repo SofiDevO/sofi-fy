@@ -9,8 +9,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import com.sofi.music.core.common.coverArtCacheKey
 import com.sofi.music.core.common.offlineArtUri
+import com.sofi.music.core.ui.images.CoverBlurTransformation
 
 /**
  * Album artwork loaded with Coil; rounded per [cornerRadius].
@@ -33,18 +35,30 @@ fun CoverImage(
     contentScale: ContentScale = ContentScale.Crop,
     // P0-17: request a size hint so Coil downsamples large images for small views.
     sizeHint: Int = 0,
+    /**
+     * Blurs the artwork at the bitmap level (works on API < 31, unlike
+     * Modifier.blur). Meant for backgrounds; 0 leaves the image untouched.
+     */
+    blurRadius: Int = 0,
 ) {
     val context = LocalContext.current
     // Local-first: always read the persisted offline copy when it exists.
     val local = offlineArtUri(context, url)
+    val stableKey = coverArtCacheKey(url)
     AsyncImage(
         model = ImageRequest.Builder(context)
             .data(local ?: url)
             // Stable cache key: the artwork id (not the full URL with random salt).
-            .memoryCacheKey(coverArtCacheKey(url))
-            .diskCacheKey(coverArtCacheKey(url))
+            // The blurred variant needs its own memory key or it would collide
+            // with the sharp copy; the disk cache keeps the original key.
+            .memoryCacheKey(if (blurRadius > 0) "$stableKey-blur$blurRadius" else stableKey)
+            .diskCacheKey(stableKey)
             .apply {
-                if (sizeHint > 0) {
+                if (blurRadius > 0) {
+                    // The blurred copy is upscaled by the UI: decode small.
+                    size(256)
+                    transformations(CoverBlurTransformation(blurRadius))
+                } else if (sizeHint > 0) {
                     size(sizeHint, sizeHint)
                 }
             }
