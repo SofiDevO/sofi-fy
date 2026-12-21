@@ -55,8 +55,8 @@ import com.sofi.music.core.designsystem.theme.AuroraBackground
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalHazeState
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
-import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.feature.auth.AddMusicScreen
 import com.sofi.music.feature.auth.AuthRoute
@@ -102,8 +102,10 @@ fun MusicApp(
         }
     }
     // Real backdrop blur source (Haze): the nav content is blurred behind the
-    // floating mini player and bottom bar.
-    val hazeState = remember { HazeState() }
+    // floating mini player and bottom bar. blurEnabled = true is what turns on
+    // the RenderScript fallback on API < 31 (Android 10/11); on 31+ Haze uses
+    // RenderEffect anyway.
+    val hazeState = rememberHazeState(blurEnabled = true)
     val downloadSheetVm: DownloadSheetViewModel = hiltViewModel()
     val downloadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val backStackEntry by navController.currentBackStackEntryAsState()

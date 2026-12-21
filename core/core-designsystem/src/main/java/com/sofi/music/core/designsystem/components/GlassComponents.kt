@@ -101,11 +101,19 @@ fun GlassSurface(
                 // P0-17: reduce blur from 26dp to 16dp — significant GPU savings
                 // with minimal visual difference on glass surfaces.
                 blurRadius = (16 * boost).dp,
+                noiseFactor = 0.07f,
+                // Nearly opaque: if blur is unavailable (no RenderScript,
+                // user disabled it…) Haze paints this scrim instead and text
+                // must stay legible.
                 fallbackTint = HazeTint(
-                    base.surfaceBase.copy(alpha = 0.86f),
+                    base.surfaceBase.copy(alpha = 0.94f),
                 ),
             ),
-        )
+        ) {
+            // On API < 31 the default is false (scrim only). Force the real
+            // blur: RenderScript on Android 10/11, RenderEffect on 12+.
+            blurEnabled = true
+        }
     } else {
         Modifier
     }
