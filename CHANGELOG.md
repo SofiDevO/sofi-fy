@@ -2,6 +2,13 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.34 — 2026-12-22
+
+- Refactor de calidad y Clean Architecture: IDs compuestos centralizados en `ProviderIds` (core-model), formateo de tiempo/bytes/HTML compartido en `core-common/Formatting.kt`, merge visual puro extraído a `LibraryMerge.kt` y Quick Connect de Jellyfin orquestado por `ProviderManager.QuickConnectSession`.
+- `feature-auth` desacoplado de `core-network`, `core-ui`, `provider-api` y `provider-jellyfin` (sin dependencias Ktor/Jellyfin directas).
+- Pantallas grandes divididas en archivos por responsabilidad: Home (`HomeSections`/`HomeCards`/`HomeRows`), NowPlaying (`NowPlayingComponents`), Library (`LibraryCategories`/`LibraryLists`, `AlbumDetailComponents`, `ArtistDetailComponents`), Playlists (`PlaylistComponents`/`PlaylistDetailScreen`) y Settings (`SettingsComponents`/`SettingsColorPickers`).
+- Limpieza de comentarios obsoletos y etiquetas internas de planificación en código y recursos; logs de depuración eliminados.
+
 ## v1.2.33 — 2026-12-22
 
 - Fix Navidrome: `scrobble` volvía a llamar al endpoint inexistente `player`; restaurado `scrobble?id={songId}&submission=true`.

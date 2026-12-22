@@ -44,7 +44,7 @@ val LocalAccent: ProvidableCompositionLocal<Color> =
 val FavoriteRed = Color(0xFFE63328)
 
 /**
- * Glassmorphism user preferences (UC-09 / Fase 7): how strong the glass effect
+ * Glassmorphism user preferences: how strong the glass effect
  * is and whether legibility overrides the approved mockup look.
  */
 data class GlassSettings(
@@ -71,14 +71,14 @@ val LocalPlayerBottomPadding: ProvidableCompositionLocal<Dp> =
     compositionLocalOf { 0.dp }
 
 /**
- * V1.1-3: global animations switch (UC-09). When false, marquees stay static,
+ * Global animations switch. When false, marquees stay static,
  * equalizer bars render frozen mid-state and animated transitions snap.
  */
 val LocalAnimationsEnabled: ProvidableCompositionLocal<Boolean> =
     staticCompositionLocalOf { true }
 
 /**
- * Optional Haze state for real backdrop blur (Fase 7). Provided by the app
+ * Optional Haze state for real backdrop blur. Provided by the app
  * shell; GlassSurface only consumes it when `blurBackdrop = true`, so cards
  * inside scrolling lists never pay the rendering cost.
  */
@@ -191,7 +191,7 @@ fun AuroraBackground(
 }
 
 /**
- * Inter (OFL) bundled in res/font — P1-11. Modern, highly legible UI face with
+ * Inter (OFL) bundled in res/font. Modern, highly legible UI face with
  * tabular-friendly proportions; no runtime font download is used.
  */
 val InterFontFamily = FontFamily(

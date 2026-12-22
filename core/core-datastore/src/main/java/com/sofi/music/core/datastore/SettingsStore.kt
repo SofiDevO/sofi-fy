@@ -26,7 +26,7 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 )
 
 /**
- * User preferences (UC-09): base theme name, view options.
+ * User preferences: base theme name, view options.
  * The theme enum mapping lives in the UI layer to keep this module framework-light.
  */
 @Singleton
@@ -53,7 +53,7 @@ class SettingsStore @Inject constructor(
 
     private val normalizeKey = androidx.datastore.preferences.core.booleanPreferencesKey("normalize_volume")
 
-    // ---------- Downloads (UC-04) ----------
+    // ---------- Downloads ----------
 
     /** Reserved smart-cache size in MB. 0 = cache disabled. */
     suspend fun setCacheLimitMb(mb: Int) {
@@ -71,7 +71,7 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[downloadFormatKey] = format }
     }
 
-    // ---------- Sharing (UC-08 / Fase 6) ----------
+    // ---------- Sharing ----------
 
     /**
      * Text format used for shared songs (recommendation text only — never a
@@ -84,7 +84,7 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[shareTextFormatKey] = format }
     }
 
-    // ---------- Personalización (UC-09 / Fase 7) ----------
+    // ---------- Personalización ----------
 
     /** Stronger glass opacity/borders for legibility (accessibility option). */
     fun observeHighContrast(): Flow<Boolean> =
@@ -116,7 +116,7 @@ class SettingsStore @Inject constructor(
     private val recentSearchesKey = androidx.datastore.preferences.core.stringPreferencesKey("recent_searches")
     private val maxRecentSearches = 10
 
-    /** P0-59: recent searches, most-recent-first, persisted across restarts. */
+    /** Recent searches, most-recent-first, persisted across restarts. */
     fun observeRecentSearches(): Flow<List<String>> =
         context.settingsDataStore.data.map { prefs ->
             prefs[recentSearchesKey]?.split('\u001F')?.filter { it.isNotBlank() }.orEmpty()
@@ -149,7 +149,7 @@ class SettingsStore @Inject constructor(
     private val customBaseColorKey = androidx.datastore.preferences.core.longPreferencesKey("custom_base_color")
     private val homeSectionsKey = androidx.datastore.preferences.core.stringPreferencesKey("home_sections")
 
-    /** V1.1-3: global animations switch (UC-09). */
+    /** Global animations switch. */
     private val animationsEnabledKey = androidx.datastore.preferences.core.booleanPreferencesKey("animations_enabled")
 
     fun observeAnimationsEnabled(): Flow<Boolean> =
@@ -159,7 +159,7 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[animationsEnabledKey] = enabled }
     }
 
-    /** P1-17: keep playing similar music when the queue ends (radio autoplay). */
+    /** Keep playing similar music when the queue ends (radio autoplay). */
     private val radioAutoplayKey = androidx.datastore.preferences.core.booleanPreferencesKey("radio_autoplay")
 
     fun observeRadioAutoplay(): Flow<Boolean> =
@@ -169,7 +169,7 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[radioAutoplayKey] = enabled }
     }
 
-    /** P1-21: streaming quality (downloads keep their own format). */
+    /** Streaming quality (downloads keep their own format). */
     private val streamQualityKey = androidx.datastore.preferences.core.stringPreferencesKey("stream_quality")
 
     fun observeStreamQuality(): Flow<StreamQuality> =
@@ -192,7 +192,7 @@ class SettingsStore @Inject constructor(
         context.settingsDataStore.edit { it[onlineLyricsKey] = enabled }
     }
 
-    /** P1-20: selected library/folder ID; null = all libraries. */
+    /** Selected library/folder ID; null = all libraries. */
     private val musicFolderIdKey = androidx.datastore.preferences.core.stringPreferencesKey("music_folder_id")
 
     fun observeMusicFolderId(): Flow<String?> =
@@ -205,7 +205,7 @@ class SettingsStore @Inject constructor(
         }
     }
 
-    // ---------- Offline mode (Fase C) ----------
+    // ---------- Offline mode ----------
 
     /**
      * Manual offline switch. The effective state is `manual || !isOnline`, so

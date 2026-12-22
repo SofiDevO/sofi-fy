@@ -115,14 +115,14 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
-        /** P0-28: album overview/description column. */
+        /** Album overview/description column. */
         val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `albums` ADD COLUMN `description` TEXT")
             }
         }
 
-        /** v1.1.4: persistent lyrics cache (additive, no existing data touched). */
+        /** Persistent lyrics cache (additive, no existing data touched). */
         val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -140,7 +140,7 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
-        /** v1.1.6 + P1-15: table of followed artists + snapshot of known releases. */
+        /** + table of followed artists + snapshot of known releases. */
         val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(

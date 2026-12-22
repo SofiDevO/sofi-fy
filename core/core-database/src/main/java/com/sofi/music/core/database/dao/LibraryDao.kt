@@ -193,7 +193,7 @@ interface LibraryDao {
     @Query("UPDATE artists SET isFavorite = :favorite WHERE id = :artistId")
     suspend fun setArtistFavorite(artistId: String, favorite: Boolean)
 
-    /** V1.1-1: cache the server biography fetched on demand. */
+    /** Cache the server biography fetched on demand. */
     @Query("UPDATE artists SET biography = :biography WHERE id = :artistId")
     suspend fun setArtistBiography(artistId: String, biography: String?)
 
@@ -203,7 +203,7 @@ interface LibraryDao {
     @Query("UPDATE albums SET rating = :rating WHERE id = :albumId")
     suspend fun setAlbumRating(albumId: String, rating: Int?)
 
-    /** P0-28: cache the album overview fetched on demand. */
+    /** Cache the album overview fetched on demand. */
     @Query("UPDATE albums SET description = :description WHERE id = :albumId")
     suspend fun setAlbumDescription(albumId: String, description: String?)
 
@@ -213,7 +213,7 @@ interface LibraryDao {
     @Query("SELECT * FROM albums WHERE isFavorite = 1 ORDER BY name")
     fun observeFavoriteAlbums(): Flow<List<AlbumEntity>>
 
-    /** P0-58: top rated songs/albums (local rating; servers may not support it). */
+    /** Top rated songs/albums (local rating; servers may not support it). */
     @Query("SELECT * FROM songs WHERE rating >= :minRating ORDER BY rating DESC, title COLLATE NOCASE ASC")
     fun observeTopRatedSongs(minRating: Int = 4): Flow<List<SongEntity>>
 
@@ -254,7 +254,7 @@ interface LibraryDao {
     @Query("UPDATE followed_artists SET notifiedAt = :now WHERE artistId = :artistId AND providerId = :providerId")
     suspend fun setFollowedArtistNotified(artistId: String, providerId: String, now: Long)
 
-    // ---- Fase C: offline visibility (joins downloads; Room observes both) ----
+    // ---- offline visibility (joins downloads; Room observes both) ----
 
     @Query(
         """

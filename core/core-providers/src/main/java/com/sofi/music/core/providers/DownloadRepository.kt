@@ -120,7 +120,7 @@ class DownloadRepository @Inject constructor(
     suspend fun cacheAfterPlay(song: Song) {
         if (song.providerId == ProviderType.LOCAL.name) return
         if (cacheLimitBytes() <= 0L) return
-        // Fase E: no ghost PENDING rows while offline.
+        // No ghost PENDING rows while offline.
         if (offlineMode.isOfflineNow()) return
         val existing = downloadDao.byId(song.id)
         if (existing != null && existing.status in setOf(
@@ -135,7 +135,7 @@ class DownloadRepository @Inject constructor(
     fun observeDownloads(): Flow<List<com.sofi.music.core.model.DownloadItem>> =
         downloadDao.observeAll().map { list -> list.map { it.toDownloadItem() } }
 
-    // ---------- P0-53: offline badges ----------
+    // ---------- offline badges ----------
 
     private val statusScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -159,7 +159,7 @@ class DownloadRepository @Inject constructor(
         .map { items -> items.filter { it.kind == DownloadKind.PERMANENT && it.status == DownloadStatus.COMPLETED }.mapNotNull { it.albumId }.toSet() }
         .stateIn(statusScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    // ---------- Fase C: offline visibility (permanent + cache are playable) ----------
+    // ---------- offline visibility (permanent + cache are playable) ----------
 
     /** Song IDs with any COMPLETED copy — used by the offline library filter. */
     val offlineSongIds: StateFlow<Set<String>> = downloadDao.observeCompletedSongIds()
@@ -247,7 +247,7 @@ class DownloadRepository @Inject constructor(
             .build()
         workManager.enqueueUniqueWork(
             W.UNIQUE_PREFIX + songId,
-            // P0-52: REPLACE so a retry actually re-runs a previously failed
+            // REPLACE so a retry actually re-runs a previously failed
             // download (KEEP left the old failed WorkRequest untouched).
             ExistingWorkPolicy.REPLACE,
             request,
@@ -272,7 +272,7 @@ class DownloadRepository @Inject constructor(
         downloadDao.byId(songId)?.let { runCatching { File(uriPath(it.localPath)).delete() } }
     }
 
-    // ---------- Stats, cache cap and LRU eviction (UC-04) ----------
+    // ---------- Stats, cache cap and LRU eviction ----------
 
     suspend fun usedBytes(): Long = downloadDao.totalBytes() ?: 0L
     suspend fun permanentBytes(): Long = downloadDao.totalBytesOf(DownloadKind.PERMANENT.name) ?: 0L
@@ -372,7 +372,7 @@ class DownloadRepository @Inject constructor(
     }
 
     /**
-     * Fase B: one-shot backfill of offline cover art for downloads completed
+     * One-shot backfill of offline cover art for downloads completed
      * before the local-first artwork feature. `KEEP` = runs at most once.
      */
     fun scheduleArtworkBackfill() {

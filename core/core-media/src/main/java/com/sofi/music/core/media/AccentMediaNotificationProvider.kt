@@ -16,7 +16,7 @@ import com.google.common.collect.ImmutableList
 import com.sofi.music.core.media.R
 
 /**
- * P0-44: system mini player — a MediaStyle notification that stays visible
+ * System mini player — a MediaStyle notification that stays visible
  * while something is playing, shows artwork/title/artist, offers transport
  * controls plus a full **Stop** action, is public on the lock screen and takes
  * the accent color extracted from the current track's artwork.
@@ -62,7 +62,7 @@ class AccentMediaNotificationProvider(
             Player.COMMAND_SEEK_TO_NEXT,
         )
 
-        // P0-44: "Detener" stops playback AND the foreground service so the app
+        // "Detener" stops playback AND the foreground service so the app
         // doesn't keep running in the background.
         val stopIntent = PendingIntent.getService(
             context,

@@ -18,14 +18,14 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Lyrics state for the player (UC-07 / Fase 6).
+ * Lyrics state for the player.
  *
  * - Resolves the lyrics of the current [PlayableTrack] through the repository
  *   (in-memory cache + fetch-through to the active provider).
  * - Exposes the current line for a playback position, so the UI can highlight
  *   and auto-scroll without recomputing from a wall clock.
  */
-/** v1.1.6: the sheet needs an explicit "no lyrics" state — before this,
+/** The sheet needs an explicit "no lyrics" state — before this,
  * a failed fetch stayed `null` forever and showed an endless spinner. */
 enum class LyricsStatus { LOADING, READY, NO_LYRICS }
 
@@ -70,7 +70,7 @@ class LyricsViewModel @Inject constructor(
         val id = trackId ?: track?.trackId ?: return
         _status.value = LyricsStatus.LOADING
         viewModelScope.launch {
-            // v1.1.3: artist/title feed the classic fallback for servers
+            // Artist/title feed the classic fallback for servers
             // without the `songLyrics` extension.
             val result = lyricsRepository.getLyrics(
                 songId = id,
@@ -92,9 +92,9 @@ class LyricsViewModel @Inject constructor(
     }
 
     /**
-     * 0-based index of the last line already started at [positionMs]; -1 when
-     * the track has no synced lyrics (plain text only).
-     */
+ * 0-based index of the last line already started at [positionMs]; -1 when
+ * the track has no synced lyrics (plain text only).
+ */
     fun currentLineIndex(positionMs: Long, lyrics: Lyrics?): Int {
         val lines = lyrics?.syncedLines ?: return -1
         if (lines.isEmpty()) return -1

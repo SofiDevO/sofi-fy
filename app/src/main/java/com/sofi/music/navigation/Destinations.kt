@@ -35,7 +35,7 @@ object Routes {
     fun playlist(playlistId: String) = "playlist/$playlistId"
     fun auth(providerType: String) = "auth?providerType=$providerType"
 
-    /** R2-6: every "Ver más ›" opens the dedicated full list for its section. */
+    /** Every "Ver más ›" opens the dedicated full list for its section. */
     fun seeAll(sectionType: com.sofi.music.core.model.HomeSectionType): String =
         when (sectionType) {
             com.sofi.music.core.model.HomeSectionType.FAVORITE_ALBUMS,

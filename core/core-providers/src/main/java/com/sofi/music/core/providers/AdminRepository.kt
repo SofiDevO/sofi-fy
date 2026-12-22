@@ -19,7 +19,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * P1-20 — Settings-facing view of the active server's administration API.
+ * Settings-facing view of the active server's administration API.
  *
  * Every capability degrades independently: an unsupported/denied endpoint
  * leaves its field empty and the UI hides the corresponding action. Nothing
@@ -54,7 +54,7 @@ class AdminRepository @Inject constructor(
 
     /** Load everything Settings shows. Errors are reported but not fatal. */
     suspend fun refresh() = withContext(Dispatchers.IO) {
-        // Fase E: no server calls while offline.
+        // No server calls while offline.
         if (offlineMode.isOfflineNow()) {
             _state.value = _state.value.copy(status = "Sin conexión")
             return@withContext
@@ -83,7 +83,7 @@ class AdminRepository @Inject constructor(
     }
 
     suspend fun startScan() = withContext(Dispatchers.IO) {
-        // Fase E: no scan while offline.
+        // No scan while offline.
         if (offlineMode.isOfflineNow()) {
             _state.value = _state.value.copy(status = "Sin conexión")
             return@withContext

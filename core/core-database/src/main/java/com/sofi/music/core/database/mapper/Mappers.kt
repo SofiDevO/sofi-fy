@@ -8,6 +8,7 @@ import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.MergeIdentity
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
 import java.time.Instant
@@ -148,4 +149,4 @@ fun PlaylistEntity.toDomain(songs: List<Song> = emptyList()) = Playlist(
 )
 
 /** Extract the provider remote id from a composite id like "NAVIDROME_abc123" */
-fun String.remotePart(): String = substringAfter('_')
+fun String.remotePart(): String = ProviderIds.remotePart(this)

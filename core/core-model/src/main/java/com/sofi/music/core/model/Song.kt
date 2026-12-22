@@ -22,7 +22,7 @@ data class Song(
     val path: String?,
     val isFavorite: Boolean,
     val playCount: Int,
-    val rating: Int?,                    // 0-5 estrellas (UC-11)
+    val rating: Int?,                    // 0-5 estrellas 
     val lastPlayed: Instant?,
     val dateAdded: Instant?,
     val syncState: SyncState,

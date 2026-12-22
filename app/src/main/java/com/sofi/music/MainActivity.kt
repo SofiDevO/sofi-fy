@@ -72,10 +72,10 @@ class MainActivity : ComponentActivity() {
             // longer user-configurable; only high contrast stays adjustable.
             val highContrast by settingsStore.observeHighContrast()
                 .collectAsStateWithLifecycle(initialValue = false)
-            // Custom base color (Fase 7): only applied while BaseTheme.Custom is active.
+            // Custom base color: only applied while BaseTheme.Custom is active.
             val customBaseColor by settingsStore.observeCustomBaseColor()
                 .collectAsStateWithLifecycle(initialValue = SettingsStore.DEFAULT_CUSTOM_BASE_COLOR)
-            // V1.1-3: global animations switch (UC-09).
+            // Global animations switch.
             val animationsEnabled by settingsStore.observeAnimationsEnabled()
                 .collectAsStateWithLifecycle(initialValue = true)
 

@@ -48,7 +48,7 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY name COLLATE NOCASE ASC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
 
-    /** P0-59: local playlist name search. */
+    /** Local playlist name search. */
     @Query("SELECT * FROM playlists WHERE name LIKE '%' || :query || '%' ORDER BY name COLLATE NOCASE ASC")
     suspend fun searchPlaylists(query: String): List<PlaylistEntity>
 
@@ -224,7 +224,7 @@ interface PlaylistDao {
     )
     suspend fun resetStaleSyncing(cutoff: Long, now: Long = System.currentTimeMillis())
 
-    // ---- Fase C: offline visibility ----
+    // ---- offline visibility ----
 
     /** Playlist ↔ song pairs; combined with the offline snapshot in memory. */
     @Query("SELECT playlistId, songId FROM playlist_songs")

@@ -9,7 +9,7 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Daily smart-cache maintenance (UC-04): LRU eviction against the cap. */
+/** Daily smart-cache maintenance: LRU eviction against the cap. */
 @HiltWorker
 class CleanupWorker @AssistedInject constructor(
     @Assisted appContext: Context,

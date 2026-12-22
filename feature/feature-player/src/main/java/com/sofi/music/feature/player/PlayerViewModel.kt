@@ -53,10 +53,10 @@ class PlayerViewModel @Inject constructor(
                 if (url != lastCover) {
                     lastCover = url
                     val color = extractor.extract(url)
-                    // P0-46: store it as the playback accent so it survives
+                    // Store it as the playback accent so it survives
                     // screen changes (reset falls back to it).
                     accentState.setPlaybackAccent(color)
-                    // P0-44: the media notification uses the same accent.
+                    // The media notification uses the same accent.
                     controller.setAccentArgb(color.toArgb())
                 }
             }
@@ -71,7 +71,7 @@ class PlayerViewModel @Inject constructor(
     fun togglePlayPause() = controller.togglePlayPause()
     fun next() = controller.seekToNext()
     fun previous() = controller.seekToPrevious()
-    // P0-20: swipe gestures use these — always change track, never restart.
+    // Swipe gestures use these — always change track, never restart.
     fun nextTrack() = controller.nextTrack()
     fun previousTrack() = controller.previousTrack()
     fun seekTo(positionMs: Long) = controller.seekTo(positionMs)
@@ -81,7 +81,7 @@ class PlayerViewModel @Inject constructor(
         controller.loadMedia(queue.value, index, com.sofi.music.core.model.PlaybackSource.QUEUE_TAP)
     fun removeFromQueue(index: Int) = controller.removeAt(index)
 
-    // ---------- P0-19: playlists from the NowPlaying action sheet ----------
+    // ---------- playlists from the NowPlaying action sheet ----------
 
     val playlists: StateFlow<List<com.sofi.music.core.model.Playlist>> =
         playlistRepository.observePlaylists(respectOffline = false)
@@ -91,18 +91,18 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(trackId)) }
     }
 
-    /** P0-19: create a new playlist and add the current track in one step. */
+    /** Create a new playlist and add the current track in one step. */
     fun createPlaylistWithSong(name: String, trackId: String) {
         viewModelScope.launch {
             playlistRepository.createPlaylistWithSong(name, trackId)
         }
     }
 
-    /** Optimistic favorite against the Room cache + provider sync (UC-06). */
+    /** Optimistic favorite against the Room cache + provider sync. */
     suspend fun isFavorite(trackId: String): Boolean =
         libraryRepository.getSong(trackId)?.isFavorite == true
 
-    /** P1-17: radio seeded by the given track. True = queue replaced. */
+    /** Radio seeded by the given track. True = queue replaced. */
     suspend fun startRadio(trackId: String): Boolean {
         val song = libraryRepository.getSong(trackId) ?: return false
         return libraryRepository.startRadio(RadioSeed.Song(trackId, song.artist)) >= 0
@@ -120,7 +120,7 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch { libraryRepository.setRating(trackId, rating) }
     }
 
-    // ---------- P1-21: ficha técnica ----------
+    // ---------- ficha técnica ----------
 
     private val _audioMetadata = MutableStateFlow<AudioMetadata?>(null)
     val audioMetadata: StateFlow<AudioMetadata?> = _audioMetadata.asStateFlow()

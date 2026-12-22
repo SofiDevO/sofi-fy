@@ -1,6 +1,6 @@
 package com.sofi.music.core.model
 
-/** Sort options for library queries — UC-02 */
+/** Sort options for library queries —  */
 enum class SortOption {
     NAME, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT, RATING
 }
@@ -9,7 +9,7 @@ enum class SortOrder {
     ASCENDING, DESCENDING
 }
 
-/** View mode for library grids — UC-02 / UC-09 */
+/** View mode for library grids —  */
 enum class ViewMode {
     GRID, LIST
 }

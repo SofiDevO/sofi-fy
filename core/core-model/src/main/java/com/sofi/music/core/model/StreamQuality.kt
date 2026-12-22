@@ -1,7 +1,7 @@
 package com.sofi.music.core.model
 
 /**
- * P1-21 — streaming quality, applied to server stream URLs only.
+ * Streaming quality, applied to server stream URLs only.
  *
  * Downloads keep their own [AudioFormat] (Opus/MP3) so changing this never
  * invalidates an already queued/offline copy. ORIGINAL sends no transcoding

@@ -22,7 +22,7 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 
 /**
- * Fase D: reusable offline banner ("solo música descargada") with an optional
+ * Reusable offline banner ("solo música descargada") with an optional
  * action. Used on Home (and available for Search/Library empty states).
  */
 @Composable

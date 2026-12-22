@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.common.formatBytes
 import com.sofi.music.core.model.DownloadItem
 import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.GlassPresets
@@ -379,9 +380,3 @@ private fun DownloadRow(
     }
 }
 
-fun formatBytes(bytes: Long): String = when {
-    bytes >= 1_000_000_000 -> "%.1f GB".format(bytes / 1_000_000_000.0)
-    bytes >= 1_000_000 -> "%.0f MB".format(bytes / 1_000_000.0)
-    bytes >= 1_000 -> "%.0f KB".format(bytes / 1_000.0)
-    else -> "$bytes B"
-}

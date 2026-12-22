@@ -25,7 +25,7 @@ class ShareViewModel @Inject constructor(
     private val _state = MutableStateFlow(ShareState())
     val state = _state.asStateFlow()
 
-    /** Persisted choice (UC-08 "personalizar formato del texto compartido"). */
+    /** Persisted choice ("personalizar formato del texto compartido"). */
     val shareTextFormat: StateFlow<ShareTextFormat> = settingsStore.observeShareTextFormat()
         .map { ShareTextFormat.from(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShareTextFormat.TITLE_ARTIST)

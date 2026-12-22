@@ -1,7 +1,7 @@
 package com.sofi.music.feature.share
 
 /**
- * Text formats for shared songs (UC-08 / Fase 6).
+ * Text formats for shared songs.
  *
  * Only recommendation text is shared — never a streaming link, since the
  * receiver has no access to the private server.

@@ -9,6 +9,7 @@ import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.database.dao.PlaylistDao
 import com.sofi.music.core.database.entity.SyncQueueEntry
 import com.sofi.music.core.database.mapper.remotePart
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.SyncState
 import com.sofi.music.provider.api.MusicProvider
@@ -23,7 +24,7 @@ import kotlinx.serialization.json.Json
 /**
  * Drains `sync_queue` in FIFO order and replays each playlist operation on
  * its server. Local Room state is already authoritative; this worker only
- * replicates it (UC-05, local-first). Failures keep the row for WorkManager's
+ * replicates it (local-first). Failures keep the row for WorkManager's
  * exponential retry; exhausted rows become SYNC_FAILED for manual retry.
  */
 @HiltWorker
@@ -210,7 +211,7 @@ class PlaylistSyncWorker @AssistedInject constructor(
                         if (payload.providerId != null) {
                             owner == payload.providerId
                         } else {
-                            owner != null && owner.startsWith("${instance.type.name}_")
+                            owner != null && ProviderIds.belongsTo(owner, instance.type)
                         }
                     }
                     .map { it.remotePart() }

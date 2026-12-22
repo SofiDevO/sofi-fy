@@ -91,24 +91,24 @@ class PlayerHolder @Inject constructor(
     val trackEnded: SharedFlow<String> = _trackEnded.asSharedFlow()
 
     /**
-     * P1-17: the whole queue was consumed (last track ended naturally with
+     * The whole queue was consumed (last track ended naturally with
      * repeat off — REPEAT_ONE/ALL loop forever so this never fires then).
      * Emits the last trackId to seed autoplay radio.
      */
     private val _queueEnded = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val queueEnded: SharedFlow<String> = _queueEnded.asSharedFlow()
 
-    /** P0-44: artwork accent (ARGB) consumed by the media notification. */
+    /** Artwork accent (ARGB) consumed by the media notification. */
     private val _accentArgb = MutableStateFlow<Int?>(null)
     val accentArgb: StateFlow<Int?> = _accentArgb.asStateFlow()
 
     private var progressJob: Job? = null
-    /** P1-16: bookmark throttle for long tracks (30 s, on top of the 5 s save). */
+    /** Bookmark throttle for long tracks (30 s, on top of the 5 s save). */
     private var sinceBookmarkMs = 0L
     private var lastTransitionMediaId: String? = null
     private var retryCount = 0
     private val maxRetries = 3
-    /** P1-16: only 10+ min tracks get bookmarks (audiobooks / long mixes). */
+    /** Only 10+ min tracks get bookmarks (audiobooks / long mixes). */
     private val LONG_TRACK_MS = 10L * 60L * 1_000L
 
     // ---------- Player ----------
@@ -124,7 +124,9 @@ class PlayerHolder @Inject constructor(
         val defaultFactory = DefaultDataSource.Factory(appContext, OkHttpDataSource.Factory(okHttp))
 
         // Lazy resolution: sofi://stream/<id> → real provider URL at read time,
-        // so long queues never reuse stale auth params.
+        // so long queues never reuse stale auth params. The resolver runs on
+        // Media3's loading thread during open, never on the main thread, so
+        // bridging to the suspend resolver here is safe.
         val resolvingFactory = ResolvingDataSource.Factory(defaultFactory) { dataSpec ->
             val uri = dataSpec.uri.toString()
             if (uri.startsWith(STREAM_SCHEME)) {
@@ -138,9 +140,8 @@ class PlayerHolder @Inject constructor(
             }
         }
 
-        // Playback buffer (Fase 3 criterion): generous buffers so brief network
-        // cuts never stall playback. P0-16: larger buffers preload the next 2+
-        // tracks for gapless playback without interruptions.
+        // Generous buffers so brief network cuts never stall playback and the
+        // next tracks preload for gapless playback.
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 /* minBufferMs = */ 30_000,
@@ -195,7 +196,7 @@ class PlayerHolder @Inject constructor(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
             if (isPlaying) {
-                retryCount = 0  // P0-15: successful playback resets the retry counter.
+                retryCount = 0  // Successful playback resets the retry counter.
                 startProgressLoop()
             } else {
                 stopProgressLoop()
@@ -225,7 +226,7 @@ class PlayerHolder @Inject constructor(
             _shuffleEnabled.value = shuffleModeEnabled
         }
 
-        // P0-15: handle playback errors with automatic retry.
+        // Handle playback errors with automatic retry.
         // Stream URLs expire (Subsonic random salt) or network drops mid-song;
         // without this handler the player enters error state and never recovers.
         override fun onPlayerError(error: PlaybackException) {
@@ -253,7 +254,7 @@ class PlayerHolder @Inject constructor(
         }
     }
 
-    /** P0-15: re-resolve the stream URL and retry the current item. */
+    /** Re-resolve the stream URL and retry the current item. */
     private fun retryCurrentItem() {
         val index = player.currentMediaItemIndex
         if (index < 0 || index >= _queue.value.size) return
@@ -277,7 +278,7 @@ class PlayerHolder @Inject constructor(
         progressJob = scope.launch {
             var sinceSaveMs = 0L
             while (isActive) {
-                // P0-17: 200ms (5Hz) instead of 100ms (10Hz) — half the
+                // 200ms (5Hz) instead of 100ms (10Hz) — half the
                 // recompositions with no perceptible UI difference.
                 delay(200)
                 _position.value = player.contentPosition
@@ -287,13 +288,13 @@ class PlayerHolder @Inject constructor(
                     sinceSaveMs = 0
                     val id = player.currentMediaItem?.mediaId
                     val pos = player.contentPosition
-                    // v1.1.1: snapshot main-thread-only player state BEFORE
+                    // Snapshot main-thread-only player state BEFORE
                     // hopping to IO — Media3 kills the app ("Player is
                     // accessed on the wrong thread") if touched off-main.
                     val index = player.currentMediaItemIndex
                     scope.launch(Dispatchers.IO) {
                         persistence.savePosition(id, pos)
-                        // P1-16: bookmark only long tracks (audiobook-like) and
+                        // Bookmark only long tracks (audiobook-like) and
                         // at most every 30 s — a server bookmark per 5 s would
                         // be abusive. Failures are swallowed in the sink.
                         sinceBookmarkMs += 5_000L
@@ -322,7 +323,7 @@ class PlayerHolder @Inject constructor(
         val pos = player.contentPosition
         scope.launch(Dispatchers.IO) {
             persistence.saveQueue(tracks, id, pos)
-            // P1-16: mirror the queue at lifecycle edges (track change/pause).
+            // Mirror the queue at lifecycle edges (track change/pause).
             // The sink dedupes identical snapshots and never throws.
             serverQueueSync.get().saveQueue(tracks, id, pos)
         }
@@ -363,7 +364,7 @@ class PlayerHolder @Inject constructor(
     }
 
     override fun play() {
-        // P0-22: ensure the player is prepared before playing. After app
+        // Ensure the player is prepared before playing. After app
         // restart, restoreIfIdle() loads items but the player may not be
         // in a playable state yet.
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
@@ -401,7 +402,7 @@ class PlayerHolder @Inject constructor(
         if (player.contentPosition > 3_000) player.seekTo(0) else player.seekToPrevious()
     }
 
-    // P0-20: swipe gestures must ALWAYS change tracks, never restart the
+    // Swipe gestures must ALWAYS change tracks, never restart the
     // current one. seekToPrevious() restarts if >3s into the track.
     override fun nextTrack() {
         if (player.hasNextMediaItem()) player.seekToNextMediaItem()
@@ -437,7 +438,7 @@ class PlayerHolder @Inject constructor(
     }
 
     /**
-     * P0-44: full stop from the notification — halts playback, clears the queue
+     * Full stop from the notification — halts playback, clears the queue
      * and resets the exposed state so the in-app mini player hides too.
      */
     fun stopAndClear() {
@@ -469,7 +470,7 @@ class PlayerHolder @Inject constructor(
      * then enqueue with RESTORE (no autoplay). Index must point at the saved
      * track or the whole queue shifts.
      *
-     * P0-22: if the player can't be prepared (e.g. stream URLs expired),
+     * If the player can't be prepared (e.g. stream URLs expired),
      * clear the state so the mini player hides instead of showing a dead track.
      */
     suspend fun restoreIfIdle() {
@@ -479,7 +480,7 @@ class PlayerHolder @Inject constructor(
             ?.let { id -> saved.tracks.indexOfFirst { it.trackId == id } }
             ?.takeIf { it >= 0 } ?: 0
         loadMedia(saved.tracks, index, PlaybackSource.RESTORE, saved.positionMs)
-        // P0-22: verify the player actually loaded media. If not, clear state.
+        // Verify the player actually loaded media. If not, clear state.
         if (player.mediaItemCount == 0) {
             _nowPlaying.value = null
             _queue.value = emptyList()

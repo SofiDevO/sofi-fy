@@ -28,12 +28,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/** P0-54: rating stars are the one fixed-color element in the app. */
+/** Rating stars are the one fixed-color element in the app. */
 private val RatingGold = Color(0xFFFFC93C)
 
 /**
- * P0-32: 5-star rating with horizontal swipe support and half-star values.
- * P0-41: compact stars grouped and centered (no longer stretched full width).
+ * 5-star rating with horizontal swipe support and half-star values.
+ * Compact stars grouped and centered (no longer stretched full width).
  */
 @Composable
 fun RatingStars(

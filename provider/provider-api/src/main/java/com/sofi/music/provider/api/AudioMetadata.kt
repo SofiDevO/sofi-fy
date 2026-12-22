@@ -1,7 +1,7 @@
 package com.sofi.music.provider.api
 
 /**
- * P1-21 — enriched, on-demand metadata for one song.
+ * Enriched, on-demand metadata for one song.
  *
  * Everything is nullable/empty by default: providers return what the server
  * actually exposes and the UI hides rows with no value (clean degradation).

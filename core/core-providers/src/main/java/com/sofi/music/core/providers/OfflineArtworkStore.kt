@@ -16,7 +16,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * Fase B: persists an explicit copy of a cover art under
+ * Persists an explicit copy of a cover art under
  * `filesDir/offline_art` so downloaded albums render without network.
  *
  * Does not depend on Coil's opportunistic disk cache (LRU, may be evicted or

@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Operations that must be replayed against the server (optimistic UI, UC-05).
+ * Operations that must be replayed against the server (optimistic UI).
  * To be processed FIFO by the Phase 5 `PlaylistSyncWorker` with exponential
  * backoff; failures increment [attempts] and keep the row for retry until
  * manually cleared.
@@ -37,7 +37,7 @@ data class SyncQueueEntry(
  *
  * Rules are evaluated against the local Room cache by the Phase 5
  * `SmartPlaylistEngine` in core-providers — never against the remote provider,
- * since smart playlists are a **local** construct (UC-05).
+ * since smart playlists are a **local** construct.
  */
 @Entity(
     tableName = "smart_playlists",

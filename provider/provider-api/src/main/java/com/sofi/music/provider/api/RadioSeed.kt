@@ -1,7 +1,7 @@
 package com.sofi.music.provider.api
 
 /**
- * P1-17 — radio seed. Ids are COMPOSITE domain ids (`NAVIDROME_…`,
+ * Radio seed. Ids are COMPOSITE domain ids (`NAVIDROME_…`,
  * `JELLYFIN_…`), matching [com.sofi.music.core.model.Song.id]; providers
  * strip their prefix before calling the server. [name] is the display name
  * the server needs when it can't address by id (Navidrome `getTopSongs`

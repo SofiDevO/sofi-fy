@@ -49,12 +49,7 @@ class AppUpdateManager @Inject constructor(
         runCatching {
             val body = httpGetText(manifestUrl)
             val info = json.decodeFromString<AppUpdateInfo>(body)
-            if (info.versionCode > BuildConfig.VERSION_CODE) {
-                Log.d(TAG, "update available: ${info.versionName} (${info.versionCode})")
-                info
-            } else {
-                null
-            }
+            if (info.versionCode > BuildConfig.VERSION_CODE) info else null
         }.onFailure { Log.w(TAG, "update check failed", it) }.getOrNull()
     }
 
@@ -97,7 +92,6 @@ class AppUpdateManager @Inject constructor(
                     target.delete()
                     error("SHA-256 del APK no coincide con el manifiesto")
                 }
-                Log.d(TAG, "APK verificado: $actual")
             }
             onProgress(100)
             target

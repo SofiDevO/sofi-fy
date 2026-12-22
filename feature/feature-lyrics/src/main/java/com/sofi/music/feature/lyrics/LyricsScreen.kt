@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.common.formatTime
 import com.sofi.music.core.designsystem.components.WaveformTrack
 import com.sofi.music.core.designsystem.theme.InterFontFamily
 import com.sofi.music.core.designsystem.theme.LocalAccent
@@ -66,7 +67,7 @@ import com.sofi.music.core.ui.components.CoverImage
 import kotlinx.coroutines.delay
 
 /**
- * P1-LYR-1: Focus state machine for lyrics auto-scroll.
+ * Focus state machine for lyrics auto-scroll.
  *
  * Two modes:
  * - [AUTO_FOLLOW]: the active line is kept centered (~35-45% from top).
@@ -111,7 +112,7 @@ fun LyricsScreen(
     val accent = LocalAccent.current
     val listState = rememberLazyListState()
 
-    // P0-66: keep the device awake while lyrics are visible; released on close.
+    // Keep the device awake while lyrics are visible; released on close.
     val view = LocalView.current
     DisposableEffect(Unit) {
         view.keepScreenOn = true
@@ -134,7 +135,7 @@ fun LyricsScreen(
 
     val currentIndex = remember(lyrics, position) { viewModel.currentLineIndex(position, lyrics) }
 
-    // ---- P1-LYR-1: focus state machine ----
+    // ---- focus state machine ----
     val scrollMode = remember { mutableStateOf(LyricsScrollMode.AUTO_FOLLOW) }
     // True while the programmatic auto-scroll animation runs, so it is not
     // mistaken for a manual scroll.
@@ -210,7 +211,7 @@ fun LyricsScreen(
                         CircularProgressIndicator(color = accent)
                     }
 
-                    // v1.1.6: a failed lookup (or an empty payload) no longer
+                    // A failed lookup (or an empty payload) no longer
                     // spins forever — the user gets the agreed message.
                     status == LyricsStatus.NO_LYRICS || lines.isEmpty() -> Box(
                         modifier = Modifier.fillMaxSize(),
@@ -338,7 +339,7 @@ private fun LyricsList(
             val isPast = index < currentIndex
 
             // GPU-accelerated transitions for scale and opacity.
-            // V1.1-3: snap to targets when animations are disabled.
+            // Snap to targets when animations are disabled.
             val animationsEnabled = LocalAnimationsEnabled.current
             val targetAlpha = when {
                 isActive -> 1.0f
@@ -391,7 +392,7 @@ private fun LyricsList(
             ) {
                 Text(
                     text = text,
-                    // P0-40: modern bundled Inter instead of serif + larger size.
+                    // Modern bundled Inter instead of serif + larger size.
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontFamily = InterFontFamily,
                         fontSize = if (isActive) 24.sp else 20.sp,
@@ -501,9 +502,3 @@ private fun LyricsTimeline(
     }
 }
 
-private fun formatTime(ms: Long): String {
-    val totalSec = (ms / 1000).coerceAtLeast(0)
-    val m = totalSec / 60
-    val s = totalSec % 60
-    return "%d:%02d".format(m, s)
-}

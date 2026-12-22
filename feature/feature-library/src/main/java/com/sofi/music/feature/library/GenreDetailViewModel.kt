@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * P0-21 fix: dedicated genre page (`/genre/{name}`) that lists the songs
+ * Fix: dedicated genre page (`/genre/{name}`) that lists the songs
  * belonging to that genre — the mobile equivalent of a web `/generos/rock`.
  */
 @HiltViewModel
@@ -38,7 +38,7 @@ class GenreDetailViewModel @Inject constructor(
         playlistRepository.observePlaylists(respectOffline = false)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P0-31: current track from the player, used for the active-row indicator. */
+    /** Current track from the player, used for the active-row indicator. */
     val nowPlaying: StateFlow<com.sofi.music.core.model.PlayableTrack?> = controller.nowPlaying
 
     /** Play the genre list from the tapped index (queue = whole genre). */
@@ -55,7 +55,7 @@ class GenreDetailViewModel @Inject constructor(
     fun addToQueue(song: Song) = controller.addToQueue(listOf(song.toPlayable()))
 
     /**
-     * P1-17: radio seeded by this genre (song menus use the song seed).
+     * Radio seeded by this genre (song menus use the song seed).
      * Returns false when nothing found (queue untouched).
      */
     suspend fun startGenreRadio(): Boolean =

@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Fase B: one-shot backfill of offline cover art for downloads completed
+ * One-shot backfill of offline cover art for downloads completed
  * before the feature existed. Scheduled with `ExistingWorkPolicy.KEEP` so it
  * runs once; new downloads are covered by [DownloadWorker].
  */

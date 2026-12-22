@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Fase C: single source of truth for the effective offline state.
+ * Single source of truth for the effective offline state.
  *
  * `effectiveOffline = manualOffline || !isOnline`.
  *

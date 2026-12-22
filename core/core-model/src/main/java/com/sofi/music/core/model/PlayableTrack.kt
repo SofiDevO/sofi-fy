@@ -14,7 +14,7 @@ data class PlayableTrack(
     val title: String,
     val artist: String,
     val album: String,
-    val artistId: String? = null,  // R2-10: enables "go to artist" from NowPlaying
+    val artistId: String? = null,  // Enables "go to artist" from NowPlaying
     val albumId: String?,
     val coverArtUrl: String?,
     val durationMs: Long,

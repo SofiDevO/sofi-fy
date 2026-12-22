@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- ConnectivityObserver (Fase C): required by ConnectivityManager APIs. -->
+    <!-- ConnectivityObserver: required by ConnectivityManager APIs. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>

@@ -55,7 +55,7 @@ data class JellyfinItem(
     val Container: String? = null,
     val Bitrate: Int? = null,
     @SerialName("ImageTags") val imageTags: Map<String, String>? = null,
-    /** P1-21: full-bleed artist/album banners. */
+    /** Full-bleed artist/album banners. */
     @SerialName("BackdropImageTags") val backdropImageTags: List<String>? = null,
     @SerialName("Tags") val tags: List<String>? = null,
     @SerialName("ProviderIds") val providerIds: Map<String, String>? = null,
@@ -101,7 +101,7 @@ data class JellyfinLyric(
     val Text: String = "",
 )
 
-// ---- Playback reporting (P0-76: Sessions/Playing*) ----
+// ---- Playback reporting (Sessions/Playing*) ----
 
 /** POST /Sessions/Playing */
 @Serializable
@@ -129,7 +129,7 @@ data class JellyfinPlaybackStopInfo(
     val PositionTicks: Long,
 )
 
-// ---- P1-21: playback info (ficha técnica) ----
+// ---- playback info (ficha técnica) ----
 
 @Serializable
 data class JellyfinPlaybackInfoRequest(
@@ -162,7 +162,7 @@ data class JellyfinMediaStream(
     val BitRate: Int? = null,
 )
 
-// ---- P1-20: server administration ----
+// ---- server administration ----
 
 @Serializable
 data class JellyfinPublicInfo(

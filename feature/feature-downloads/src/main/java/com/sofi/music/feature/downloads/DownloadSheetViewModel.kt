@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Download Sheet state (UC-04): item(s) → format → destination → kind.
+ * Download Sheet state: item(s) → format → destination → kind.
  * One VM instance is hosted at app level and opened with a request.
  */
 data class DownloadSheetState(
@@ -111,7 +111,7 @@ class DownloadSheetViewModel @Inject constructor(
         }
     }
 
-    /** P0-52: open the same sheet for a playlist (full song list from Room). */
+    /** Open the same sheet for a playlist (full song list from Room). */
     fun openPlaylist(playlistId: String, title: String) {
         viewModelScope.launch {
             val songs = playlistRepository.observePlaylist(playlistId, respectOffline = false).first()?.songs.orEmpty()

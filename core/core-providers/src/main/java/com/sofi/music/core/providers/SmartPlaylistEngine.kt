@@ -23,7 +23,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Local-only smart playlists (UC-05). Rules are evaluated against the Room
+ * Local-only smart playlists. Rules are evaluated against the Room
  * cache and recomputed on every library change, so listening stats (rating,
  * play count, last played) update the view automatically. Nothing is sent to
  * a server: these are views, not rows in `playlists`.

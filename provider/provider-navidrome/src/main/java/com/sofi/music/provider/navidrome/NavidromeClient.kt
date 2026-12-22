@@ -42,7 +42,7 @@ class NavidromeClient(
     private val clientName = "sofi-fy"
     private val apiVersion = "1.16.1"
 
-    /** P1-19: loaded once per authentication, cheap to refresh on reconnect. */
+    /** Loaded once per authentication, cheap to refresh on reconnect. */
     @Volatile
     private var capabilities: Set<String> = emptySet()
 
@@ -78,7 +78,7 @@ class NavidromeClient(
     }
 
     /**
-     * P0-74: Navidrome/OpenSubsonic expects `apiKey=<key>` WITHOUT `u`.
+     * Navidrome/OpenSubsonic expects `apiKey=<key>` WITHOUT `u`.
      * Mixed credentials (`u` + `k`/`apiKey`) answer error 43/44. Token/salt
      * auth keeps `u` + `t` + `s` when there is no API key.
      */
@@ -118,7 +118,7 @@ class NavidromeClient(
         endpoint: String,
         params: List<Pair<String, String>>,
     ): SubsonicResponse {
-        // P1-19: formPost servers take long payloads (200+ song ids) in the
+        // FormPost servers take long payloads (200+ song ids) in the
         // request body — a GET query that size is rejected by many proxies.
         val response = if (shouldPost(params)) {
             httpClient.submitForm(
@@ -177,7 +177,7 @@ class NavidromeClient(
         return response.subsonicResponse.album
     }
 
-    /** P0-28: album overview/notes via OpenSubsonic getAlbumInfo2. */
+    /** Album overview/notes via OpenSubsonic getAlbumInfo2. */
     suspend fun getAlbumInfo(id: String): String? {
         val response = request("getAlbumInfo2", mapOf("id" to id))
         return response.subsonicResponse.albumInfo?.notes?.takeIf { it.isNotBlank() }
@@ -195,7 +195,7 @@ class NavidromeClient(
         return response.subsonicResponse.artist
     }
 
-    /** P0-57: biography + similar artists via OpenSubsonic getArtistInfo2. */
+    /** Biography + similar artists via OpenSubsonic getArtistInfo2. */
     suspend fun getArtistInfo2(id: String): SubsonicArtistInfo2? {
         val response = request("getArtistInfo2", mapOf("id" to id))
         return response.subsonicResponse.artistInfo2
@@ -291,7 +291,7 @@ class NavidromeClient(
         return response.subsonicResponse.starred2
     }
 
-    // ---- P1-17: radio (all need Last.fm data except getRandomSongs; the ----
+    // ---- radio (all need Last.fm data except getRandomSongs; the ----
     // ---- provider treats empty/error as "no support" and falls back.    ----
 
     /** Similar tracks to a song. Empty when the server has no Last.fm data. */
@@ -322,14 +322,14 @@ class NavidromeClient(
             .subsonicResponse.topSongs?.song.orEmpty()
 
     /**
-     * P1-19: OpenSubsonic `topSongsByArtistId` — same-name artists no longer
+     * OpenSubsonic `topSongsByArtistId` — same-name artists no longer
      * collide. Only call when the extension was advertised at auth time.
      */
     suspend fun getTopSongsById(artistId: String, count: Int): List<SubsonicSong> =
         request("getTopSongs", mapOf("id" to artistId, "count" to count.toString()))
             .subsonicResponse.topSongs?.song.orEmpty()
 
-    // ---- P1-16: play queue / bookmarks (ids are REMOTE here) ----
+    // ---- play queue / bookmarks (ids are REMOTE here) ----
 
     /** `savePlayQueue` takes repeated `id` params; position is in SECONDS. */
     suspend fun savePlayQueue(snapshot: PlayQueueSnapshot) {
@@ -380,9 +380,9 @@ class NavidromeClient(
         return response.subsonicResponse.status == "ok"
     }
 
-    // ---- P1-18: server-driven lists ----
+    // ---- server-driven lists ----
 
-    /** `getAlbumList2` with every P1-18 type; `byGenre`/`byYear` need the filter. */
+    /** `getAlbumList2` with every type; `byGenre`/`byYear` need the filter. */
     suspend fun getAlbumList(
         type: String,
         size: Int,
@@ -432,7 +432,7 @@ class NavidromeClient(
         request("scrobble", mapOf("id" to songId, "submission" to "true"))
 
     /**
-     * P1-19: OpenSubsonic `transcodeOffset` sends `timeOffset` (seconds) so a
+     * OpenSubsonic `transcodeOffset` sends `timeOffset` (seconds) so a
      * seek into a transcoded stream starts at the right place. Ignored when the
      * server doesn't advertise the extension (plain HTTP Range seeking still
      * works there, so adding it unconditionally would be harmless but noisy).
@@ -446,7 +446,7 @@ class NavidromeClient(
         if (timeOffsetMs > 0 && supports(OpenSubsonicExtension.TRANSCODE_OFFSET)) {
             params["timeOffset"] = (timeOffsetMs / 1_000L).toString()
         }
-        // P1-21: cap streaming bitrate server-side. `format=mp3` guarantees a
+        // Cap streaming bitrate server-side. `format=mp3` guarantees a
         // playable container when the server has to transcode; ORIGINAL sends
         // neither parameter and keeps the source file untouched.
         if (maxBitRateKbps != null) {
@@ -456,12 +456,12 @@ class NavidromeClient(
         return buildUrl("stream", params)
     }
 
-    /** P1-21: full song record — `getSong` carries bitrate/channels/moods/BPM. */
+    /** Full song record — `getSong` carries bitrate/channels/moods/BPM. */
     suspend fun getSong(songId: String) =
         request("getSong", mapOf("id" to songId)).subsonicResponse.song
 
     /**
-     * v1.1.3 — the OpenSubsonic endpoint is `getLyricsBySongId?id=` (the
+     * The OpenSubsonic endpoint is `getLyricsBySongId?id=` (the
      * classic `getLyrics` ignores `songId` and answers empty, which showed
      * an endless loader). Classic artist/title lives in [getLyricsClassic].
      */
@@ -472,7 +472,7 @@ class NavidromeClient(
     suspend fun getLyricsClassic(artist: String, title: String): SubsonicResponse =
         request("getLyrics", mapOf("artist" to artist, "title" to title))
 
-    // ---- P1-20: administration ----
+    // ---- administration ----
 
     fun serverUrl(): String = baseUrl
 

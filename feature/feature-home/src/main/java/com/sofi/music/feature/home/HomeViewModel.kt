@@ -38,7 +38,7 @@ class HomeViewModel @Inject constructor(
     providerManager: ProviderManager,
 ) : ViewModel() {
 
-    // ---------- Fase D: offline mode ----------
+    // ---------- offline mode ----------
 
     val manualOffline: StateFlow<Boolean> = offlineMode.manualOffline
     val isOnline: StateFlow<Boolean> = offlineMode.isOnline
@@ -48,7 +48,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { offlineMode.toggleManualOffline() }
     }
 
-    // P0-53: offline availability for song rows / album covers.
+    // Offline availability for song rows / album covers.
     val downloadStatuses = downloads.downloadStatuses
     val downloadInfos = downloads.downloadInfos
     val downloadedAlbumIds = downloads.downloadedAlbumIds
@@ -85,7 +85,7 @@ class HomeViewModel @Inject constructor(
     ) { artists, _ -> artists.shuffled().take(12) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P0-33: rotating random albums, reshuffled on refresh. */
+    /** Rotating random albums, reshuffled on refresh. */
     val randomAlbums = kotlinx.coroutines.flow.combine(
         repository.observeAlbums(),
         _refreshTick,
@@ -102,11 +102,11 @@ class HomeViewModel @Inject constructor(
     val playlists = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P0-58: top rated from the local rating (servers may not support it). */
+    /** Top rated from the local rating (servers may not support it). */
     val topRatedSongs = repository.observeTopRatedSongs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P0-58: play an arbitrary highly-rated song from the Home queue. */
+    /** Play an arbitrary highly-rated song from the Home queue. */
     fun playTopRatedAt(index: Int) {
         val songs = topRatedSongs.value
         if (songs.isEmpty()) return
@@ -117,8 +117,8 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
-     * Featured card: pool = recientes + favoritos; rotates on every refresh
-     * (see R2-8). Falls back to the most recent album if the pool is empty.
+     * Featured card: pool = recientes + favoritos; rotates on every refresh.
+     * Falls back to the most recent album if the pool is empty.
      */
     val featuredAlbum = kotlinx.coroutines.flow.combine(
         repository.observeRecentlyAdded(limit = 20),
@@ -145,7 +145,7 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    // ---------- Home layout (Fase 7) ----------
+    // ---------- Home layout ----------
 
     private val _homeConfig = MutableStateFlow(HomeSectionConfig.defaults)
     val homeConfig: StateFlow<HomeSectionConfig> = _homeConfig.asStateFlow()
@@ -161,7 +161,7 @@ class HomeViewModel @Inject constructor(
     fun moveSection(index: Int, delta: Int) = persist(_homeConfig.value.move(index, delta))
 
     /**
-     * P1-1: the Home can never be left with zero visible sections — ignore the
+     * The Home can never be left with zero visible sections — ignore the
      * toggle when this is the last enabled one.
      */
     fun toggleSection(type: HomeSectionType) {
@@ -192,7 +192,7 @@ class HomeViewModel @Inject constructor(
         controller.loadMedia(songs.map { it.toPlayable() }, index, PlaybackSource.RECENTS)
     }
 
-    /** P0-33: play an arbitrary favorite song from the Home FAVORITE_SONGS queue. */
+    /** Play an arbitrary favorite song from the Home FAVORITE_SONGS queue. */
     fun playFavoritesAt(index: Int) {
         val songs = favoriteSongs.value
         if (songs.isEmpty()) return
@@ -254,7 +254,7 @@ class HomeViewModel @Inject constructor(
 
     fun toggleShuffle(on: Boolean) = controller.setShuffleEnabled(on)
 
-    // ---------- Context-menu actions (R2-5) ----------
+    // ---------- Context-menu actions ----------
 
     fun playSong(song: Song) =
         controller.loadMedia(listOf(song.toPlayable()), 0, PlaybackSource.SONG_CLICK)
@@ -272,14 +272,14 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(songId)) }
     }
 
-    /** P0-13: create a new playlist and add a song to it in one step. */
+    /** Create a new playlist and add a song to it in one step. */
     fun createPlaylistWithSong(name: String, songId: String) {
         viewModelScope.launch {
             playlistRepository.createPlaylistWithSong(name, songId)
         }
     }
 
-    /** P0-27: add every track of an album to an existing playlist. */
+    /** Add every track of an album to an existing playlist. */
     fun addAlbumToPlaylist(playlistId: String, albumId: String) {
         viewModelScope.launch {
             val tracks = repository.observeAlbumWithSongs(albumId).first()?.second.orEmpty()
@@ -287,7 +287,7 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** P0-27: create a playlist containing all tracks of an album. */
+    /** Create a playlist containing all tracks of an album. */
     fun createPlaylistWithAlbum(name: String, albumId: String) {
         viewModelScope.launch {
             playlistRepository.createPlaylistWithAlbum(name, albumId)
@@ -304,7 +304,7 @@ class HomeViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Exposed for the "Add music +" empty state (P0-8). */
+    /** Exposed for the "Add music +" empty state. */
     val providers = providerManager.providers
 
     val greeting: String

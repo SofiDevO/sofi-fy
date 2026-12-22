@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- P0-63/P0-71: expanded Symfonium-style card — blurred cover, transport,
+<!-- Expanded Symfonium-style card — blurred cover, transport,
      themed playhead pinned to the bottom. FIXED height: on Android 10-12 the
      wrap_content + match_parent cover stretched the card to the notification's
      AT_MOST limit (~200dp), producing the giant empty white card. -->
@@ -108,7 +108,7 @@
                 android:src="@drawable/ic_media_stop" />
         </LinearLayout>
 
-        <!-- P0-71: two playheads, one per card theme; only one is made
+        <!-- Two playheads, one per card theme; only one is made
              visible (the system default bar colors were invisible on the
              light card). -->
         <FrameLayout

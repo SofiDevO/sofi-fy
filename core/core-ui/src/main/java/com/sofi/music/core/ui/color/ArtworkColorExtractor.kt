@@ -26,7 +26,7 @@ class DynamicAccentState @Inject constructor() {
     private val _accent = MutableStateFlow(DefaultAccent)
     val accent: StateFlow<Color> = _accent.asStateFlow()
 
-    /** P0-46: accent of the playing track; survives screen-level resets. */
+    /** Accent of the playing track; survives screen-level resets. */
     private var playbackAccent: Color? = null
 
     fun set(color: Color) {
@@ -34,7 +34,7 @@ class DynamicAccentState @Inject constructor() {
     }
 
     /**
-     * P0-46: remember the active track's artwork accent. The player keeps this
+     * Remember the active track's artwork accent. The player keeps this
      * even when a screen (NowPlaying, album detail…) is disposed, so returning
      * Home no longer falls back to the brand color while music is playing.
      */

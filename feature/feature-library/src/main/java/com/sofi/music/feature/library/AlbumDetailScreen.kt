@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
@@ -36,20 +35,18 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,23 +54,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.common.formatTotalDuration
+import com.sofi.music.core.common.stripHtmlTags
 import com.sofi.music.core.designsystem.components.ActionSheet
-import com.sofi.music.core.designsystem.components.EqualizerBars
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.theme.FavoriteRed
-import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Song
-import com.sofi.music.core.providers.stripHtmlTags
 import com.sofi.music.core.ui.components.CoverImage
-import com.sofi.music.core.ui.components.DownloadBadge
+import kotlinx.coroutines.launch
 
 /**
- * P1-14: album detail with the WHOLE page scrollable (header + tracks +
+ * Album detail with the WHOLE page scrollable (header + tracks +
  * "More from artist" + "About"), like Symfonium.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -92,7 +89,7 @@ fun AlbumDetailScreen(
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val downloadedCount by viewModel.downloadedCount.collectAsStateWithLifecycle()
     val downloadInfos by viewModel.downloadInfos.collectAsStateWithLifecycle()
-    // P0-50: multi-disc albums render one section per disc ("Disco 1", "Disco 2"…).
+    // Multi-disc albums render one section per disc ("Disco 1", "Disco 2"…).
     val discGroups = remember(songs) {
         songs.groupBy { it.discNumber ?: 1 }.toSortedMap()
     }
@@ -101,10 +98,10 @@ fun AlbumDetailScreen(
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
     var actionSong by remember { mutableStateOf<Song?>(null) }
-    // P0-28: album overview expansion state.
+    // Album overview expansion state.
     var descriptionExpanded by remember { mutableStateOf(false) }
     var descriptionOverflows by remember { mutableStateOf(false) }
-    // P0-27: playlist pickers + cover long-press menu.
+    // Playlist pickers + cover long-press menu.
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     var showCoverMenu by remember { mutableStateOf(false) }
 
@@ -116,7 +113,7 @@ fun AlbumDetailScreen(
     var createAlbumTarget by remember { mutableStateOf(false) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
-    // P1-17: radio failure notice (queue is only replaced on success).
+    // Radio failure notice (queue is only replaced on success).
     var radioFailed by remember { mutableStateOf(false) }
     val radioScope = rememberCoroutineScope()
 
@@ -135,17 +132,17 @@ fun AlbumDetailScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
         ) {
-            // P0-29: no duplicate title at the top; the back button floats over
+            // No duplicate title at the top; the back button floats over
             // the cover (absolute top-left) to save vertical space.
             // ---- Cover ----
             item(key = "cover") {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    // P0-27: square, max 8dp radius, object-fit contain (no crop) + long-press menu.
+                    // Square, max 8dp radius, object-fit contain (no crop) + long-press menu.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            // P0-39: bigger cover now that the back button floats over it.
+                            // Bigger cover now that the back button floats over it.
                             .padding(horizontal = 20.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .combinedClickable(onLongClick = { showCoverMenu = true }) {},
@@ -172,7 +169,7 @@ fun AlbumDetailScreen(
             // ---- Title + metadata + actions ----
             item(key = "title") {
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    // P0-39: tighter gap between the cover and the title.
+                    // Tighter gap between the cover and the title.
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         album.name,
@@ -199,7 +196,7 @@ fun AlbumDetailScreen(
                         ) { album.artistId?.let(onArtistClick) },
                     )
 
-                    // P0-28: album overview — 3 lines + "mostrar más".
+                    // Album overview — 3 lines + "mostrar más".
                     val overview = album.description
                         ?.takeIf { it.isNotBlank() }
                         ?.stripHtmlTags()
@@ -232,7 +229,7 @@ fun AlbumDetailScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Action row — P0-30: smaller, minimalist sizing (play 40 / secondary 36).
+                    // Action row — smaller, minimalist sizing (play 40 / secondary 36).
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
@@ -313,7 +310,7 @@ fun AlbumDetailScreen(
                 }
             }
 
-            // ---- Tracks (P0-50: split by disc when the album has more than one) ----
+            // ---- Tracks (split by disc when the album has more than one) ----
             if (discGroups.size <= 1) {
                 itemsIndexed(songs, key = { _, s -> "track-${s.id}" }) { index, song ->
                     AlbumTrackRow(
@@ -394,7 +391,7 @@ fun AlbumDetailScreen(
                 }
             }
 
-            // ---- Suggested albums (P0-67: same genre, other artists) ----
+            // ---- Suggested albums (same genre, other artists) ----
             if (suggestedAlbums.isNotEmpty()) {
                 item(key = "suggested-header") {
                     Text(
@@ -463,7 +460,7 @@ fun AlbumDetailScreen(
                     AboutRow(label = "Canciones", value = album.songCount.toString())
                     album.duration.takeIf { it > 0 }?.let { dur ->
                         Spacer(modifier = Modifier.height(10.dp))
-                        AboutRow(label = "Duración", value = formatDuration(dur))
+                        AboutRow(label = "Duración", value = formatTotalDuration(dur))
                     }
                 }
             }
@@ -507,7 +504,7 @@ fun AlbumDetailScreen(
         )
     }
 
-    // ---- P0-27: album cover long-press menu ----
+    // ---- album cover long-press menu ----
     if (showCoverMenu) {
         ActionSheet(
             visible = true,
@@ -559,7 +556,7 @@ fun AlbumDetailScreen(
         )
     }
 
-    // ---- P1-17: radio found nothing (queue untouched) ----
+    // ---- radio found nothing (queue untouched) ----
     if (radioFailed) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { radioFailed = false },
@@ -573,7 +570,7 @@ fun AlbumDetailScreen(
         )
     }
 
-    // ---- P0-27: pick playlist for a single song ----
+    // ---- pick playlist for a single song ----
     addSongTarget?.let { song ->
         ActionSheet(
             visible = true,
@@ -598,7 +595,7 @@ fun AlbumDetailScreen(
         )
     }
 
-    // ---- P0-27: pick playlist for the whole album ----
+    // ---- pick playlist for the whole album ----
     if (addAlbumTarget) {
         ActionSheet(
             visible = true,
@@ -623,7 +620,7 @@ fun AlbumDetailScreen(
         )
     }
 
-    // ---- P0-27: create playlist dialog (song or album target) ----
+    // ---- create playlist dialog (song or album target) ----
     if (showCreatePlaylist && (createSongTarget != null || createAlbumTarget)) {
         val dialogAccent = LocalAccent.current
         val isAlbum = createAlbumTarget
@@ -667,126 +664,4 @@ fun AlbumDetailScreen(
             },
         )
     }
-}
-
-@Composable
-private fun AboutRow(label: String, value: String) {
-    Column {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = LocalBaseThemeColors.current.textSecondary,
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyLarge,
-            color = LocalBaseThemeColors.current.textPrimary,
-        )
-    }
-}
-
-/** P0-50: disc section header — icon, "Disco N" and its total duration. */
-@Composable
-private fun DiscHeader(discNumber: Int, songs: List<Song>) {
-    val colors = LocalBaseThemeColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.Default.Album,
-            contentDescription = null,
-            tint = colors.textSecondary,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            "Disco $discNumber",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.textPrimary,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            formatDuration(songs.sumOf { it.duration }),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.textSecondary,
-        )
-    }
-}
-
-/** P0-50: single track row shared by flat and per-disc track lists. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun AlbumTrackRow(
-    song: Song,
-    number: String,
-    isCurrent: Boolean,
-    downloadInfo: com.sofi.music.core.providers.DownloadRepository.DownloadInfo?,
-    onPlay: () -> Unit,
-    onFavorite: () -> Unit,
-    onActions: () -> Unit,
-) {
-    val colors = LocalBaseThemeColors.current
-    val accent = LocalAccent.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onPlay, onLongClick = onActions)
-            .padding(horizontal = 24.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (isCurrent) {
-            // P0-31: animated equalizer bars instead of the static number.
-            EqualizerBars(modifier = Modifier, barCount = 3, color = accent)
-        } else {
-            Text(
-                number,
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.textSecondary,
-                modifier = Modifier.width(26.dp),
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isCurrent) accent else colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                song.artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            downloadInfo?.let { info ->
-                DownloadBadge(status = info.status, kind = info.kind)
-            }
-        }
-        GlassIconButton(
-            icon = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-            contentDescription = "Fav",
-            onClick = onFavorite,
-            size = 34,
-            iconTint = FavoriteRed,
-        )
-        GlassIconButton(
-            icon = Icons.Default.MoreVert,
-            contentDescription = "Más acciones",
-            onClick = onActions,
-            size = 34,
-        )
-    }
-}
-
-private fun formatDuration(ms: Long): String {
-    val totalSec = ms / 1000
-    val h = totalSec / 3600
-    val m = (totalSec % 3600) / 60
-    return if (h > 0) "${h}h ${m}m" else "${m}m"
 }

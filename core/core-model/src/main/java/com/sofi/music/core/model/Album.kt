@@ -13,11 +13,11 @@ data class Album(
     val year: Int?,
     val genre: String?,
     val coverArtUrl: String?,
-    /** P0-28: album overview/notes, shown with "mostrar más". */
+    /** Album overview/notes, shown with "mostrar más". */
     val description: String? = null,
     val songs: List<Song> = emptyList(),
     val isFavorite: Boolean,
-    val rating: Int?,                    // 0-5 estrellas (UC-11)
+    val rating: Int?,                    // 0-5 estrellas 
     val dateAdded: Instant?,
     val syncState: SyncState,
     /** Other provider copies merged into this visual entry (never deleted). */

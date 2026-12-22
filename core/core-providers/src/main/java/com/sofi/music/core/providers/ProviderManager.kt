@@ -11,9 +11,11 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sofi.music.core.common.Result
+import com.sofi.music.core.common.resultOf
 import com.sofi.music.core.datastore.CredentialStore
 import com.sofi.music.core.model.Credentials
 import com.sofi.music.core.model.Provider
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.ProviderCredentials
@@ -98,7 +100,7 @@ class ProviderManager @Inject constructor(
                     // configs stored one id per "add" (LOCAL_<uuid>) but the
                     // songs always carried the fixed LOCAL id.
                     val providerId = if (config.type == ProviderType.LOCAL) {
-                        LocalProvider.PROVIDER_ID
+                        ProviderIds.LOCAL_PROVIDER_ID
                     } else config.id
                     val instance = instantiate(config.type, providerId) ?: return@mapNotNull null
                     val credentials = credentialStore.getCredentials(config.id)
@@ -146,7 +148,7 @@ class ProviderManager @Inject constructor(
         displayName: String,
     ): Result<Provider> {
         if (type == ProviderType.LOCAL) return ensureLocalProvider()
-        val providerId = "${type.name}_${UUID.randomUUID()}"
+        val providerId = ProviderIds.of(type, UUID.randomUUID().toString())
         val instance = instantiate(type, providerId)
             ?: return Result.Error(IllegalStateException("Unknown provider type"))
 
@@ -194,6 +196,46 @@ class ProviderManager @Inject constructor(
     }
 
     /**
+     * One pending Jellyfin Quick Connect login. Owns the unauthenticated
+     * client that initiated the flow so polling and completion reuse the same
+     * connection settings.
+     */
+    inner class QuickConnectSession internal constructor(
+        private val client: JellyfinClient,
+        private val serverUrl: String,
+        val code: String,
+        private val secret: String,
+    ) {
+        suspend fun isAuthorized(): Result<Boolean> = resultOf {
+            client.quickConnectCheck(secret).Authenticated
+        }
+
+        suspend fun complete(displayName: String): Result<Provider> = try {
+            val auth = client.authenticateWithQuickConnect(secret)
+            connect(
+                type = ProviderType.JELLYFIN,
+                serverUrl = serverUrl,
+                username = auth.User.Name,
+                password = null,
+                // Quick Connect already produced a session token.
+                apiKey = auth.AccessToken,
+                displayName = displayName.ifBlank { "Jellyfin (${auth.User.Name})" },
+            )
+        } catch (e: Exception) {
+            Result.Error(e)
+        }
+    }
+
+    /** Initiates Quick Connect against [serverUrl]; the caller polls the returned session. */
+    suspend fun startJellyfinQuickConnect(serverUrl: String): Result<QuickConnectSession> = resultOf {
+        val baseUrl = serverUrl.trim().trimEnd('/')
+        val client = JellyfinClient(httpClientFactory.create())
+        client.updateConnection(baseUrl, userId = "", accessToken = null)
+        val init = client.quickConnectInit()
+        QuickConnectSession(client, baseUrl, init.Code, init.Secret)
+    }
+
+    /**
      * Registers the local library (once) after persisting the picked folder.
      * The tree URI grant is taken by [LocalProvider.addDirectory].
      */
@@ -222,7 +264,7 @@ class ProviderManager @Inject constructor(
         val existing = _providers.value.firstOrNull { it.provider.type == ProviderType.LOCAL }
         if (existing != null) return Result.Success(existing.provider)
         val provider = Provider(
-            id = LocalProvider.PROVIDER_ID,
+            id = ProviderIds.LOCAL_PROVIDER_ID,
             type = ProviderType.LOCAL,
             name = "Biblioteca local",
             serverUrl = null,

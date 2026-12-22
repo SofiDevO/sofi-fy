@@ -12,7 +12,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * v1.1.4 — warms the lyrics cache for the song that is currently playing.
+ * Warms the lyrics cache for the song that is currently playing.
  *
  * Started once from [com.sofi.music.MusicApplication]; network/DB failures are
  * swallowed (the lyrics sheet retries on open). Debounce avoids a request per

@@ -7,7 +7,7 @@ import java.security.MessageDigest
 /**
  * Stable cover-art helpers shared by UI (Coil), downloads and the widget.
  *
- * Fase B (offline mode refinements): the artwork of a downloaded album must be
+ * (offline mode refinements): the artwork of a downloaded album must be
  * readable without network even when Coil's opportunistic disk cache has been
  * evicted or cleared. We persist an explicit copy under `filesDir/offline_art`
  * using a deterministic name derived from the stable cache key, so no Room

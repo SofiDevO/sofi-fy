@@ -11,6 +11,7 @@ import com.sofi.music.core.database.dao.DownloadDao
 import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.model.AudioFormat
 import com.sofi.music.core.model.DownloadStatus
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.provider.api.MusicProvider
 import dagger.assisted.Assisted
@@ -119,7 +120,7 @@ class DownloadWorker @AssistedInject constructor(
             downloadDao.markCompleted(songId, finalFile.length())
             // Keep the cache inside its reserved size after every arrival.
             runCatching { downloadRepository.triggerCacheEviction() }
-            // Fase B: persist cover art locally; a failure must not fail audio.
+            // Persist cover art locally; a failure must not fail audio.
             runCatching { offlineArtworkStore.persistFor(entity) }
             Result.success(workDataOf(KEY_SONG_ID to songId))
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -157,11 +158,7 @@ class DownloadWorker @AssistedInject constructor(
         providerManager.providers.value
             .firstOrNull { it.provider.id == ownerId }
             ?.let { return it.instance }
-        val type = when {
-            songId.startsWith("NAVIDROME_") -> ProviderType.NAVIDROME
-            songId.startsWith("JELLYFIN_") -> ProviderType.JELLYFIN
-            else -> null
-        } ?: return null
+        val type = ProviderIds.typeOf(songId)?.takeIf { it != ProviderType.LOCAL } ?: return null
         return providerManager.providers.value
             .firstOrNull { it.provider.type == type }
             ?.instance

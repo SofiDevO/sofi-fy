@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Fase C: network availability for the offline mode.
+ * Network availability for the offline mode.
  *
  * Uses `NET_CAPABILITY_INTERNET` (the network is configured for internet), NOT
  * `NET_CAPABILITY_VALIDATED`: the user's Navidrome/Jellyfin may live on the LAN

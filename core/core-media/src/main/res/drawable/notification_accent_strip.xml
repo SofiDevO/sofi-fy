@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- P0-61: white vertical gradient; tinted with the track accent at runtime. -->
+<!-- White vertical gradient; tinted with the track accent at runtime. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient

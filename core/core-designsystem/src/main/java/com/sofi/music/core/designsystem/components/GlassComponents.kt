@@ -47,7 +47,7 @@ data class GlassStyle(
 )
 
 object GlassPresets {
-    // P2: unified radii — artwork 8–12dp, container cards 20dp, sheets/pills 28dp.
+    // Unified radii — artwork 8–12dp, container cards 20dp, sheets/pills 28dp.
     val Card = GlassStyle(cornerRadius = 20, tintOpacity = 0.06f, borderOpacity = 0.12f)
     val Sheet = GlassStyle(cornerRadius = 28, tintOpacity = 0.09f, borderOpacity = 0.14f)
     val Pill = GlassStyle(cornerRadius = 28, tintOpacity = 0.08f, borderOpacity = 0.10f)
@@ -77,7 +77,7 @@ fun GlassSurface(
     val base = LocalBaseThemeColors.current
     val glass = LocalGlassSettings.current
     val haze = LocalHazeState.current
-    // User-facing knobs (Fase 7): intensity scales the glass; high contrast
+    // User-facing knobs: intensity scales the glass; high contrast
     // lifts opacity further so text stays legible over artwork.
     val boost = glass.intensity * (if (glass.highContrast) GlassSettings.HIGH_CONTRAST_BOOST else 1f)
     val tint = (style.tintOpacity * boost).coerceIn(0f, 0.9f)
@@ -101,7 +101,7 @@ fun GlassSurface(
                         base.glassTint.copy(alpha = (0.40f * boost).coerceIn(0f, 0.85f)),
                     ),
                 ),
-                // P0-17: reduce blur from 26dp to 16dp — significant GPU savings
+                // Reduce blur from 26dp to 16dp — significant GPU savings
                 // with minimal visual difference on glass surfaces.
                 blurRadius = (16 * boost).dp,
                 noiseFactor = 0.07f,

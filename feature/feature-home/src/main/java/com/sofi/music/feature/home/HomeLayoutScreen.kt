@@ -60,7 +60,7 @@ import com.sofi.music.core.model.HomeSection
 import com.sofi.music.core.model.HomeSectionType
 
 /**
- * Home layout editor (Fase 7): enable/disable, reorder and pick a visual style
+ * Home layout editor: enable/disable, reorder and pick a visual style
  * per section.
  *
  * Visibility uses an eye toggle (show/hide) and order is changed by dragging
@@ -301,7 +301,7 @@ private fun SectionEditor(
                     }
                 }
 
-                // P1-4: density/size per section.
+                // Density/size per section.
                 Spacer(Modifier.size(10.dp))
                 Text(
                     "Tamaño",

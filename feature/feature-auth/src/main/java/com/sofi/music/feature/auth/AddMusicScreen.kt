@@ -38,7 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.sofi.music.core.model.ProviderType
 
 /**
- * P0-8 · First-run experience.
+ * · First-run experience.
  *
  * The very first screen when the app is installed and opened: an empty Home with
  * an "Add music +" button that opens this sheet. From here the user can add a

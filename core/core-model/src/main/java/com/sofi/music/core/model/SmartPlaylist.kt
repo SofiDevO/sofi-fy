@@ -2,7 +2,7 @@ package com.sofi.music.core.model
 
 import kotlinx.serialization.Serializable
 
-/** Fields of the local Room cache a smart playlist can filter on (UC-05). */
+/** Fields of the local Room cache a smart playlist can filter on. */
 @Serializable
 enum class SmartField {
     RATING,

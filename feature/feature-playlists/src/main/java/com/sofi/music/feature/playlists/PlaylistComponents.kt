@@ -1,0 +1,159 @@
+package com.sofi.music.feature.playlists
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.sofi.music.core.designsystem.components.GlassSurface
+import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.SyncState
+import com.sofi.music.core.ui.components.CoverImage
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun PlaylistRow(
+    playlist: Playlist,
+    onClick: () -> Unit,
+    onActions: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    GlassSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onActions,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.size(52.dp)) {
+                CoverImage(
+                    url = playlist.coverArtUrl,
+                    contentDescription = playlist.name,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 12,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    playlist.name,
+                    color = colors.textPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${playlist.songCount} song(s)",
+                    color = colors.textSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            SyncBadge(playlist.syncState)
+            IconButton(onClick = onActions) {
+                Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SyncBadge(state: SyncState) {
+    val accent = LocalAccent.current
+    when (state) {
+        SyncState.PENDING_SYNC -> Icon(Icons.Default.CloudOff, "Waiting to sync", tint = accent, modifier = Modifier.size(18.dp))
+        SyncState.SYNCING -> Icon(Icons.Default.Sync, "Syncing", tint = accent, modifier = Modifier.size(18.dp))
+        SyncState.SYNC_FAILED -> Icon(Icons.Default.CloudOff, "Sync failed", tint = androidx.compose.ui.graphics.Color.Red, modifier = Modifier.size(18.dp))
+        SyncState.SYNCED, SyncState.LOCAL_ONLY -> Unit
+    }
+}
+
+/**
+ * Playlist artwork.
+ *  - Uses the server-provided cover when available.
+ *  - Otherwise builds a 2×2 mosaic from the songs' artwork (up to 4 distinct).
+ *  - Falls back to a glass placeholder with a playlist icon when no art exists.
+ */
+@Composable
+internal fun PlaylistCover(playlist: Playlist, modifier: Modifier = Modifier) {
+    val serverCover = playlist.coverArtUrl?.takeIf { it.isNotBlank() }
+    if (serverCover != null) {
+        CoverImage(
+            url = serverCover,
+            contentDescription = playlist.name,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val covers = remember(playlist.songs) {
+        playlist.songs.mapNotNull { it.coverArtUrl }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(4)
+    }
+
+    when {
+        covers.isEmpty() -> GlassSurface(modifier = modifier) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                    contentDescription = null,
+                    tint = LocalBaseThemeColors.current.textSecondary,
+                    modifier = Modifier.size(48.dp),
+                )
+            }
+        }
+
+        covers.size == 1 -> CoverImage(
+            url = covers.first(),
+            contentDescription = playlist.name,
+            modifier = modifier,
+        )
+
+        else -> {
+            // Repeat the available covers to fill all 4 mosaic cells.
+            val cells = List(4) { index -> covers[index % covers.size] }
+            Column(modifier = modifier) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    CoverImage(cells[0], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
+                    CoverImage(cells[1], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
+                }
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    CoverImage(cells[2], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
+                    CoverImage(cells[3], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
+                }
+            }
+        }
+    }
+}

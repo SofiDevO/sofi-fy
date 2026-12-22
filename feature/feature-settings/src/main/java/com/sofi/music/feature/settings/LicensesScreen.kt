@@ -18,7 +18,7 @@ import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 
 /**
- * V1.1-4: every open-source dependency of the app with its license.
+ * Every open-source dependency of the app with its license.
  * The list is generated at build time by the AboutLibraries Gradle plugin
  * (res/raw/aboutlibraries.json) — offline and always in sync with the
  * dependency tree.

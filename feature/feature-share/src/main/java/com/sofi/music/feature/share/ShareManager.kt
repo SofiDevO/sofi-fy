@@ -28,14 +28,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Share pipeline (UC-08 / Fase 6).
+ * Share pipeline.
  *
  * - Builds the shareable text (song + artist, optional album line).
  * - Renders a square PNG (album art + text) with the dynamic accent background.
  * - Shares via `ACTION_SEND` with an image + text payload.
  *
  * No streaming link is shared (the receiver would have no access) — only
- * recommendation text and artwork, per UC-08.
+ * recommendation text and artwork.
  */
 @Singleton
 class ShareManager @Inject constructor(
@@ -168,7 +168,7 @@ class ShareManager @Inject constructor(
         }
     }
 
-    /** V1.1-2: playlist as text — name + numbered song lines (no streaming link, per UC-08). */
+    /** Playlist as text — name + numbered song lines (no streaming link). */
     fun buildPlaylistShareText(name: String, songs: List<Song>): String = buildString {
         appendLine(name.ifBlank { "Playlist" })
         songs.forEachIndexed { index, song ->
@@ -177,7 +177,7 @@ class ShareManager @Inject constructor(
         }
     }.trimEnd()
 
-    /** V1.1-2: text-only share (playlists carry no artwork payload). */
+    /** Text-only share (playlists carry no artwork payload). */
     fun shareText(text: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"

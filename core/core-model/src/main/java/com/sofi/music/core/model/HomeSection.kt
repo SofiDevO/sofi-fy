@@ -1,7 +1,7 @@
 package com.sofi.music.core.model
 
 /**
- * Home page personalization (UC-09 / Fase 7).
+ * Home page personalization.
  *
  * Each section can be enabled/disabled, reordered and rendered with a
  * different visual style (banner, carousel, grid, round artists, list) —
@@ -44,7 +44,7 @@ enum class HomeSectionType(val title: String) {
         RANDOM_ALBUMS -> listOf(HomeSectionStyle.CAROUSEL, HomeSectionStyle.GRID, HomeSectionStyle.LIST, HomeSectionStyle.WIDE)
         FAVORITE_SONGS, LOCAL_MUSIC ->
             listOf(HomeSectionStyle.LIST, HomeSectionStyle.CAROUSEL, HomeSectionStyle.WIDE)
-        /** P0-58: top rated mixes songs + albums, so all styles are allowed. */
+        /** Top rated mixes songs + albums, so all styles are allowed. */
         TOP_RATED -> listOf(
             HomeSectionStyle.LIST,
             HomeSectionStyle.CAROUSEL,
@@ -62,11 +62,11 @@ enum class HomeSectionStyle(val label: String) {
     ROUND("Círculos"),
     LIST("Lista"),
 
-    /** P0-48: landscape cards with artwork + overlaid metadata (Symfonium). */
+    /** Landscape cards with artwork + overlaid metadata (Symfonium). */
     WIDE("Ancho"),
 }
 
-/** Density/size of a section's cards (P1-4). */
+/** Density/size of a section's cards. */
 enum class HomeSectionSize(
     val label: String,
     /** Grid columns. */
@@ -144,7 +144,7 @@ data class HomeSectionConfig(val sections: List<HomeSection>) {
                     ?: return@mapNotNull null
                 val style = HomeSectionStyle.entries.firstOrNull { it.name == pieces[1].trim() }
                     ?: return@mapNotNull null
-                // Optional 4th field keeps configs saved before P1-4 working.
+                // Optional 4th field keeps configs saved before working.
                 val size = pieces.getOrNull(3)
                     ?.let { rawSize -> HomeSectionSize.entries.firstOrNull { it.name == rawSize.trim() } }
                     ?: HomeSectionSize.REGULAR

@@ -81,7 +81,7 @@ fun MiniPlayer(
 
     val current = track ?: return
 
-    // R2-12: horizontal swipe → previous/next. The tap-to-expand clickable lives
+    // Horizontal swipe → previous/next. The tap-to-expand clickable lives
     // inside the glass surface and keeps working because drags are consumed here.
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
@@ -90,7 +90,7 @@ fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
-            // P0-26: the pill stays in place; only the inner title/artist slide.
+            // The pill stays in place; only the inner title/artist slide.
             // TalkBack: the horizontal swipe is exposed as explicit actions.
             .semantics {
                 customActions = listOf(
@@ -138,7 +138,7 @@ fun MiniPlayer(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        // P0-26: only the title/artist slide during the swipe.
+                        // Only the title/artist slide during the swipe.
                         .graphicsLayer {
                             translationX = swipeOffset * 0.5f
                             alpha = (1f - (kotlin.math.abs(swipeOffset) / (swipeThreshold * 2f))).coerceIn(0.4f, 1f)
@@ -158,8 +158,8 @@ fun MiniPlayer(
                         ),
                         color = colors.textPrimary,
                         maxLines = 1,
-                        // P0-24: infinite marquee when the title overflows.
-                        // V1.1-3: static ellipsis when animations are disabled.
+                        // Infinite marquee when the title overflows.
+                        // Static ellipsis when animations are disabled.
                         modifier = if (LocalAnimationsEnabled.current) {
                             Modifier.basicMarquee(iterations = Int.MAX_VALUE)
                         } else {

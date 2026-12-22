@@ -3,7 +3,7 @@ package com.sofi.music.core.designsystem.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Base themes: the user-selectable foundation colors of the app (UC-09).
+ * Base themes: the user-selectable foundation colors of the app.
  * The accent is dynamic (album artwork), the base is chosen here.
  */
 enum class BaseTheme(

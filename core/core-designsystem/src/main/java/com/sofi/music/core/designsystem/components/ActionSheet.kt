@@ -44,7 +44,7 @@ data class SheetAction(
 )
 
 /**
- * Reliable long-press / “⋯” action sheet (Fase 7 / R2-5).
+ * Reliable long-press / “⋯” action sheet.
  *
  * Uses a ModalBottomSheet (same window as the app) instead of a DropdownMenu
  * popup: it cannot be clipped by grids, works over Haze content and is

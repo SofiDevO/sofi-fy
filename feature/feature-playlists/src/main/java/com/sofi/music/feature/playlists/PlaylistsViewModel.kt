@@ -34,11 +34,11 @@ class PlaylistsViewModel @Inject constructor(
     private val providerManager: ProviderManager,
 ) : ViewModel() {
 
-    // P0-53: offline badge in the playlist's song rows.
+    // Offline badge in the playlist's song rows.
     val downloadStatuses = downloads.downloadStatuses
     val downloadInfos = downloads.downloadInfos
 
-    /** V1.1-2: share the playlist as text (name + numbered songs). */
+    /** Share the playlist as text (name + numbered songs). */
     fun sharePlaylist(playlist: Playlist) {
         viewModelScope.launch {
             val songs = playlist.songs.ifEmpty {
@@ -68,7 +68,7 @@ class PlaylistsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
-        // P0-1: server playlists must show up when the screen opens, without a
+        // Server playlists must show up when the screen opens, without a
         // manual Refresh. Cache-first: the Room flows above never wait for this
         // sync; it only fills/reconciles the cache once providers are up.
         viewModelScope.launch {
@@ -101,7 +101,7 @@ class PlaylistsViewModel @Inject constructor(
         repository.addSongs(id, songIds)
     }
 
-    /** P0-34: queue/ favourite helpers used by the playlist song menu. */
+    /** Queue/ favourite helpers used by the playlist song menu. */
     fun addToQueue(song: Song) = controller.addToQueue(listOf(song.toPlayable()))
 
     fun toggleFavorite(song: Song) {
@@ -144,7 +144,7 @@ class PlaylistsViewModel @Inject constructor(
         )
     }
 
-    /** P0-31: current track from the player, used for the active-row indicator. */
+    /** Current track from the player, used for the active-row indicator. */
     val nowPlaying: StateFlow<com.sofi.music.core.model.PlayableTrack?> = controller.nowPlaying
 
     fun refresh() = viewModelScope.launch { repository.refreshPlaylists() }

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Fase C: one offline snapshot shared by [LibraryRepository] and
+ * One offline snapshot shared by [LibraryRepository] and
  * [PlaylistRepository], so the filter is defined once and Room keeps it live.
  *
  * Visibility rule (D4): an album/artist/genre/playlist is visible offline when

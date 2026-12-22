@@ -2,6 +2,7 @@ package com.sofi.music.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sofi.music.core.common.formatTime
 import com.sofi.music.core.common.getOrThrow
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.media.PlaybackController
@@ -37,7 +38,7 @@ class SettingsViewModel @Inject constructor(
     private val playbackController: PlaybackController,
 ) : ViewModel() {
 
-    // ---------- Fase D: offline mode ----------
+    // ---------- offline mode ----------
 
     /** Persisted manual switch (never toggled by connectivity). */
     val manualOffline: StateFlow<Boolean> = offlineMode.manualOffline
@@ -51,7 +52,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { offlineMode.setManualOffline(enabled) }
     }
 
-    // ---------- P0-7: múltiples servidores ----------
+    // ---------- múltiples servidores ----------
 
     /** Connected providers (Subsonic/Jellyfin/Local), shown in Settings. */
     val providers: StateFlow<List<ProviderManager.RegisteredProvider>> =
@@ -133,7 +134,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * P1-19: OpenSubsonic extensions of the active server. Refreshed whenever
+     * OpenSubsonic extensions of the active server. Refreshed whenever
      * the provider list changes (connect/disconnect/re-auth), so the UI never
      * shows stale capabilities. Empty for Jellyfin/Local.
      */
@@ -154,7 +155,7 @@ class SettingsViewModel @Inject constructor(
     val normalizeVolume: StateFlow<Boolean> = settings.observeNormalizeVolume()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
-    /** P1-17: radio autoplay when the queue ends. */
+    /** Radio autoplay when the queue ends. */
     val radioAutoplay: StateFlow<Boolean> = settings.observeRadioAutoplay()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
@@ -164,18 +165,18 @@ class SettingsViewModel @Inject constructor(
     val downloadFormat: StateFlow<String> = settings.observeDefaultDownloadFormat()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "OPUS")
 
-    /** P1-21: streaming quality; downloads are unaffected. */
+    /** Streaming quality; downloads are unaffected. */
     val streamQuality: StateFlow<StreamQuality> = settings.observeStreamQuality()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StreamQuality.ORIGINAL)
 
-    // ---------- Personalización (UC-09 / Fase 7) ----------
+    // ---------- Personalización ----------
 
     // Glass intensity is fixed by design (decisión #1); the stored preference is
     // kept for compatibility but no longer exposed or applied.
     val highContrast: StateFlow<Boolean> = settings.observeHighContrast()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    /** V1.1-3: global animations switch (UC-09). */
+    /** Global animations switch. */
     val animationsEnabled: StateFlow<Boolean> = settings.observeAnimationsEnabled()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
@@ -190,7 +191,7 @@ class SettingsViewModel @Inject constructor(
     private val _cacheUsedBytes = MutableStateFlow(0L)
     val cacheUsedBytes: StateFlow<Long> = _cacheUsedBytes.asStateFlow()
 
-    // ---------- P1-16: continuidad entre dispositivos ----------
+    // ---------- continuidad entre dispositivos ----------
 
     data class ResumePoint(
         val songId: String,
@@ -230,12 +231,8 @@ class SettingsViewModel @Inject constructor(
             "Esa canción no está en la biblioteca local"
     }
 
-    private fun formatTime(ms: Long): String {
-        val total = ms / 1_000L
-        return "%d:%02d".format(total / 60L, total % 60L)
-    }
 
-    // ---------- P1-20: server administration ----------
+    // ---------- server administration ----------
 
     val adminState: StateFlow<AdminRepository.AdminState> = adminRepository.state
 
@@ -250,7 +247,7 @@ class SettingsViewModel @Inject constructor(
         adminRepository.selectFolder(folderId)
     }
 
-    // ---------- P1-22: botón «Sincronizar» (escaneo + biblioteca + letras) ----------
+    // ---------- botón «Sincronizar» (escaneo + biblioteca + letras) ----------
 
     enum class SyncStatus { Idle, Syncing, Done, Failed }
 
@@ -264,7 +261,7 @@ class SettingsViewModel @Inject constructor(
      * que se redescargen. Feedback por [syncStatus]; degradación limpia.
      */
     fun synchronize() = viewModelScope.launch {
-        // Fase E: no sync while offline.
+        // No sync while offline.
         if (offlineMode.isOfflineNow()) {
             _syncStatus.value = SyncStatus.Failed
             return@launch
@@ -309,14 +306,14 @@ class SettingsViewModel @Inject constructor(
     fun setNormalizeVolume(enabled: Boolean) =
         viewModelScope.launch { settings.setNormalizeVolume(enabled) }
 
-    /** P1-17: radio autoplay when the queue ends. */
+    /** Radio autoplay when the queue ends. */
     fun setRadioAutoplay(enabled: Boolean) =
         viewModelScope.launch { settings.setRadioAutoplay(enabled) }
 
     fun setDownloadFormat(format: String) =
         viewModelScope.launch { settings.setDefaultDownloadFormat(format) }
 
-    /** P1-21: applies to the next stream URL resolved (never to downloads). */
+    /** Applies to the next stream URL resolved (never to downloads). */
     fun setStreamQuality(quality: StreamQuality) =
         viewModelScope.launch { settings.setStreamQuality(quality) }
 
@@ -329,7 +326,7 @@ class SettingsViewModel @Inject constructor(
         settings.setHighContrast(enabled)
     }
 
-    /** V1.1-3: global animations switch (UC-09). */
+    /** Global animations switch. */
     fun setAnimationsEnabled(enabled: Boolean) = viewModelScope.launch {
         settings.setAnimationsEnabled(enabled)
     }

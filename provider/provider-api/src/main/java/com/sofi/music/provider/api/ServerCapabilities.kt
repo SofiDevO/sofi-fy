@@ -1,7 +1,7 @@
 package com.sofi.music.provider.api
 
 /**
- * P1-19 — OpenSubsonic extension names reported by `getOpenSubsonicExtensions`.
+ * OpenSubsonic extension names reported by `getOpenSubsonicExtensions`.
  * Unknown names are kept as raw strings so a newer server doesn't need a client
  * update; check them with [ServerCapabilities.supports].
  */

@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 /**
  * Hosts the MediaSession around the shared PlayerHolder ExoPlayer.
  *
- * P0-51: the notification is posted by the service itself. Media3's own
+ * The notification is posted by the service itself. Media3's own
  * notification manager only wires up once a MediaController connects, which
  * this app doesn't do (it drives the shared ExoPlayer directly), so relying on
  * it left the placeholder notification visible forever.
@@ -54,14 +54,14 @@ class MusicPlaybackService : MediaSessionService() {
         super.onCreate()
         // Create the notification channel (mandatory on Android 8+).
         createNotificationChannel()
-        // P0-10: promote to foreground IMMEDIATELY with a placeholder notification.
+        // Promote to foreground IMMEDIATELY with a placeholder notification.
         // When using startForegroundService(), Android requires startForeground()
         // within 5 seconds. If no controller connects in time, the system kills
         // the service with ForegroundServiceDidNotStartInTimeException.
         promoteToForeground(buildPlaceholderNotification())
         // Create the MediaSession eagerly so onGetSession() can return it immediately.
         ensureMediaSession()
-        // P0-51: keep the media mini player in sync with the shared player.
+        // Keep the media mini player in sync with the shared player.
         observePlayer()
         // Track-completion side effects (play count + server scrobble) are
         // wired once, at the service boundary — the only consumer.
@@ -70,13 +70,13 @@ class MusicPlaybackService : MediaSessionService() {
                 runCatching { statsSink.get().onTrackPlayed(songId) }
             }
         }
-        // P1-17: queue consumed → radio autoplay (the sink checks the pref).
+        // Queue consumed → radio autoplay (the sink checks the pref).
         serviceScope.launch {
             holder.queueEnded.collect { songId ->
                 runCatching { statsSink.get().onQueueEnded(songId) }
             }
         }
-        // P0-76: live session reporting (dashboard Now Playing + resume).
+        // Live session reporting (dashboard Now Playing + resume).
         observePlaybackReporting()
     }
 
@@ -127,7 +127,7 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     /**
-     * P0-51: rebuild the mini player on every player state change. Posting it
+     * Rebuild the mini player on every player state change. Posting it
      * here (instead of waiting for Media3's manager) guarantees it replaces
      * the placeholder as soon as there is a track.
      */
@@ -138,7 +138,7 @@ class MusicPlaybackService : MediaSessionService() {
                 holder.nowPlaying,
                 holder.isPlaying,
                 holder.accentArgb,
-                // P0-61: 1 Hz progress ticks so the thin bar moves; state
+                // 1 Hz progress ticks so the thin bar moves; state
                 // changes (track/play/accent) still repost immediately.
                 holder.position.sample(1_000),
             ) { track, playing, accent, position ->
@@ -149,7 +149,7 @@ class MusicPlaybackService : MediaSessionService() {
                         .cancel(MEDIA_NOTIFICATION_ID)
                     return@collect
                 }
-                // P0-63: position is cosmetic — let the player own it and post
+                // Position is cosmetic — let the player own it and post
                 // at most 2 Hz so the bar advances smoothly without resets.
                 val cover = withContext(Dispatchers.IO) { fetchArtwork(track.coverArtUrl) }
                 val notification = buildMediaNotification(
@@ -172,7 +172,7 @@ class MusicPlaybackService : MediaSessionService() {
         val positionMs: Long,
     )
 
-    // ---------- P0-76: server session reporting ----------
+    // ---------- server session reporting ----------
 
     private var reportSessionId: String? = null
     private var reportSongId: String? = null
@@ -241,7 +241,7 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
-    // P0-63: progress continuity — the player's sampled position is only used
+    // Progress continuity — the player's sampled position is only used
     // for track changes/seeks; between ticks we advance from elapsed realtime.
     private var progressTrackId: String? = null
     private var progressAnchorMs = 0L
@@ -267,7 +267,7 @@ class MusicPlaybackService : MediaSessionService() {
         return candidate
     }
 
-    /** P0-61: small in-memory artwork cache for the notification cover. */
+    /** Small in-memory artwork cache for the notification cover. */
     private val artworkCache = object : LinkedHashMap<String, android.graphics.Bitmap>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, android.graphics.Bitmap>): Boolean =
             size > 12
@@ -297,7 +297,7 @@ class MusicPlaybackService : MediaSessionService() {
         return bitmap
     }
 
-    /** P0-63: cheap blur via down/upscale (no RenderScript, no dependency). */
+    /** Cheap blur via down/upscale (no RenderScript, no dependency). */
     private fun blurredCover(bitmap: android.graphics.Bitmap?): android.graphics.Bitmap? {
         bitmap ?: return null
         val w = (bitmap.width / 8).coerceAtLeast(1)
@@ -344,7 +344,7 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     /**
-     * P0-63/P0-71: dynamic card theme. The background is an accent-tinted
+     * Dynamic card theme. The background is an accent-tinted
      * muted gradient (runtime bitmap) so the cover art color shows through
      * while keeping text readable. Accent stays on the edge strip and
      * transport icons.
@@ -357,7 +357,7 @@ class MusicPlaybackService : MediaSessionService() {
         views.setTextColor(R.id.title, titleColor)
         views.setTextColor(R.id.artist, subtitleColor)
         val iconTint = if (darkCard) titleColor else subtitleColor
-        // btn_stop only exists in the big layout; it is tinted there (P0-71).
+        // btn_stop only exists in the big layout; it is tinted there.
         listOf(R.id.btn_prev, R.id.btn_toggle, R.id.btn_next).forEach { id ->
             views.setInt(id, "setColorFilter", iconTint)
         }
@@ -373,7 +373,7 @@ class MusicPlaybackService : MediaSessionService() {
         )
 
     /**
-     * P0-60: single choke point for (re)asserting foreground, with the
+     * Single choke point for (re)asserting foreground, with the
      * explicit mediaPlayback type on Q+ and a guard against background-start
      * crashes on S+.
      */
@@ -409,7 +409,7 @@ class MusicPlaybackService : MediaSessionService() {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setOngoing(isPlaying)
-            // P0-63: no compat actions — the custom RemoteViews own the
+            // No compat actions — the custom RemoteViews own the
             // controls; mixing both duplicated the buttons in the shade.
             .setCustomContentView(buildCompactView(track, isPlaying, accentArgb ?: DEFAULT_ACCENT, cover))
             .setCustomBigContentView(
@@ -431,7 +431,7 @@ class MusicPlaybackService : MediaSessionService() {
         return builder.build()
     }
 
-    /** P0-61: black card + accent edge + artwork + transport (no solid wash). */
+    /** Black card + accent edge + artwork + transport (no solid wash). */
     private fun buildCompactView(
         track: PlayableTrack,
         isPlaying: Boolean,
@@ -443,7 +443,7 @@ class MusicPlaybackService : MediaSessionService() {
         views.setTextViewText(R.id.title, track.title)
         views.setTextViewText(R.id.artist, track.artist)
         views.setInt(R.id.accent_strip, "setColorFilter", accent)
-        // P0-63: Symfonium look — enlarged, downsampled-blurred cover on the right.
+        // Symfonium look — enlarged, downsampled-blurred cover on the right.
         blurredCover(cover)?.let { views.setImageViewBitmap(R.id.cover_bg, it) }
         if (cover != null) {
             views.setImageViewBitmap(R.id.cover, cover)
@@ -470,7 +470,7 @@ class MusicPlaybackService : MediaSessionService() {
     ): android.widget.RemoteViews {
         val views = android.widget.RemoteViews(packageName, R.layout.notification_player_big)
         val darkCard = applyCardTheme(views, accent)
-        // btn_stop exists only in this layout (P0-71).
+        // btn_stop exists only in this layout.
         views.setInt(
             R.id.btn_stop,
             "setColorFilter",
@@ -479,7 +479,7 @@ class MusicPlaybackService : MediaSessionService() {
         views.setTextViewText(R.id.title, track.title)
         views.setTextViewText(R.id.artist, track.artist)
         views.setInt(R.id.accent_strip, "setColorFilter", accent)
-        // P0-63: Symfonium look — enlarged, downsampled-blurred cover on the right.
+        // Symfonium look — enlarged, downsampled-blurred cover on the right.
         blurredCover(cover)?.let { views.setImageViewBitmap(R.id.cover_bg, it) }
         if (cover != null) {
             views.setImageViewBitmap(R.id.cover, cover)
@@ -494,7 +494,7 @@ class MusicPlaybackService : MediaSessionService() {
         views.setOnClickPendingIntent(R.id.btn_toggle, servicePendingIntent(ACTION_TOGGLE_PLAYBACK, 12))
         views.setOnClickPendingIntent(R.id.btn_next, servicePendingIntent(ACTION_NEXT, 13))
         views.setOnClickPendingIntent(R.id.btn_stop, servicePendingIntent(ACTION_STOP, 14))
-        // P0-71: thin determinate playhead — two themed bars, only the one
+        // Thin determinate playhead — two themed bars, only the one
         // matching the card theme is visible.
         if (durationMs > 0) {
             val progress = ((positionMs.toFloat() / durationMs) * 1000).toInt().coerceIn(0, 1000)
@@ -521,7 +521,7 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     /**
-     * P0-60: swiping the app away must not drop the mini player while music
+     * Swiping the app away must not drop the mini player while music
      * plays. Re-assert foreground explicitly (some ROMs strip it on task
      * removal even though the player singleton keeps going); when paused,
      * closing the task shuts everything down as requested.
@@ -553,7 +553,7 @@ class MusicPlaybackService : MediaSessionService() {
 
     /** Transport + stop actions dispatched from the notification. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // P0-60: super first — MediaSessionService routes controller intents here.
+        // Super first — MediaSessionService routes controller intents here.
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_STOP -> {
@@ -567,7 +567,7 @@ class MusicPlaybackService : MediaSessionService() {
             ACTION_PREVIOUS -> holder.seekToPrevious()
             else -> Unit
         }
-        // P0-60: sticky so a killed service restarts and observePlayer
+        // Sticky so a killed service restarts and observePlayer
         // reposts the mini player from the replayed state.
         return START_STICKY
     }

@@ -30,7 +30,7 @@ import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.ui.components.CoverImage
 
 /**
- * Share sheet content (UC-08 / Fase 6): lets the user pick the text format,
+ * Share sheet content: lets the user pick the text format,
  * previews what will be sent, and fires the system chooser.
  */
 @Composable

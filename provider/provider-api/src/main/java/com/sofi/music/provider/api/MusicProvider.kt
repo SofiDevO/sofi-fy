@@ -17,7 +17,7 @@ interface MusicProvider {
     suspend fun validateConnection(): Result<Boolean>
 
     /**
-     * P1-19: OpenSubsonic extensions detected at authentication time. Empty by
+     * OpenSubsonic extensions detected at authentication time. Empty by
      * default (Jellyfin/Local don't expose them). Never call an optional
      * endpoint without checking this first; fall back instead.
      */
@@ -63,7 +63,7 @@ interface MusicProvider {
     suspend fun scrobble(songId: String): Result<Unit> = Result.Success(Unit)
 
     /**
-     * P0-76: sesión de reproducción (Jellyfin Sessions/Playing*). Sirve para
+     * Sesión de reproducción (Jellyfin Sessions/Playing*). Sirve para
      * "Now Playing" en el dashboard y para la posición de reanudación.
      * Default no-op: Navidrome reporta vía scrobble y Local no reporta.
      */
@@ -83,7 +83,7 @@ interface MusicProvider {
         positionMs: Long,
     ): Result<Unit> = Result.Success(Unit)
 
-    // ---- P1-16: continuity across devices ----
+    // ---- continuity across devices ----
 
     /**
      * Mirror the local queue to the server so another device can pick it up.
@@ -103,7 +103,7 @@ interface MusicProvider {
 
     suspend fun deleteBookmark(songId: String): Result<Unit> = Result.Success(Unit)
 
-    // ---- P1-18: server-driven lists ----
+    // ---- server-driven lists ----
 
     /** Sorts for server-generated album lists (Home sections, genre/year...). */
     enum class AlbumSort { NEWEST, RECENT, FREQUENT, HIGHEST, RANDOM }
@@ -128,7 +128,7 @@ interface MusicProvider {
     suspend fun getSongsByGenre(genreName: String, limit: Int = 100): Result<List<Song>> =
         Result.Success(emptyList())
 
-    // ---- P1-17: radio / autoplay ----
+    // ---- radio / autoplay ----
 
     /**
      * Tracks similar to [seed] for radio ("Iniciar radio"). Defaults to empty:
@@ -142,7 +142,7 @@ interface MusicProvider {
     suspend fun getStreamUrl(songId: String): Result<String>
 
     /**
-     * P1-19: URL for a stream that must start at [positionMs]. Default ignores
+     * URL for a stream that must start at [positionMs]. Default ignores
      * the offset; Navidrome uses `stream?timeOffset=` when it advertises
      * `transcodeOffset` (seeking in transcoded streams).
      */
@@ -158,13 +158,13 @@ interface MusicProvider {
         getStreamUrl(songId)
 
     /**
-     * Fase 6 — lyrics (UC-07). Sources: EMBEDDED (tag), SERVER (library) or
+     * Lyrics. Sources: EMBEDDED (tag), SERVER (library) or
      * EXTERNAL (future). Local providers can answer from embedded metadata.
      */
     suspend fun getLyrics(songId: String): Result<Lyrics> = Result.Error(NotImplementedError("getLyrics"))
 
     /**
-     * v1.1.3 — classic Subsonic `getLyrics?artist=&title=` fallback for
+     * Classic Subsonic `getLyrics?artist=&title=` fallback for
      * servers without the OpenSubsonic `songLyrics` extension (no by-id
      * lookup there). Default is "not implemented"; the repository only
      * calls it when it has artist/title metadata.
@@ -173,18 +173,18 @@ interface MusicProvider {
         Result.Error(NotImplementedError("getLyricsByArtistTitle"))
 
     /**
-     * P0-28: album overview/notes. Subsonic `getAlbumInfo2` / Jellyfin `Overview`.
+     * Album overview/notes. Subsonic `getAlbumInfo2` / Jellyfin `Overview`.
      * Providers that don't expose it keep the default (null).
      */
     suspend fun getAlbumDescription(albumId: String): Result<String?> = Result.Success(null)
 
     /**
-     * P0-57: artists similar to the given one (Subsonic `getArtistInfo2` /
+     * Artists similar to the given one (Subsonic `getArtistInfo2` /
      * Jellyfin Similar endpoint). Defaults to empty — the UI hides the section.
      */
     suspend fun getSimilarArtists(artistId: String): Result<List<Artist>> = Result.Success(emptyList())
 
-    /** Fase 5 playlist CRUD. Defaults are no-op errors; server providers override. */
+    /** Playlist CRUD. Defaults are no-op errors; server providers override. */
     suspend fun updatePlaylist(
         playlistId: String,
         name: String?,
@@ -196,7 +196,7 @@ interface MusicProvider {
     suspend fun deletePlaylist(playlistId: String): Result<Unit> =
         Result.Error(NotImplementedError("deletePlaylist"))
 
-    // ---- P1-20: server administration ----
+    // ---- server administration ----
 
     /** Identity/version/user shown in Settings → Acerca de. */
     suspend fun getServerInfo(): Result<ServerInfo> =
@@ -238,7 +238,7 @@ interface MusicProvider {
     suspend fun deleteShare(shareId: String): Result<Unit> =
         Result.Error(NotImplementedError("deleteShare"))
 
-    // ---- P1-21: streaming quality + enriched metadata ----
+    // ---- streaming quality + enriched metadata ----
 
     /** Stream URL capped to [quality]. Defaults ignore the preference. */
     suspend fun getStreamUrl(songId: String, quality: StreamQuality): Result<String> =

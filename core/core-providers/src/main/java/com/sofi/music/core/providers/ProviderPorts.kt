@@ -6,6 +6,8 @@ import com.sofi.music.core.media.Resolution
 import com.sofi.music.core.media.ServerQueueSync
 import com.sofi.music.core.media.StreamUrlResolver
 import com.sofi.music.core.model.PlayableTrack
+import com.sofi.music.core.model.ProviderIds
+import com.sofi.music.core.model.ProviderType
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
@@ -13,10 +15,10 @@ import kotlinx.coroutines.flow.first
 /**
  * Resolves sofi://stream/<songId> into a real provider URL at read time.
  *
- * LOCAL-FIRST (UC-04): a completed download (permanent or smart cache) is
+ * LOCAL-FIRST: a completed download (permanent or smart cache) is
  * served from disk — offline playback with zero code in the player path.
  * ReplayGain: for Subsonic servers we append `replayGain=track` — the
- * server applies the gain; no client DSP. Jellyfin/local: no RG (documented).
+ * server applies the gain; no client DSP. Jellyfin/local: no RG.
  */
 @Singleton
 class ProviderStreamResolver @Inject constructor(
@@ -48,18 +50,17 @@ class ProviderStreamResolver @Inject constructor(
                 Result.Loading -> Resolution.Failure("resolver not ready")
             }
 
-        // Fase E: no local copy + offline → clear failure instead of a timeout.
+        // No local copy + offline → clear failure instead of a timeout.
         // Music already on the device (local provider) plays with no network.
-        if (song.providerId != com.sofi.music.core.model.ProviderType.LOCAL.name &&
-            offlineMode.isOfflineNow()
-        ) {
+        if (song.providerId != ProviderType.LOCAL.name && offlineMode.isOfflineNow()) {
             return Resolution.Failure("Sin conexión y sin copia local")
         }
 
         return when (val result = libraryRepository.getStreamUrl(song, positionMs)) {
             is Result.Success -> {
                 var url = result.data
-                val isNavidromeHttp = songId.startsWith("NAVIDROME_") && url.startsWith("http")
+                val isNavidromeHttp =
+                    ProviderIds.belongsTo(songId, ProviderType.NAVIDROME) && url.startsWith("http")
                 val normalizeVolume = normalizeVolumeCache
                     ?: settingsStore.observeNormalizeVolume().first()
                         .also { normalizeVolumeCache = it }
@@ -121,7 +122,7 @@ class ProviderStatsSink @Inject constructor(
 }
 
 /**
- * P1-16: best-effort queue/bookmark mirroring. Called from PlayerHolder on
+ * Best-effort queue/bookmark mirroring. Called from PlayerHolder on
  * lifecycle edges; a network error is swallowed so playback is never affected.
  */
 @Singleton

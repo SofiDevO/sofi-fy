@@ -10,6 +10,7 @@ import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.LyricLine
 import com.sofi.music.core.model.LyricsSource
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.StreamQuality
@@ -58,7 +59,7 @@ class NavidromeProvider(
             apiKey = credentials.apiKey,
         )
         if (!client.ping()) error("Authentication failed")
-        // P1-19: one extra cheap call at login; failures leave an empty set
+        // One extra cheap call at login; failures leave an empty set
         // and every optional endpoint falls back to its safe variant.
         client.loadCapabilities()
     }
@@ -89,11 +90,11 @@ class NavidromeProvider(
         client.getAlbum(remoteId(id))?.toDomain(providerId) ?: error("Album not found")
     }
 
-    /** P0-28: album notes via getAlbumInfo2 (OpenSubsonic). */
+    /** Album notes via getAlbumInfo2 (OpenSubsonic). */
     override suspend fun getAlbumDescription(albumId: String): Result<String?> =
         resultOf { client.getAlbumInfo(remoteId(albumId)) }
 
-    /** P0-57: similar artists via OpenSubsonic getArtistInfo2. */
+    /** Similar artists via OpenSubsonic getArtistInfo2. */
     override suspend fun getSimilarArtists(artistId: String): Result<List<Artist>> =
         resultOf {
             client.getArtistInfo2(remoteId(artistId))
@@ -101,7 +102,7 @@ class NavidromeProvider(
                 .map { it.toDomain(providerId) }
         }
 
-    // ---- P1-20: administration (Subsonic core endpoints) ----
+    // ---- administration (Subsonic core endpoints) ----
 
     override suspend fun getServerInfo(): Result<ServerInfo> = resultOf {
         // `getUser` is not implemented on every Subsonic server (Navidrome's
@@ -162,7 +163,7 @@ class NavidromeProvider(
 
     override suspend fun getArtist(id: String): Result<Artist> = resultOf {
         val artist = client.getArtist(remoteId(id))?.toDomain(providerId) ?: error("Artist not found")
-        // V1.1-1: biography comes from getArtistInfo2 (same call as similars).
+        // Biography comes from getArtistInfo2 (same call as similars).
         val bio = client.getArtistInfo2(remoteId(id))?.biography?.takeIf { it.isNotBlank() }
         if (bio != null) artist.copy(biography = bio) else artist
     }
@@ -214,7 +215,7 @@ class NavidromeProvider(
         if (!ok) error("Server rejected favorite change")
     }
 
-    // ---- P1-16: continuity (public API speaks composite ids) ----
+    // ---- continuity (public API speaks composite ids) ----
 
     override suspend fun savePlayQueue(snapshot: PlayQueueSnapshot): Result<Unit> = resultOf {
         client.savePlayQueue(
@@ -228,8 +229,10 @@ class NavidromeProvider(
     override suspend fun getPlayQueue(): Result<PlayQueueSnapshot?> = resultOf {
         client.getPlayQueue()?.let { snapshot ->
             snapshot.copy(
-                songIds = snapshot.songIds.map(::compositeId),
-                currentSongId = snapshot.currentSongId?.let(::compositeId),
+                songIds = snapshot.songIds.map { ProviderIds.of(ProviderType.NAVIDROME, it) },
+                currentSongId = snapshot.currentSongId?.let {
+                    ProviderIds.of(ProviderType.NAVIDROME, it)
+                },
             )
         }
     }
@@ -239,14 +242,16 @@ class NavidromeProvider(
     }
 
     override suspend fun getBookmarks(): Result<List<Bookmark>> = resultOf {
-        client.getBookmarks().map { it.copy(songId = compositeId(it.songId)) }
+        client.getBookmarks().map {
+            it.copy(songId = ProviderIds.of(ProviderType.NAVIDROME, it.songId))
+        }
     }
 
     override suspend fun deleteBookmark(songId: String): Result<Unit> = resultOf {
         client.deleteBookmark(remoteId(songId))
     }
 
-    // ---- P1-18: server-driven lists ----
+    // ---- server-driven lists ----
 
     override suspend fun getAlbumsSorted(
         sort: MusicProvider.AlbumSort,
@@ -283,7 +288,7 @@ class NavidromeProvider(
     override suspend fun getTopSongsOfArtist(artistId: String, limit: Int): Result<List<Song>> =
         resultOf {
             val remoteArtistId = remoteId(artistId)
-            // P1-19: prefer the ID variant when advertised; same-name artists
+            // Prefer the ID variant when advertised; same-name artists
             // would otherwise return another artist's "Populares".
             val songs = if (client.supports(OpenSubsonicExtension.TOP_SONGS_BY_ARTIST_ID)) {
                 runCatching { client.getTopSongsById(remoteArtistId, limit) }
@@ -306,7 +311,7 @@ class NavidromeProvider(
         }
 
     /**
-     * P1-17: song → similar (Last.fm); artist → top songs by name; album/genre →
+     * Song → similar (Last.fm); artist → top songs by name; album/genre →
      * random scoped. Anything missing/empty falls through to `getRandomSongs`,
      * which works without Last.fm. Total failure → empty (repo uses local mix).
      */
@@ -354,15 +359,15 @@ class NavidromeProvider(
     override suspend fun getStreamUrl(songId: String): Result<String> =
         resultOf { client.streamUrl(remoteId(songId)) }
 
-    /** P1-21: streaming quality (downloads keep their own format). */
+    /** Streaming quality (downloads keep their own format). */
     override suspend fun getStreamUrl(songId: String, quality: StreamQuality): Result<String> =
         resultOf { client.streamUrl(remoteId(songId), maxBitRateKbps = quality.maxBitRateKbps) }
 
-    /** P1-19: `timeOffset` only when the server advertises transcodeOffset. */
+    /** `timeOffset` only when the server advertises transcodeOffset. */
     override suspend fun getStreamUrlAt(songId: String, positionMs: Long): Result<String> =
         resultOf { client.streamUrl(remoteId(songId), positionMs) }
 
-    /** P1-21: quality + seek offset in the same URL. */
+    /** Quality + seek offset in the same URL. */
     override suspend fun getStreamUrlAt(
         songId: String,
         positionMs: Long,
@@ -371,7 +376,7 @@ class NavidromeProvider(
         client.streamUrl(remoteId(songId), positionMs, quality.maxBitRateKbps)
     }
 
-    /** P1-21: technical sheet from OpenSubsonic `getSong` (empty = hidden). */
+    /** Technical sheet from OpenSubsonic `getSong` (empty = hidden). */
     override suspend fun getAudioMetadata(songId: String): Result<AudioMetadata> = resultOf {
         val song = client.getSong(remoteId(songId)) ?: error("Song not found")
         AudioMetadata(
@@ -399,7 +404,7 @@ class NavidromeProvider(
     }
 
     override suspend fun getLyrics(songId: String): Result<Lyrics> = resultOf {
-        // v1.1.3: only servers advertising `songLyrics` speak getLyricsBySongId;
+        // Only servers advertising `songLyrics` speak getLyricsBySongId;
         // anything else falls back to classic artist/title (repository level).
         if (!client.supports(OpenSubsonicExtension.SONG_LYRICS)) {
             error("songLyrics not supported")
@@ -411,7 +416,7 @@ class NavidromeProvider(
     }
 
     /**
-     * v1.1.3 — classic `getLyrics?artist=&title=` for servers without the
+     * Classic `getLyrics?artist=&title=` for servers without the
      * `songLyrics` extension. Always unstructured text (no timings).
      */
     override suspend fun getLyricsByArtistTitle(artist: String, title: String): Result<Lyrics> =
@@ -485,13 +490,13 @@ class NavidromeProvider(
     // ---- Mappers ----
 
     private fun SubsonicSong.toDomain(providerId: String) = Song(
-        id = "NAVIDROME_$id",
+        id = ProviderIds.of(ProviderType.NAVIDROME, id),
         providerId = providerId,
         title = title,
         artist = artist,
-        artistId = artistId?.let { "NAVIDROME_$it" },
+        artistId = artistId?.let { ProviderIds.of(ProviderType.NAVIDROME, it) },
         album = album,
-        albumId = albumId?.let { "NAVIDROME_$it" },
+        albumId = albumId?.let { ProviderIds.of(ProviderType.NAVIDROME, it) },
         trackNumber = track,
         discNumber = discNumber,
         duration = duration * 1000L,
@@ -511,11 +516,11 @@ class NavidromeProvider(
     )
 
     private fun SubsonicAlbum.toDomain(providerId: String) = Album(
-        id = "NAVIDROME_$id",
+        id = ProviderIds.of(ProviderType.NAVIDROME, id),
         providerId = providerId,
         name = name,
         artist = artist,
-        artistId = artistId?.let { "NAVIDROME_$it" },
+        artistId = artistId?.let { ProviderIds.of(ProviderType.NAVIDROME, it) },
         songCount = songCount,
         duration = duration * 1000L,
         year = year,
@@ -529,7 +534,7 @@ class NavidromeProvider(
     )
 
     private fun SubsonicArtist.toDomain(providerId: String) = Artist(
-        id = "NAVIDROME_$id",
+        id = ProviderIds.of(ProviderType.NAVIDROME, id),
         providerId = providerId,
         name = name,
         albumCount = albumCount,
@@ -542,7 +547,7 @@ class NavidromeProvider(
     )
 
     private fun SubsonicPlaylist.toDomain(providerId: String) = Playlist(
-        id = "NAVIDROME_$id",
+        id = ProviderIds.of(ProviderType.NAVIDROME, id),
         providerId = providerId,
         name = name,
         description = comment,
@@ -566,13 +571,10 @@ class NavidromeProvider(
         description = description,
         expires = expires,
         created = created,
-        songIds = entry.map { compositeId(it.id) },
+        songIds = entry.map { ProviderIds.of(ProviderType.NAVIDROME, it.id) },
     )
 
-    private fun remoteId(id: String): String = id.removePrefix("NAVIDROME_")
-
-    private fun compositeId(id: String): String =
-        if (id.startsWith("NAVIDROME_")) id else "NAVIDROME_$id"
+    private fun remoteId(id: String): String = ProviderIds.remote(id, ProviderType.NAVIDROME)
 
     /**
      * Favorite IDs per type, as reported by the server via `getStarred2`.

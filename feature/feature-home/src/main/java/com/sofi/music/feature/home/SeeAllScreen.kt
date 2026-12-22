@@ -81,7 +81,7 @@ fun SeeAllScreen(
     onDownloadAlbum: (String) -> Unit = {},
     viewModel: SeeAllViewModel = hiltViewModel(),
 ) {
-    // P0-42: the destination route is the generic pattern see_all/{type};
+    // The destination route is the generic pattern see_all/{type};
     // the real section comes from the navigation argument.
     val routePath = entry?.destination?.route
     val type = resolveType(entry?.arguments?.getString("type") ?: routePath)
@@ -162,7 +162,7 @@ fun SeeAllScreen(
 }
 
 /**
- * P0-42: resolve the section from the `type` navigation argument (e.g.
+ * Resolve the section from the `type` navigation argument (e.g.
  * "recently_added"), falling back to the route pattern's last segment.
  */
 private fun resolveType(raw: String?): HomeSectionType {

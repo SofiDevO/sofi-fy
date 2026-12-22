@@ -90,7 +90,7 @@ fun MusicApp(
     openPlayerOnStart: Boolean = false,
     onOpenPlayerConsumed: () -> Unit = {},
 ) {
-    // P0-8: first screen is always Home. When no providers are configured,
+    // First screen is always Home. When no providers are configured,
     // Home shows an "Add music +" button that opens AddMusicScreen.
     val startDestination = remember { Routes.HOME }
     val navController = rememberNavController()
@@ -129,7 +129,7 @@ fun MusicApp(
     val onAuthScreen = currentDestination?.hierarchy?.any { it.route == Routes.AUTH } == true
     val onNowPlaying = currentDestination?.route == Routes.NOW_PLAYING
 
-    // P0-22: only show the mini player when there's an active playback session
+    // Only show the mini player when there's an active playback session
     // (media items loaded), not just a stale nowPlaying reference.
     val hasActivePlayback = nowPlaying != null && queueSize.isNotEmpty()
 
@@ -362,7 +362,7 @@ fun MusicApp(
                     )
                 }
 
-                // V1.1-4: open-source licenses of every dependency.
+                // Open-source licenses of every dependency.
                 composable(Routes.LICENSES) {
                     LicensesScreen(onBack = { navController.popBackStack() })
                 }

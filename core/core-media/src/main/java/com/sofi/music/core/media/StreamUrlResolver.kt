@@ -10,7 +10,7 @@ import com.sofi.music.core.model.PlayableTrack
 interface StreamUrlResolver {
     /**
      * [positionMs] is the DataSpec position on a fresh open (0 on first play,
-     * >0 when ExoPlayer reopens after a seek). Used by P1-19 `transcodeOffset`.
+     * >0 when ExoPlayer reopens after a seek). Used by `transcodeOffset`.
      */
     suspend fun resolve(songId: String, positionMs: Long = 0): Resolution
 }
@@ -24,10 +24,10 @@ interface PlaybackStatsSink {
     /** A track advanced away or ended: count + scrobble it. */
     suspend fun onTrackPlayed(songId: String)
 
-    /** P1-17: the queue was consumed; append radio if autoplay is on. */
+    /** The queue was consumed; append radio if autoplay is on. */
     suspend fun onQueueEnded(lastTrackId: String)
 
-    /** P0-76: live session reporting (server "Now Playing" + resume position). */
+    /** Live session reporting (server "Now Playing" + resume position). */
     suspend fun onPlaybackStart(songId: String, playSessionId: String)
 
     suspend fun onPlaybackProgress(
@@ -41,7 +41,7 @@ interface PlaybackStatsSink {
 }
 
 /**
- * P1-16: mirror the playback session to the connected server so another
+ * Mirror the playback session to the connected server so another
  * device can continue. Implemented in core-providers; injected as a Lazy so
  * core-media stays independent of provider implementations. Every call MUST
  * be best-effort (network failure never affects playback).

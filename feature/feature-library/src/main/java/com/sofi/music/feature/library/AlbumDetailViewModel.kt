@@ -53,7 +53,7 @@ class AlbumDetailViewModel @Inject constructor(
         .map { it?.second ?: emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P1-14: other albums from the same artist (for "More from artist"). */
+    /** Other albums from the same artist (for "More from artist"). */
     val moreAlbums: StateFlow<List<Album>> = repository
         .observeAlbumWithSongs(albumId)
         .map { pair ->
@@ -63,7 +63,7 @@ class AlbumDetailViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P0-31: current track from the player, used for the active-row indicator. */
+    /** Current track from the player, used for the active-row indicator. */
     val nowPlaying: StateFlow<PlayableTrack?> = controller.nowPlaying
     val downloadInfos = downloads.downloadInfos
 
@@ -111,7 +111,7 @@ class AlbumDetailViewModel @Inject constructor(
     }
 
     /**
-     * P0-67: suggested albums from OTHER artists sharing this album's genre.
+     * Suggested albums from OTHER artists sharing this album's genre.
      * Hidden when the album has no genre or nothing else matches.
      */
     val suggestedAlbums: StateFlow<List<Album>> = combine(
@@ -130,7 +130,7 @@ class AlbumDetailViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             var lastCover: String? = null
-            // P0-28: fetch the overview at most once when the cache is empty.
+            // Fetch the overview at most once when the cache is empty.
             var descriptionRequested = false
             repository.observeAlbumWithSongs(albumId).collect { pair ->
                 _state.value = AlbumDetailState(album = pair?.first)
@@ -165,7 +165,7 @@ class AlbumDetailViewModel @Inject constructor(
         )
     }
 
-    /** P1-14: shuffle the album (random start + shuffle mode on). */
+    /** Shuffle the album (random start + shuffle mode on). */
     fun shufflePlay() {
         val songs = songs.value
         if (songs.isEmpty()) return
@@ -178,7 +178,7 @@ class AlbumDetailViewModel @Inject constructor(
         controller.setShuffleEnabled(true)
     }
 
-    /** P1-14: play a single song (from the track action sheet). */
+    /** Play a single song (from the track action sheet). */
     fun playSong(song: Song) {
         controller.loadMedia(
             tracks = listOf(song.toPlayable()),
@@ -187,13 +187,13 @@ class AlbumDetailViewModel @Inject constructor(
         )
     }
 
-    /** P1-14: append a song to the current queue. */
+    /** Append a song to the current queue. */
     fun addToQueue(song: Song) {
         controller.addToQueue(listOf(song.toPlayable()))
     }
 
     /**
-     * P1-17: radio seeded by a track (song menu) or by this album
+     * Radio seeded by a track (song menu) or by this album
      * (cover menu). True = queue replaced.
      */
     suspend fun startSongRadio(song: Song): Boolean =
@@ -204,7 +204,7 @@ class AlbumDetailViewModel @Inject constructor(
     suspend fun startAlbumRadio(): Boolean =
         repository.startRadio(com.sofi.music.provider.api.RadioSeed.Album(albumId)) >= 0
 
-    /** P0-65: append every track of this album to the current queue. */
+    /** Append every track of this album to the current queue. */
     fun addAlbumToQueue() {
         viewModelScope.launch {
             val tracks = repository.observeAlbumWithSongs(albumId).first()?.second.orEmpty()
@@ -230,7 +230,7 @@ class AlbumDetailViewModel @Inject constructor(
         viewModelScope.launch { repository.setAlbumRating(albumId, rating) }
     }
 
-    // ---------- P0-27: playlists from action sheets ----------
+    // ---------- playlists from action sheets ----------
 
     val playlists: StateFlow<List<com.sofi.music.core.model.Playlist>> =
         playlistRepository.observePlaylists(respectOffline = false)
@@ -246,7 +246,7 @@ class AlbumDetailViewModel @Inject constructor(
         }
     }
 
-    /** P0-27: add EVERY track of this album to an existing playlist. */
+    /** Add EVERY track of this album to an existing playlist. */
     fun addAlbumToPlaylist(playlistId: String, targetAlbumId: String = albumId) {
         viewModelScope.launch {
             val tracks = repository.observeAlbumWithSongs(targetAlbumId, respectOffline = false).first()?.second.orEmpty()
@@ -256,7 +256,7 @@ class AlbumDetailViewModel @Inject constructor(
         }
     }
 
-    /** P0-27: create a new playlist containing all tracks of this album. */
+    /** Create a new playlist containing all tracks of this album. */
     fun createPlaylistWithAlbum(name: String, targetAlbumId: String = albumId) {
         viewModelScope.launch {
             playlistRepository.createPlaylistWithAlbum(name, targetAlbumId)

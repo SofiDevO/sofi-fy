@@ -10,6 +10,7 @@ import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.LyricLine
 import com.sofi.music.core.model.LyricsSource
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.StreamQuality
@@ -62,7 +63,7 @@ class JellyfinProvider(
     override suspend fun validateConnection(): Result<Boolean> =
         resultOf { client.hasAuth && runCatching { client.getAlbums(limit = 1) }.isSuccess }
 
-    // ---- P1-20: administration (Jellyfin has no public share links) ----
+    // ---- administration (Jellyfin has no public share links) ----
 
     override suspend fun getServerInfo(): Result<ServerInfo> = resultOf {
         val info = client.publicInfo()
@@ -147,7 +148,7 @@ class JellyfinProvider(
     override suspend fun createPlaylist(name: String): Result<Playlist> = resultOf {
         val id = client.createPlaylist(name, emptyList())
         Playlist(
-            id = "JELLYFIN_$id",
+            id = ProviderIds.of(ProviderType.JELLYFIN, id),
             providerId = providerId,
             name = name,
             description = null,
@@ -177,20 +178,25 @@ class JellyfinProvider(
     }
 
     /**
-     * P1-16: Jellyfin has no server play queue; its continuity primitive is the
+     * Jellyfin has no server play queue; its continuity primitive is the
      * resume position in `UserData.PlaybackPositionTicks` (100 ns per tick).
-     * `saveBookmark` is already handled live by /Sessions/Playing/Progress (P0-76).
+     * `saveBookmark` is already handled live by /Sessions/Playing/Progress.
      */
     override suspend fun getBookmarks(): Result<List<Bookmark>> = resultOf {
         client.getResumeItems().mapNotNull { item ->
             item.UserData?.PlaybackPositionTicks
                 ?.takeIf { it > 0L }
-                ?.let { Bookmark(songId = "JELLYFIN_${item.Id}", positionMs = it / 10_000L) }
+                ?.let {
+                    Bookmark(
+                        songId = ProviderIds.of(ProviderType.JELLYFIN, item.Id),
+                        positionMs = it / 10_000L,
+                    )
+                }
         }
     }
 
     /**
-     * P1-17: InstantMix per seed type. Genre mixes address by name
+     * InstantMix per seed type. Genre mixes address by name
      * (`/MusicGenres/{name}/InstantMix`); everything else by remote id.
      * Empty (no mix / server without support) → repo falls back to local mix.
      */
@@ -204,7 +210,7 @@ class JellyfinProvider(
         client.getInstantMix(path, limit).map { it.toSong(providerId, client) }
     }
 
-    // ---- P1-18: server-driven lists ----
+    // ---- server-driven lists ----
 
     override suspend fun getAlbumsSorted(
         sort: MusicProvider.AlbumSort,
@@ -235,7 +241,7 @@ class JellyfinProvider(
         }
 
     /**
-     * P0-76: single counting path — natural completion → here → `markPlayed`.
+     * Single counting path — natural completion → here → `markPlayed`.
      * Session Start/Progress/Stopped (dashboard + resume) are reported live by
      * the playback service; Stopped is never sent on natural completion so the
      * play count can't double.
@@ -266,7 +272,7 @@ class JellyfinProvider(
 
     /**
      * Jellyfin's public API only exposes a boolean "like" (favorites), not a
-     * numeric user rating. Stars stay local for Jellyfin (documented in UC-11);
+     * numeric user rating. Stars stay local for Jellyfin;
      * silently posting to a non-existent endpoint would be worse.
      */
     override suspend fun setRating(id: String, rating: Int): Result<Unit> =
@@ -307,7 +313,7 @@ class JellyfinProvider(
     override suspend fun getStreamUrl(songId: String): Result<String> =
         resultOf { client.streamUrl(remoteId(songId)) }
 
-    /** P1-21: streaming quality; downloads keep their own format. */
+    /** Streaming quality; downloads keep their own format. */
     override suspend fun getStreamUrl(songId: String, quality: StreamQuality): Result<String> =
         resultOf { client.streamUrl(remoteId(songId), quality.maxBitRateKbps) }
 
@@ -318,7 +324,7 @@ class JellyfinProvider(
         quality: StreamQuality,
     ): Result<String> = getStreamUrl(songId, quality)
 
-    /** P1-21: technical sheet from PlaybackInfo + item tags/backdrops. */
+    /** Technical sheet from PlaybackInfo + item tags/backdrops. */
     override suspend fun getAudioMetadata(songId: String): Result<AudioMetadata> = resultOf {
         val id = remoteId(songId)
         val item = client.getItem(id)
@@ -347,7 +353,7 @@ class JellyfinProvider(
         )
     }
 
-    /** P1-21: full-bleed banner for artist/album pages. */
+    /** Full-bleed banner for artist/album pages. */
     override suspend fun getBackdropUrl(itemId: String): Result<String?> = resultOf {
         val id = remoteId(itemId)
         client.getItem(id)?.backdropImageTags?.firstOrNull()?.let { tag ->
@@ -355,7 +361,7 @@ class JellyfinProvider(
         }
     }
 
-    /** P1-21: artist/album theme, playable through the normal queue. */
+    /** Artist/album theme, playable through the normal queue. */
     override suspend fun getThemeSong(itemId: String): Result<Song?> = resultOf {
         val id = remoteId(itemId)
         client.themeSongs(id)
@@ -399,13 +405,15 @@ class JellyfinProvider(
     // ---- Mappers ----
 
     private fun JellyfinItem.toSong(providerId: String, client: JellyfinClient) = Song(
-        id = "JELLYFIN_$Id",
+        id = ProviderIds.of(ProviderType.JELLYFIN, Id),
         providerId = providerId,
         title = Name,
         artist = Artist ?: ArtistItems?.firstOrNull()?.Name ?: AlbumArtist ?: "",
-        artistId = ArtistItems?.firstOrNull()?.let { "JELLYFIN_${it.Id}" },
+        artistId = ArtistItems?.firstOrNull()?.let {
+            ProviderIds.of(ProviderType.JELLYFIN, it.Id)
+        },
         album = Album ?: "",
-        albumId = AlbumId?.let { "JELLYFIN_$it" },
+        albumId = AlbumId?.let { ProviderIds.of(ProviderType.JELLYFIN, it) },
         trackNumber = IndexNumber,
         discNumber = ParentIndexNumber,
         duration = (RunTimeTicks ?: 0) / TICKS_PER_MILLI,
@@ -425,17 +433,19 @@ class JellyfinProvider(
     )
 
     private fun JellyfinItem.toAlbum(providerId: String, client: JellyfinClient) = Album(
-        id = "JELLYFIN_$Id",
+        id = ProviderIds.of(ProviderType.JELLYFIN, Id),
         providerId = providerId,
         name = Name,
         artist = Artist ?: ArtistItems?.firstOrNull()?.Name ?: "",
-        artistId = ArtistItems?.firstOrNull()?.let { "JELLYFIN_${it.Id}" },
+        artistId = ArtistItems?.firstOrNull()?.let {
+            ProviderIds.of(ProviderType.JELLYFIN, it.Id)
+        },
         songCount = ChildCount ?: 0,
         duration = (RunTimeTicks ?: 0) / TICKS_PER_MILLI,
         year = ProductionYear,
         genre = Genres?.firstOrNull(),
         coverArtUrl = client.imageUrl(Id, imageTags?.get("Primary")),
-        description = Overview, // P0-28
+        description = Overview, //
         isFavorite = UserData?.IsFavorite == true,
         rating = UserData?.Rating?.div(2.0)?.roundToInt()?.takeIf { it in 1..5 },
         dateAdded = DateCreated.toInstantOrNull(),
@@ -443,12 +453,12 @@ class JellyfinProvider(
     )
 
     private fun JellyfinItem.toArtist(providerId: String, client: JellyfinClient) = Artist(
-        id = "JELLYFIN_$Id",
+        id = ProviderIds.of(ProviderType.JELLYFIN, Id),
         providerId = providerId,
         name = Name,
         albumCount = ChildCount ?: 0,
         songCount = 0,
-        // V1.1-1: Jellyfin exposes the artist bio as Overview, like albums.
+        // Jellyfin exposes the artist bio as Overview, like albums.
         biography = Overview?.takeIf { it.isNotBlank() },
         imageUrl = client.imageUrl(Id, imageTags?.get("Primary")),
         coverArtUrl = client.imageUrl(Id, imageTags?.get("Primary")),
@@ -457,7 +467,7 @@ class JellyfinProvider(
     )
 
     private fun JellyfinItem.toPlaylist(providerId: String, client: JellyfinClient) = Playlist(
-        id = "JELLYFIN_$Id",
+        id = ProviderIds.of(ProviderType.JELLYFIN, Id),
         providerId = providerId,
         name = Name,
         description = Overview,
@@ -469,7 +479,7 @@ class JellyfinProvider(
         syncState = SyncState.SYNCED,
     )
 
-    private fun remoteId(id: String): String = id.removePrefix("JELLYFIN_")
+    private fun remoteId(id: String): String = ProviderIds.remote(id, ProviderType.JELLYFIN)
 
     companion object {
         private const val TICKS_PER_MILLI = 10_000L

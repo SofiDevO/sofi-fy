@@ -60,7 +60,7 @@ import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Song
 
 /**
- * P0-21 fix: dedicated genre page. The mobile equivalent of `/generos/rock`:
+ * Fix: dedicated genre page. The mobile equivalent of `/generos/rock`:
  * a route that lists the songs that belong to the selected genre.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -85,7 +85,7 @@ fun GenreDetailScreen(
     var createSongTarget by remember { mutableStateOf<Song?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
-    // P1-17: radio failure notice (queue is only replaced on success).
+    // Radio failure notice (queue is only replaced on success).
     var radioFailed by remember { mutableStateOf(false) }
     val radioScope = rememberCoroutineScope()
 
@@ -112,7 +112,7 @@ fun GenreDetailScreen(
                     }
                 },
                 actions = {
-                    // P1-17: radio seeded by this genre.
+                    // Radio seeded by this genre.
                     IconButton(onClick = {
                         radioScope.launch {
                             if (!viewModel.startGenreRadio()) radioFailed = true
@@ -156,7 +156,7 @@ fun GenreDetailScreen(
                 )
             }
             itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
-                // P0-31: highlight the row of the track that is currently playing.
+                // Highlight the row of the track that is currently playing.
                 val isCurrentTrack = nowPlaying?.trackId == song.id
                 Row(
                     modifier = Modifier
@@ -170,7 +170,7 @@ fun GenreDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (isCurrentTrack) {
-                        // P0-31: Symfonium-style animated equalizer bars instead of the static number.
+                        // Symfonium-style animated equalizer bars instead of the static number.
                         EqualizerBars(
                             modifier = Modifier,
                             barCount = 3,
@@ -218,7 +218,7 @@ fun GenreDetailScreen(
         }
     }
 
-    // ---- Song context menu (P0-27: Descargar + Agregar a playlist) ----
+    // ---- Song context menu (Descargar + Agregar a playlist) ----
     actionSong?.let { song ->
         ActionSheet(
             visible = true,
@@ -236,7 +236,7 @@ fun GenreDetailScreen(
                     actionSong = null
                 },
                 SheetAction("Descargar", Icons.Default.Download) { onDownloadSong(song.id) },
-                // P1-17: radio seeded by this track.
+                // Radio seeded by this track.
                 SheetAction("Iniciar radio", Icons.Default.Radio) {
                     actionSong = null
                     radioScope.launch {
@@ -282,7 +282,7 @@ fun GenreDetailScreen(
         )
     }
 
-    // ---- P1-17: genre radio (top bar action + failure notice) ----
+    // ---- genre radio (top bar action + failure notice) ----
     if (radioFailed) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { radioFailed = false },

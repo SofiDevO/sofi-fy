@@ -49,7 +49,7 @@ interface PlaybackController {
     fun seekToNext()
     fun seekToPrevious()
 
-    /** P0-20: always change track (for swipe gestures). Never restarts current. */
+    /** Always change track (for swipe gestures). Never restarts current. */
     fun nextTrack()
     fun previousTrack()
     fun seekToTimelineIndex(index: Int)
@@ -59,7 +59,7 @@ interface PlaybackController {
     fun cycleRepeatMode()
 
     /**
-     * P0-44: publishes the current artwork accent (ARGB) for the media
+     * Publishes the current artwork accent (ARGB) for the media
      * notification. Optional for non-PlayerHolder implementations.
      */
     fun setAccentArgb(argb: Int?) {}

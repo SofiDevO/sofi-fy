@@ -60,7 +60,7 @@ interface DownloadDao {
     @Query("UPDATE downloads SET kind = 'PERMANENT' WHERE songId = :songId")
     suspend fun promoteToPermanent(songId: String)
 
-    // ---------- Fase C: offline mode ----------
+    // ---------- offline mode ----------
 
     /** Every COMPLETED copy (permanent or smart cache) is playable offline. */
     @Query("SELECT songId FROM downloads WHERE status = 'COMPLETED'")

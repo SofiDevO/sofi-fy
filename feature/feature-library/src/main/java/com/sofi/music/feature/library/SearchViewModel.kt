@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * P0-59: global search with persisted recents, loading/empty states and
+ * Global search with persisted recents, loading/empty states and
  * playlist matching. Tapping a row saves the query to recents and plays (songs)
  * or navigates (albums/artists/playlists) via the queue-as-list pattern.
  */

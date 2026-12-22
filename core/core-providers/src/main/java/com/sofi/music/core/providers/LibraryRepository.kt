@@ -1,12 +1,10 @@
 package com.sofi.music.core.providers
 
 import com.sofi.music.core.common.Result
+import com.sofi.music.core.common.stripHtmlTags
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.database.dao.LibraryDao
 import com.sofi.music.core.database.dao.PlaylistDao
-import com.sofi.music.core.database.entity.AlbumEntity
-import com.sofi.music.core.database.entity.ArtistEntity
-import com.sofi.music.core.database.entity.SongEntity
 import com.sofi.music.core.database.mapper.remotePart
 import com.sofi.music.core.database.mapper.toDomain
 import com.sofi.music.core.database.mapper.toEntity
@@ -18,6 +16,7 @@ import com.sofi.music.core.model.MergeIdentity
 import com.sofi.music.core.model.PlaybackSource
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.model.Provider
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SortOption
@@ -44,21 +43,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * P0-39: providers (Subsonic getAlbumInfo2 / Jellyfin Overview) may return the
- * album notes with HTML markup. Strip tags, turn <br> into line breaks and decode
- * the basic entities so the UI never shows raw markup like `<i></i>`.
- */
-fun String.stripHtmlTags(): String =
-    replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
-        .replace(Regex("<[^>]*>"), "")
-        .replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .trim()
-
-/**
  * Cache-first repository for the music library.
  *
  * Reads come from Room (instant + offline, database-first like Symfonium).
@@ -76,7 +60,7 @@ class LibraryRepository @Inject constructor(
     private val offlineMode: OfflineModeManager,
 ) {
 
-    // ---------- Fase C: offline filter ----------
+    // ---------- offline filter ----------
 
     /**
      * Keeps a list untouched while online; when the offline snapshot is
@@ -91,128 +75,8 @@ class LibraryRepository @Inject constructor(
         // The merge/grouping happens upstream of the UI collector (Main).
         .flowOn(Dispatchers.Default)
 
-    // ---------- Visual merge (same item on several providers) ----------
-    //
+    // Visual merge (same item on several providers) lives in [LibraryMerge].
     // Every copy stays in Room; the UI receives ONE entry per logical item.
-    // copyIds keeps the other copies reachable for actions (favorites,
-    // playlist targeting) without exposing them as duplicate rows.
-
-    /**
-     * Groups by mergeKey and, for songs, splits by duration so a studio and a
-     * live version with the same title never collapse into one row.
-     */
-    private fun <T> clusterByDuration(items: List<T>, duration: (T) -> Long): List<List<T>> {
-        val clusters = mutableListOf<MutableList<T>>()
-        items.sortedBy(duration).forEach { item ->
-            val itemDuration = duration(item)
-            val target = clusters.firstOrNull { cluster ->
-                cluster.all { MergeIdentity.durationCompatible(duration(it), itemDuration) }
-            }
-            if (target != null) target += item else clusters += mutableListOf(item)
-        }
-        return clusters
-    }
-
-    private fun mergeSongs(entities: List<SongEntity>): List<Song> =
-        mergeDomainSongs(entities.map { it.toDomain() })
-
-    /** Same merge over already-mapped songs (search mixes local + server). */
-    private fun mergeDomainSongs(songs: List<Song>): List<Song> =
-        songs.groupBy { MergeIdentity.songKey(it.title, it.artist) }
-            .flatMap { (_, group) -> clusterByDuration(group) { it.duration } }
-            .map { cluster ->
-                val representative = cluster.maxByOrNull { songScore(it) } ?: cluster.first()
-                val allIds = cluster.flatMap { listOf(it.id) + it.copyIds }
-                representative.copy(
-                    copyIds = allIds.filter { it != representative.id }.distinct(),
-                )
-            }
-
-    private fun songScore(song: Song): Int =
-        (if (!song.coverArtUrl.isNullOrBlank()) 4 else 0) +
-            (if (song.artistId != null) 2 else 0) +
-            (if (song.providerId == ProviderType.LOCAL.name) 0 else 1) +
-            minOf(song.playCount, 5)
-
-    private fun mergeDomainAlbums(albums: List<Album>): List<Album> =
-        albums.groupBy { MergeIdentity.albumKey(it.name, it.artist) }
-            .values.flatMap { group -> clusterAcrossProviders(group) { it.providerId } }
-            .map { group ->
-                val representative = group.maxByOrNull {
-                    (if (!it.coverArtUrl.isNullOrBlank()) 4 else 0) +
-                        (if (it.artistId != null) 2 else 0) +
-                        minOf(it.songCount, 5)
-                } ?: group.first()
-                val allIds = group.flatMap { listOf(it.id) + it.copyIds }
-                representative.copy(copyIds = allIds.filter { it != representative.id }.distinct())
-            }
-
-    private fun mergeDomainArtists(artists: List<Artist>): List<Artist> =
-        artists.groupBy { MergeIdentity.artistKey(it.name) }.values.map { group ->
-            val representative = group.maxByOrNull {
-                (if (!it.coverArtUrl.isNullOrBlank() || !it.imageUrl.isNullOrBlank()) 4 else 0) +
-                    minOf(it.songCount, 5)
-            } ?: group.first()
-            val allIds = group.flatMap { listOf(it.id) + it.copyIds }
-            representative.copy(copyIds = allIds.filter { it != representative.id }.distinct())
-        }
-
-    private fun mergeAlbums(entities: List<AlbumEntity>): List<Album> =
-        entities.groupBy { it.mergeKey.ifBlank { it.id } }
-            .values.flatMap { group -> clusterAcrossProviders(group) { it.providerId } }
-            .map { group ->
-                val representative = group.maxByOrNull { albumScore(it) } ?: group.first()
-                representative.toDomain().copy(
-                    copyIds = group.map { it.id }.filter { it != representative.id },
-                )
-            }
-
-    /**
-     * Splits items sharing a merge key so no cluster holds two copies from the
-     * same provider. A provider's own catalog is authoritative: if a server
-     * lists an album and its special edition separately, they must stay apart.
-     * Only copies from different providers are merged.
-     */
-    private fun <T> clusterAcrossProviders(items: List<T>, provider: (T) -> String): List<List<T>> {
-        val clusters = mutableListOf<MutableList<T>>()
-        items.forEach { item ->
-            val target = clusters.firstOrNull { cluster ->
-                cluster.none { provider(it) == provider(item) }
-            }
-            if (target != null) target += item else clusters += mutableListOf(item)
-        }
-        return clusters
-    }
-
-    /**
-     * Copies that belong to the same visual album as [albumId]: the merge
-     * cluster that contains it. Same-provider albums sharing a merge key (an
-     * album and its special edition) are excluded; cross-provider copies of
-     * the same album are still included.
-     */
-    private fun albumCluster(allCopies: List<AlbumEntity>, albumId: String): List<AlbumEntity> =
-        clusterAcrossProviders(allCopies) { it.providerId }
-            .firstOrNull { cluster -> cluster.any { it.id == albumId } }
-            ?: allCopies.filter { it.id == albumId }
-
-    private fun albumScore(album: AlbumEntity): Int =
-        (if (!album.coverArtUrl.isNullOrBlank()) 4 else 0) +
-            (if (album.artistId != null) 2 else 0) +
-            (if (album.providerId == ProviderType.LOCAL.name) 0 else 1) +
-            minOf(album.songCount, 5)
-
-    private fun mergeArtists(entities: List<ArtistEntity>): List<Artist> =
-        entities.groupBy { it.mergeKey.ifBlank { it.id } }.values.map { group ->
-            val representative = group.maxByOrNull { artistScore(it) } ?: group.first()
-            representative.toDomain().copy(
-                copyIds = group.map { it.id }.filter { it != representative.id },
-            )
-        }
-
-    private fun artistScore(artist: ArtistEntity): Int =
-        (if (!artist.coverArtUrl.isNullOrBlank() || !artist.imageUrl.isNullOrBlank()) 4 else 0) +
-            (if (artist.providerId == ProviderType.LOCAL.name) 0 else 1) +
-            minOf(artist.songCount, 5)
 
     /**
      * Every stored copy of [songId] (same recording on other providers).
@@ -238,14 +102,14 @@ class LibraryRepository @Inject constructor(
         } else {
             dao.observeAlbumsSortedDesc(providerId, sort.name)
         }
-        return flow.map { mergeAlbums(it) }
+        return flow.map { LibraryMerge.mergeAlbums(it) }
             .filterOffline { album, snap ->
                 album.id in snap.albumIds || album.copyIds.any { it in snap.albumIds }
             }
     }
 
     fun observeArtists(providerId: String? = null): Flow<List<Artist>> =
-        dao.observeArtistsFiltered(providerId).map { mergeArtists(it) }
+        dao.observeArtistsFiltered(providerId).map { LibraryMerge.mergeArtists(it) }
             .filterOffline { artist, snap ->
                 artist.id in snap.artistIds || artist.copyIds.any { it in snap.artistIds }
             }
@@ -256,7 +120,7 @@ class LibraryRepository @Inject constructor(
         respectOffline: Boolean = true,
     ): Flow<List<Song>> {
         val flow = dao.observeSongsFiltered(providerId, genre)
-            .map { mergeSongs(it) }
+            .map { LibraryMerge.mergeSongs(it) }
             .flowOn(Dispatchers.Default)
         return if (respectOffline) {
             flow.filterOffline { song, snap ->
@@ -265,7 +129,7 @@ class LibraryRepository @Inject constructor(
         } else flow
     }
 
-    // ---------- P0-28: on-demand album overview ----------
+    // ---------- on-demand album overview ----------
 
     /**
      * Fetches the album notes from its provider (Subsonic getAlbumInfo2 /
@@ -273,7 +137,7 @@ class LibraryRepository @Inject constructor(
      */
     suspend fun refreshAlbumDescription(albumId: String): String? = withContext(Dispatchers.IO) {
         val entity = dao.getAlbum(albumId) ?: return@withContext null
-        // P0-39: sanitize cached entries too (they may hold raw HTML from before).
+        // Sanitize cached entries too (they may hold raw HTML from before).
         val cached = entity.description
         if (!cached.isNullOrBlank()) return@withContext cached.stripHtmlTags()
         val provider = providerManager.instanceFor(entity.providerId) ?: return@withContext null
@@ -306,10 +170,10 @@ class LibraryRepository @Inject constructor(
             } else {
                 dao.observeAlbumCopies(entity.mergeKey.ifBlank { entity.id })
                     .flatMapLatest { copies ->
-                        val cluster = albumCluster(copies.ifEmpty { listOf(entity) }, entity.id)
+                        val cluster = LibraryMerge.albumCluster(copies.ifEmpty { listOf(entity) }, entity.id)
                         dao.observeSongsOfAlbums(cluster.map { it.id }).map { songs ->
-                            val mergedSongs = mergeSongs(songs)
-                            val mergedAlbum = mergeAlbums(cluster).firstOrNull()
+                            val mergedSongs = LibraryMerge.mergeSongs(songs)
+                            val mergedAlbum = LibraryMerge.mergeAlbums(cluster).firstOrNull()
                                 ?: entity.toDomain()
                             mergedAlbum.copy(songs = mergedSongs) to mergedSongs
                         }
@@ -344,13 +208,13 @@ class LibraryRepository @Inject constructor(
                     .map { it.id }
                     .ifEmpty { listOf(artist.id) }
             }
-            dao.observeAlbumsOfArtists(artistIds).map { mergeAlbums(it) }
+            dao.observeAlbumsOfArtists(artistIds).map { LibraryMerge.mergeAlbums(it) }
         }
             .filterOffline { album, snap ->
                 album.id in snap.albumIds || album.copyIds.any { it in snap.albumIds }
             }
 
-    /** P0-56: all songs across the artist's albums, ordered by album then track. */
+    /** All songs across the artist's albums, ordered by album then track. */
     fun observeAlbumsOfArtistSongs(artistId: String): Flow<List<Song>> =
         combine(
             observeAlbumsOfArtist(artistId),
@@ -358,62 +222,62 @@ class LibraryRepository @Inject constructor(
         ) { albums, songs ->
             // Include the copies of every merged album, not just the shown one.
             val albumIds = albums.flatMap { listOf(it.id) + it.copyIds }.toSet()
-            mergeSongs(songs.filter { it.albumId in albumIds })
+            LibraryMerge.mergeSongs(songs.filter { it.albumId in albumIds })
         }
             .filterOffline { song, snap ->
                 song.id in snap.songIds || song.copyIds.any { it in snap.songIds }
             }
 
     fun observeFavoriteSongs(): Flow<List<Song>> =
-        dao.observeFavoriteSongs().map { mergeSongs(it) }
+        dao.observeFavoriteSongs().map { LibraryMerge.mergeSongs(it) }
             .filterOffline { song, snap ->
                 song.id in snap.songIds || song.copyIds.any { it in snap.songIds }
             }
 
     fun observeFavoriteAlbums(): Flow<List<Album>> =
-        dao.observeFavoriteAlbums().map { mergeAlbums(it) }
+        dao.observeFavoriteAlbums().map { LibraryMerge.mergeAlbums(it) }
             .filterOffline { album, snap ->
                 album.id in snap.albumIds || album.copyIds.any { it in snap.albumIds }
             }
 
     fun observeFavoriteArtists(): Flow<List<Artist>> =
-        dao.observeFavoriteArtists().map { mergeArtists(it) }
+        dao.observeFavoriteArtists().map { LibraryMerge.mergeArtists(it) }
             .filterOffline { artist, snap ->
                 artist.id in snap.artistIds || artist.copyIds.any { it in snap.artistIds }
             }
 
     fun observeRecentlyAdded(limit: Int = 10): Flow<List<Album>> =
-        dao.observeRecentlyAddedAlbums(limit).map { mergeAlbums(it) }
+        dao.observeRecentlyAddedAlbums(limit).map { LibraryMerge.mergeAlbums(it) }
             .filterOffline { album, snap ->
                 album.id in snap.albumIds || album.copyIds.any { it in snap.albumIds }
             }
 
     fun observeTopSongs(limit: Int = 10): Flow<List<Song>> =
-        dao.observeTopSongs(limit).map { mergeSongs(it) }
+        dao.observeTopSongs(limit).map { LibraryMerge.mergeSongs(it) }
             .filterOffline { song, snap ->
                 song.id in snap.songIds || song.copyIds.any { it in snap.songIds }
             }
 
     fun observeRecentlyPlayed(limit: Int = 10): Flow<List<Song>> =
-        dao.observeRecentlyPlayed(limit).map { mergeSongs(it) }
+        dao.observeRecentlyPlayed(limit).map { LibraryMerge.mergeSongs(it) }
             .filterOffline { song, snap ->
                 song.id in snap.songIds || song.copyIds.any { it in snap.songIds }
             }
 
-    /** P0-58: home "Mejor valoradas" — always from the local rating. */
+    /** Home "Mejor valoradas" — always from the local rating. */
     fun observeTopRatedSongs(minRating: Int = 4): Flow<List<Song>> =
-        dao.observeTopRatedSongs(minRating).map { mergeSongs(it) }
+        dao.observeTopRatedSongs(minRating).map { LibraryMerge.mergeSongs(it) }
             .filterOffline { song, snap ->
                 song.id in snap.songIds || song.copyIds.any { it in snap.songIds }
             }
 
     fun observeTopRatedAlbums(minRating: Int = 4): Flow<List<Album>> =
-        dao.observeTopRatedAlbums(minRating).map { mergeAlbums(it) }
+        dao.observeTopRatedAlbums(minRating).map { LibraryMerge.mergeAlbums(it) }
             .filterOffline { album, snap ->
                 album.id in snap.albumIds || album.copyIds.any { it in snap.albumIds }
             }
 
-    /** P0-57: similar artists from the server (not cached; section hides when empty).
+    /** Similar artists from the server (not cached; section hides when empty).
      * Enriches server results with matching local image/stats when available. */
     suspend fun getSimilarArtists(artistId: String): List<Artist> = withContext(Dispatchers.IO) {
         if (offlineMode.isOfflineNow()) return@withContext emptyList()
@@ -433,7 +297,7 @@ class LibraryRepository @Inject constructor(
         }
     }
 
-    /** V1.1-1: fetch the server biography once and cache it in Room (no-op when present). */
+    /** Fetch the server biography once and cache it in Room (no-op when present). */
     suspend fun refreshArtistBiography(artistId: String): String? = withContext(Dispatchers.IO) {
         val entity = dao.getArtist(artistId) ?: return@withContext null
         if (!entity.biography.isNullOrBlank()) return@withContext entity.biography
@@ -455,11 +319,11 @@ class LibraryRepository @Inject constructor(
         val snap = offlineGate.snapshot.value
         val offline = snap.active || offlineMode.isOfflineNow()
         SearchResult(
-            songs = mergeSongs(dao.searchSongs(query))
+            songs = LibraryMerge.mergeSongs(dao.searchSongs(query))
                 .filter { !offline || it.id in snap.songIds || it.copyIds.any { id -> id in snap.songIds } },
-            albums = mergeAlbums(dao.searchAlbums(query))
+            albums = LibraryMerge.mergeAlbums(dao.searchAlbums(query))
                 .filter { !offline || it.id in snap.albumIds || it.copyIds.any { id -> id in snap.albumIds } },
-            artists = mergeArtists(dao.searchArtists(query))
+            artists = LibraryMerge.mergeArtists(dao.searchArtists(query))
                 .filter { !offline || it.id in snap.artistIds || it.copyIds.any { id -> id in snap.artistIds } },
         )
     }
@@ -472,9 +336,9 @@ class LibraryRepository @Inject constructor(
             (it.search(query) as? Result.Success)?.data
         }
         return SearchResult(
-            songs = mergeDomainSongs(local.songs + servers.flatMap { it.songs }),
-            albums = mergeDomainAlbums(local.albums + servers.flatMap { it.albums }),
-            artists = mergeDomainArtists(local.artists + servers.flatMap { it.artists }),
+            songs = LibraryMerge.mergeDomainSongs(local.songs + servers.flatMap { it.songs }),
+            albums = LibraryMerge.mergeDomainAlbums(local.albums + servers.flatMap { it.albums }),
+            artists = LibraryMerge.mergeDomainArtists(local.artists + servers.flatMap { it.artists }),
         )
     }
 
@@ -484,7 +348,7 @@ class LibraryRepository @Inject constructor(
     private val syncMutex = kotlinx.coroutines.sync.Mutex()
 
     suspend fun syncProvider(provider: Provider): Result<Int> = withContext(Dispatchers.IO) {
-        // Fase C: fail fast offline instead of waiting 30 s for timeouts.
+        // Fail fast offline instead of waiting 30 s for timeouts.
         // The local library lives on the device and must keep syncing offline.
         if (provider.type != ProviderType.LOCAL && offlineMode.isOfflineNow()) {
             return@withContext Result.Error(OfflineException("Sin conexión: no se puede sincronizar"))
@@ -498,7 +362,7 @@ class LibraryRepository @Inject constructor(
         val instance = providerManager.instanceFor(provider.id)
             ?: return@withContext Result.Error(IllegalStateException("Provider not registered"))
 
-        // P1-20: a selected library/folder only applies if THIS server exposes
+        // A selected library/folder only applies if THIS server exposes
         // it — a stale id from another server falls back to the full library.
         val selectedFolder = settings.observeMusicFolderId().first()?.let { folderId ->
             val exposed = (instance.getMusicFolders() as? Result.Success)?.data.orEmpty()
@@ -559,7 +423,7 @@ class LibraryRepository @Inject constructor(
         }
         val mergedArtists = artists.map { fresh ->
             val old = dao.getArtist(fresh.id)?.toDomain()
-            // V1.1-1: preserve the cached biography (the index carries none).
+            // Preserve the cached biography (the index carries none).
             val serverFavorite = fresh.id.remotePart() in favoriteArtists
             if (old != null) fresh.copy(
                 isFavorite = serverFavorite || old.isFavorite,
@@ -645,7 +509,7 @@ class LibraryRepository @Inject constructor(
 
     suspend fun toggleAlbumFavorite(albumId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         val entity = dao.getAlbum(albumId)
-        val copies = entity?.let { e -> albumCluster(dao.getAlbumCopies(e.mergeKey.ifBlank { e.id }), e.id) }
+        val copies = entity?.let { e -> LibraryMerge.albumCluster(dao.getAlbumCopies(e.mergeKey.ifBlank { e.id }), e.id) }
             .orEmpty()
             .ifEmpty { listOfNotNull(entity) }
         copies.forEach { copy ->
@@ -679,7 +543,7 @@ class LibraryRepository @Inject constructor(
 
     suspend fun setAlbumRating(albumId: String, rating: Int?) = withContext(Dispatchers.IO) {
         val entity = dao.getAlbum(albumId)
-        val copies = entity?.let { e -> albumCluster(dao.getAlbumCopies(e.mergeKey.ifBlank { e.id }), e.id) }
+        val copies = entity?.let { e -> LibraryMerge.albumCluster(dao.getAlbumCopies(e.mergeKey.ifBlank { e.id }), e.id) }
             .orEmpty()
             .ifEmpty { listOfNotNull(entity) }
         copies.forEach { copy ->
@@ -697,7 +561,7 @@ class LibraryRepository @Inject constructor(
         instanceForId(songId)?.scrobble(songId)
     }
 
-    /** P0-76: live session reporting (no-ops for providers without support). */
+    /** Live session reporting (no-ops for providers without support). */
     suspend fun reportPlaybackStart(songId: String, playSessionId: String) {
         if (offlineMode.effectiveOffline.value) return
         instanceForId(songId)?.reportPlaybackStart(songId, playSessionId)
@@ -718,7 +582,7 @@ class LibraryRepository @Inject constructor(
         instanceForId(songId)?.reportPlaybackStopped(songId, playSessionId, positionMs)
     }
 
-    // ---------- P1-16: continuity across devices ----------
+    // ---------- continuity across devices ----------
 
     /** Server queue resolved to tracks already cached in Room. */
     data class ServerQueue(
@@ -768,9 +632,9 @@ class LibraryRepository @Inject constructor(
         if (provider.savePlayQueue(snapshot) is Result.Success) lastSavedQueueSignature = signature
     }
 
-    /** Navidrome bookmarks; Jellyfin's resume position is reported by P0-76. */
+    /** Navidrome bookmarks; Jellyfin resume positions come from playback reporting. */
     suspend fun saveServerBookmark(songId: String, positionMs: Long) = withContext(Dispatchers.IO) {
-        if (!songId.startsWith("NAVIDROME_")) return@withContext
+        if (!ProviderIds.belongsTo(songId, ProviderType.NAVIDROME)) return@withContext
         instanceForId(songId)?.saveBookmark(songId, positionMs)
     }
 
@@ -818,7 +682,7 @@ class LibraryRepository @Inject constructor(
         true
     }
 
-    // ---------- P1-17: radio / autoplay ----------
+    // ---------- radio / autoplay ----------
 
     /**
      * Mix seeded by [seed]. Server first (InstantMix / similar / random scoped);
@@ -839,7 +703,7 @@ class LibraryRepository @Inject constructor(
         if (remote.isNotEmpty()) return@withContext remote.filter { it.id != seedId }.take(limit)
 
         // Local fallback: weighted shuffle over the cached library.
-        // Fase C: offline only the downloaded copies are playable.
+        // Offline only the downloaded copies are playable.
         val offlineIds = offlineGate.snapshot.value.songIds
         val all = dao.getAllSongs().map { it.toDomain() }
             .filter { it.id != seedId && (!offline || it.id in offlineIds) }
@@ -876,13 +740,13 @@ class LibraryRepository @Inject constructor(
         return songs.size
     }
 
-    // ---------- P1-18: server-driven lists ----------
+    // ---------- server-driven lists ----------
 
     /** "Populares de {artista}" — server-computed, empty when unsupported. */
     suspend fun getArtistTopSongs(artistId: String, limit: Int = 10): List<Song> =
         withContext(Dispatchers.IO) {
             val provider = instanceForId(artistId) ?: return@withContext emptyList()
-            // v1.1.2: servers may repeat a song in getTopSongs; dupe ids
+            // Servers may repeat a song in getTopSongs; dupe ids
             // crashed the Populares list (duplicate Lazy keys).
             (provider.getTopSongsOfArtist(artistId, limit) as? Result.Success)?.data
                 .orEmpty().distinctBy { it.id }
@@ -928,7 +792,7 @@ class LibraryRepository @Inject constructor(
     suspend fun getStreamUrl(song: Song, positionMs: Long = 0): Result<String> {
         val instance = instanceForId(song.id)
             ?: return Result.Error(IllegalStateException("Provider unavailable"))
-        // P1-21: read at resolve time so a Settings change applies to the very
+        // Read at resolve time so a Settings change applies to the very
         // next track without restarting. Downloads never go through here —
         // they keep their AudioFormat. DataStore.first() suspends, not blocks.
         val quality = settings.observeStreamQuality().first()
@@ -939,28 +803,28 @@ class LibraryRepository @Inject constructor(
         }
     }
 
-    /** P1-21: on-demand technical sheet; empty metadata degrades to a hint. */
+    /** On-demand technical sheet; empty metadata degrades to a hint. */
     suspend fun getAudioMetadata(songId: String): AudioMetadata = withContext(Dispatchers.IO) {
         (instanceForId(songId)?.getAudioMetadata(songId) as? Result.Success)?.data
             ?: AudioMetadata()
     }
 
-    /** P1-21: banner image for an artist/album page (Jellyfin backdrops). */
+    /** Banner image for an artist/album page (Jellyfin backdrops). */
     suspend fun getBackdropUrl(itemId: String): String? = withContext(Dispatchers.IO) {
         (instanceForId(itemId)?.getBackdropUrl(itemId) as? Result.Success)?.data
     }
 
-    /** P1-21: artist/album theme song, if the server exposes one. */
+    /** Artist/album theme song, if the server exposes one. */
     suspend fun getThemeSong(itemId: String): Song? = withContext(Dispatchers.IO) {
         (instanceForId(itemId)?.getThemeSong(itemId) as? Result.Success)?.data
     }
 
-    /** P1-21: libraries/folders exposed by the active server (Library landing). */
+    /** Libraries/folders exposed by the active server (Library landing). */
     suspend fun getMusicFolders(): List<MusicFolder> = withContext(Dispatchers.IO) {
         (activeServerProvider()?.getMusicFolders() as? Result.Success)?.data.orEmpty()
     }
 
-    /** P1-19: capabilities of the first active server (Settings display). */
+    /** Capabilities of the first active server (Settings display). */
     suspend fun serverCapabilities(): ServerCapabilities =
         activeServerProvider()?.capabilities() ?: ServerCapabilities()
 
@@ -978,11 +842,7 @@ class LibraryRepository @Inject constructor(
             ?: dao.getAlbum(id)?.providerId
             ?: dao.getArtist(id)?.providerId
         registered.firstOrNull { it.provider.id == ownerId }?.let { return it.instance }
-        val type = when {
-            id.startsWith("NAVIDROME_") -> ProviderType.NAVIDROME
-            id.startsWith("JELLYFIN_") -> ProviderType.JELLYFIN
-            else -> ProviderType.LOCAL
-        }
+        val type = ProviderIds.typeOf(id) ?: ProviderType.LOCAL
         return registered.firstOrNull { it.provider.type == type }?.instance
     }
 

@@ -14,6 +14,7 @@ import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.LyricsSource
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.SyncState
@@ -128,8 +129,8 @@ class LocalProvider @Inject constructor(
         scannedSongs().groupBy { it.albumId }.map { (albumId, group) ->
             val first = group.first()
             Album(
-                id = albumId ?: "LOCAL_singles",
-                providerId = PROVIDER_ID,
+                id = albumId ?: ProviderIds.of(ProviderType.LOCAL, "singles"),
+                providerId = ProviderIds.LOCAL_PROVIDER_ID,
                 name = first.album,
                 artist = first.artist,
                 artistId = first.artistId,
@@ -151,7 +152,7 @@ class LocalProvider @Inject constructor(
         scannedSongs().groupBy { it.artist }.map { (artistName, group) ->
             Artist(
                 id = artistId(artistName),
-                providerId = PROVIDER_ID,
+                providerId = ProviderIds.LOCAL_PROVIDER_ID,
                 name = artistName,
                 albumCount = group.mapNotNull { it.albumId }.distinct().size,
                 songCount = group.size,
@@ -211,7 +212,7 @@ class LocalProvider @Inject constructor(
         if (songId.startsWith(SAF_PREFIX)) {
             uriOfSafId(songId)?.toString() ?: error("Invalid local song id: $songId")
         } else {
-            val mediaId = songId.removePrefix("LOCAL_").toLongOrNull()
+            val mediaId = ProviderIds.remote(songId, ProviderType.LOCAL).toLongOrNull()
                 ?: error("Invalid local song id: $songId")
             android.content.ContentUris.withAppendedId(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -253,7 +254,7 @@ class LocalProvider @Inject constructor(
             }
             return null
         }
-        val mediaId = songId.removePrefix("LOCAL_").toLongOrNull() ?: return null
+        val mediaId = ProviderIds.remote(songId, ProviderType.LOCAL).toLongOrNull() ?: return null
         context.contentResolver.query(
             android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId),
             arrayOf(MediaStore.Audio.Media.DATA),
@@ -416,7 +417,7 @@ class LocalProvider @Inject constructor(
 
         return Song(
             id = safId(uri),
-            providerId = PROVIDER_ID,
+            providerId = ProviderIds.LOCAL_PROVIDER_ID,
             title = title,
             artist = artist,
             artistId = artistId(artist),
@@ -501,13 +502,13 @@ class LocalProvider @Inject constructor(
                 val artist = cursor.getString(artistCol)
                     .takeUnless { it == "<unknown>" } ?: UNKNOWN_ARTIST
                 songs += Song(
-                    id = "LOCAL_$id",
-                    providerId = PROVIDER_ID,
+                    id = ProviderIds.of(ProviderType.LOCAL, id.toString()),
+                    providerId = ProviderIds.LOCAL_PROVIDER_ID,
                     title = cursor.getString(titleCol),
                     artist = artist,
                     artistId = artistId(artist),
                     album = cursor.getString(albumCol) ?: "",
-                    albumId = "LOCAL_ALBUM_MS_$albumId",
+                    albumId = ProviderIds.of(ProviderType.LOCAL, "ALBUM_MS_$albumId"),
                     trackNumber = if (rawTrack > 1000) rawTrack % 1000 else rawTrack.takeIf { it > 0 },
                     discNumber = if (rawTrack > 1000) rawTrack / 1000 else null,
                     duration = cursor.getLong(durationCol),
@@ -532,10 +533,11 @@ class LocalProvider @Inject constructor(
 
     // ---------- Ids ----------
 
-    private fun artistId(name: String) = "LOCAL_ARTIST_SAF_${stableKey(name)}"
+    private fun artistId(name: String) =
+        ProviderIds.of(ProviderType.LOCAL, "ARTIST_SAF_${stableKey(name)}")
 
     private fun albumId(artist: String, album: String) =
-        "LOCAL_ALBUM_SAF_${stableKey("$artist|$album")}"
+        ProviderIds.of(ProviderType.LOCAL, "ALBUM_SAF_${stableKey("$artist|$album")}")
 
     /** String.hashCode is specified by the JDK contract: stable across restarts. */
     private fun stableKey(value: String): String =
@@ -570,12 +572,10 @@ class LocalProvider @Inject constructor(
     )
 
     companion object {
-        const val PROVIDER_ID = "LOCAL"
-
         private const val PREFS_NAME = "local_library"
         private const val KEY_DIRECTORIES = "directories"
         private const val CACHE_TTL_MS = 15_000L
-        private const val SAF_PREFIX = "LOCAL_SAF_"
+        private val SAF_PREFIX = ProviderIds.prefix(ProviderType.LOCAL) + "SAF_"
         private const val UNKNOWN_ARTIST = "Desconocido"
         private const val UNKNOWN_ALBUM = "Sin álbum"
 

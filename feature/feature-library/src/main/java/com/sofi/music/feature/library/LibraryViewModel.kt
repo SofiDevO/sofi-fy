@@ -43,7 +43,7 @@ enum class LibraryTab {
     ALBUMS, ARTISTS, SONGS, GENRES
 }
 
-/** Top-level categories shown in the minimalist library landing (P1-12). */
+/** Top-level categories shown in the minimalist library landing. */
 enum class LibraryCategory(val label: String) {
     ALBUMS("Álbumes"),
     ARTISTS("Artistas"),
@@ -78,7 +78,7 @@ class LibraryViewModel @Inject constructor(
     providerManager: ProviderManager,
 ) : ViewModel() {
 
-    // P0-53: offline availability for song rows / album covers.
+    // Offline availability for song rows / album covers.
     val downloadStatuses = downloads.downloadStatuses
     val downloadInfos = downloads.downloadInfos
     val downloadedAlbumIds = downloads.downloadedAlbumIds
@@ -100,7 +100,7 @@ class LibraryViewModel @Inject constructor(
     val genres = repository.observeGenres()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P1-21: server-provided libraries (Navidrome folders / Jellyfin views). */
+    /** Server-provided libraries (Navidrome folders / Jellyfin views). */
     private val _folders = MutableStateFlow<List<MusicFolder>>(emptyList())
     val folders: StateFlow<List<MusicFolder>> = _folders.asStateFlow()
 
@@ -156,7 +156,7 @@ class LibraryViewModel @Inject constructor(
         if (uiStateInternal.value.isSyncing) return
         uiStateInternal.update { it.copy(isSyncing = true, message = null) }
         viewModelScope.launch {
-            // P1-21-fix: always clear the spinner, even if syncAll throws or the
+            // fix: always clear the spinner, even if syncAll throws or the
             // coroutine is cancelled while leaving the screen (previously the
             // loader stayed pinned over the songs forever).
             try {
@@ -232,14 +232,14 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.addSongs(playlistId, listOf(songId)) }
     }
 
-    /** P0-13: create a new playlist and add a song to it in one step. */
+    /** Create a new playlist and add a song to it in one step. */
     fun createPlaylistWithSong(name: String, songId: String) {
         viewModelScope.launch {
             playlistRepository.createPlaylistWithSong(name, songId)
         }
     }
 
-    /** P0-27: add every track of an album to an existing playlist. */
+    /** Add every track of an album to an existing playlist. */
     fun addAlbumToPlaylist(playlistId: String, albumId: String) {
         viewModelScope.launch {
             val tracks = repository.observeAlbumWithSongs(albumId).first()?.second.orEmpty()
@@ -247,7 +247,7 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    /** P0-27: create a playlist containing all tracks of an album. */
+    /** Create a playlist containing all tracks of an album. */
     fun createPlaylistWithAlbum(name: String, albumId: String) {
         viewModelScope.launch {
             playlistRepository.createPlaylistWithAlbum(name, albumId)
@@ -256,7 +256,7 @@ class LibraryViewModel @Inject constructor(
 
     fun dismissMessage() = uiStateInternal.update { it.copy(message = null) }
 
-    // ---------- P1-17: radio (never a dead button: empty mix → message) ----------
+    // ---------- radio (never a dead button: empty mix → message) ----------
 
     fun startSongRadio(song: Song) = viewModelScope.launch {
         val count = repository.startRadio(RadioSeed.Song(song.id, song.artist))

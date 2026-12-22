@@ -19,12 +19,12 @@ import com.sofi.music.core.ui.images.CoverBlurTransformation
 /**
  * Album artwork loaded with Coil; rounded per [cornerRadius].
  *
- * P0-11: Subsonic cover-art URLs include a random salt+token when using
+ * Subsonic cover-art URLs include a random salt+token when using
  * password auth, so the URL changes on every call and Coil's cache never
  * hits. We derive a stable cache key from the `id` query parameter so the
  * same artwork is served from disk/memory instantly.
  *
- * Fase B: a downloaded artwork copy under `filesDir/offline_art` is preferred
+ * A downloaded artwork copy under `filesDir/offline_art` is preferred
  * over the remote URL, so covers render without network even if Coil's disk
  * cache was evicted or cleared.
  */
@@ -35,7 +35,7 @@ fun CoverImage(
     modifier: Modifier = Modifier,
     cornerRadius: Int = 12,
     contentScale: ContentScale = ContentScale.Crop,
-    // P0-17: request a size hint so Coil downsamples large images for small views.
+    // Request a size hint so Coil downsamples large images for small views.
     sizeHint: Int = 0,
     /**
      * Blurs the artwork at the bitmap level (works on API < 31, unlike

@@ -3,7 +3,7 @@ package com.sofi.music.provider.api
 import com.sofi.music.core.model.ProviderType
 
 /**
- * P1-20 — server administration data shared by all providers.
+ * Server administration data shared by all providers.
  *
  * Providers that don't expose a concept (e.g. Jellyfin public shares, Local
  * scanning) keep the interface defaults so the UI can hide the action instead

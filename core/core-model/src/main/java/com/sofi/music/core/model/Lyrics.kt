@@ -3,9 +3,9 @@ package com.sofi.music.core.model
 import kotlinx.serialization.Serializable
 
 /**
- * Lyrics for a song (UC-07 / Fase 6). `text` is the plain-text fallback;
+ * Lyrics for a song. `text` is the plain-text fallback;
  * `syncedLines` carries LRC timestamps when the source provided timing.
- * Serializable since v1.1.4 so the Room lyrics cache can store synced lines.
+ * Serializable since so the Room lyrics cache can store synced lines.
  */
 @Serializable
 data class Lyrics(

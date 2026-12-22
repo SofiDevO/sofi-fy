@@ -20,6 +20,7 @@ import com.sofi.music.core.database.mapper.toDomain
 import com.sofi.music.core.database.mapper.toEntity
 import com.sofi.music.core.model.MergeIdentity
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.ProviderIds
 import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.SyncState
 import com.sofi.music.core.model.AudioFormat
@@ -37,7 +38,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Cache-first, optimistic playlist repository (UC-05).
+ * Cache-first, optimistic playlist repository.
  *
  * Every mutation writes Room first and returns immediately; the remote replay
  * is a durable `sync_queue` entry drained by [PlaylistSyncWorker]. Local-only
@@ -59,7 +60,7 @@ class PlaylistRepository @Inject constructor(
     // ---------- Reactive reads ----------
 
     /**
-     * Fase C: offline a playlist is visible when at least one of its songs has
+     * Offline a playlist is visible when at least one of its songs has
      * a completed copy (D4). [respectOffline] = false for management tools.
      */
     fun observePlaylists(respectOffline: Boolean = true): Flow<List<Playlist>> {
@@ -81,7 +82,7 @@ class PlaylistRepository @Inject constructor(
         }
     }
 
-    /** P0-59: local playlist name search (playlists are local-first). */
+    /** Local playlist name search (playlists are local-first). */
     suspend fun searchPlaylists(query: String): List<Playlist> = withContext(Dispatchers.IO) {
         val results = dao.searchPlaylists(query).map { it.toDomain() }
         if (!offlineMode.isOfflineNow()) return@withContext results
@@ -291,7 +292,7 @@ class PlaylistRepository @Inject constructor(
                 }
             }
             val onlyLocal = localOnly || server == null
-            val id = "LOCAL_${UUID.randomUUID()}"
+            val id = ProviderIds.of(ProviderType.LOCAL, UUID.randomUUID().toString())
             val now = System.currentTimeMillis()
             val entity = PlaylistEntity(
                 id = id,

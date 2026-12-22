@@ -76,24 +76,16 @@ fun AuthScreen(
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
 
-    // P0-8: preselect the provider chip when arriving from AddMusicScreen.
+    // Preselect the provider chip when arriving from AddMusicScreen.
     LaunchedEffect(providerType) {
-        if (providerType != null) {
-            val selected = when (providerType) {
-                "NAVIDROME" -> SelectedProvider.NAVIDROME
-                "JELLYFIN" -> SelectedProvider.JELLYFIN
-                "LOCAL" -> SelectedProvider.LOCAL
-                else -> null
-            }
-            selected?.let { viewModel.selectProvider(it) }
-        }
+        SelectedProvider.fromRoute(providerType)?.let(viewModel::selectProvider)
     }
 
     LaunchedEffect(uiState.connectedProvider) {
         if (uiState.connectedProvider != null && !uiState.isImporting) onConnected()
     }
 
-    // P0-5: overlay while importing library after connect.
+    // Overlay while importing library after connect.
     if (uiState.isImporting) {
         Box(
             modifier = Modifier
@@ -390,7 +382,7 @@ private fun ServerCard(uiState: AuthUiState, viewModel: AuthViewModel) {
 }
 
 /**
- * P0-2: keeps a focused field visible above the IME — the scroll container is
+ * Keeps a focused field visible above the IME — the scroll container is
  * resized by [imePadding], and this scrolls the field into the visible area.
  */
 @OptIn(ExperimentalFoundationApi::class)

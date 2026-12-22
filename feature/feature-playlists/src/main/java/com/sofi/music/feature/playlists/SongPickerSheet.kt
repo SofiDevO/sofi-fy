@@ -42,8 +42,8 @@ import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.Song
 
 /**
- * Bottom-sheet song picker for adding songs to a playlist (Fase 6 / roadmap:
- * "picker para Fase 6"). Candidates come from the library cache; songs already
+ * Bottom-sheet song picker for adding songs to a playlist. Candidates come
+ * from the library cache; songs already
  * in the playlist are filtered out. Selection → optimistic `addSongs` → sync.
  */
 @OptIn(ExperimentalMaterial3Api::class)

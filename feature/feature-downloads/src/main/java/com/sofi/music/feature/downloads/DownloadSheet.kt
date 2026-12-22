@@ -37,7 +37,7 @@ import com.sofi.music.core.model.DownloadDestination
 import com.sofi.music.core.model.DownloadKind
 
 /**
- * Download Sheet (UC-04): format picker recommending the default (Opus),
+ * Download Sheet: format picker recommending the default (Opus),
  * kind picker (Permanent vs Smart cache) and destination (Server disabled
  * until the v2 sink exists).
  */

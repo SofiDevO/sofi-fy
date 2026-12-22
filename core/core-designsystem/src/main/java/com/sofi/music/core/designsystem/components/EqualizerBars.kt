@@ -27,9 +27,9 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 
 /**
- * P0-31: Symfonium-style animated equalizer bars used on the currently
+ * Symfonium-style animated equalizer bars used on the currently
  * playing track row (replaces the static track number).
- * V1.1-3: frozen mid-state when animations are disabled.
+ * Frozen mid-state when animations are disabled.
  */
 @Composable
 fun EqualizerBars(
@@ -46,7 +46,7 @@ fun EqualizerBars(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         repeat(barCount) { index ->
-            // V1.1-3: static mid-height bars when animations are off.
+            // Static mid-height bars when animations are off.
             val animatedHeight = if (!animationsEnabled) {
                 maxHeight * (0.55f + index * 0.1f)
             } else {

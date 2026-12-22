@@ -47,11 +47,11 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
-        // Daily LRU maintenance for the smart cache (UC-04).
+        // Daily LRU maintenance for the smart cache.
         downloadRepository.scheduleCacheMaintenance()
-        // Fase B: one-shot backfill of cover art for existing downloads.
+        // One-shot backfill of cover art for existing downloads.
         downloadRepository.scheduleArtworkBackfill()
-        // v1.1.4: warm the lyrics cache for the active song so the sheet opens
+        // Warm the lyrics cache for the active song so the sheet opens
         // from memory/disk instead of waiting for a server round-trip.
         lyricsPrefetcher.start()
         // El proveedor nativo RemoteViews pinta estado, acciones, progreso y
@@ -64,10 +64,7 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
                 WidgetSnapshot(track?.trackId, playing)
             }
                 .distinctUntilChanged()
-                .collect { snapshot ->
-                    android.util.Log.d("SofiWidget", "combine: track=${snapshot.trackId}, playing=${snapshot.playing}")
-                    WidgetRefresher.request(this@MusicApplication)
-                }
+                .collect { WidgetRefresher.request(this@MusicApplication) }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             playerHolder.position
@@ -77,7 +74,7 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
     }
 
     /**
-     * P0-11: custom ImageLoader with generous disk cache for cover art.
+     * Custom ImageLoader with generous disk cache for cover art.
      * Default Coil disk cache is 250MB in cacheDir; we use 500MB and store
      * in filesDir so Android's cache eviction doesn't wipe artwork.
      */

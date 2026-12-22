@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.aboutlibraries)
 }
 
-// V1.1-4: release signing from keystore.properties (gitignored, local only).
+// Release signing from keystore.properties (gitignored, local only).
 // If the file is missing the release build stays unsigned — never silently
 // signed with the debug key.
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -28,8 +28,8 @@ android {
         applicationId = "com.sofi.music"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10054
-        versionName = "1.2.33"
+        versionCode = 10055
+        versionName = "1.2.34"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

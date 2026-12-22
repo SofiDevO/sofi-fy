@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sofi.music.core.common.formatDuration
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
@@ -60,7 +61,7 @@ import com.sofi.music.core.ui.components.CoverImage
 private const val SECTION_PREVIEW = 4
 
 /**
- * P0-59: search with persisted recents, loading/empty states and Symfonium
+ * Search with persisted recents, loading/empty states and Symfonium
  * result order (Artists → Albums → Playlists → Tracks), each section
  * expandable to its full list.
  */
@@ -403,8 +404,3 @@ private fun SongResultRow(song: Song, onClick: () -> Unit) {
     }
 }
 
-private fun formatDuration(ms: Long): String {
-    if (ms <= 0) return ""
-    val totalSec = ms / 1000
-    return "%d:%02d".format(totalSec / 60, totalSec % 60)
-}

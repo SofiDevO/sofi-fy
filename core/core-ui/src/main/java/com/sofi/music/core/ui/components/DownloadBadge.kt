@@ -20,7 +20,7 @@ import com.sofi.music.core.model.DownloadKind
 import com.sofi.music.core.model.DownloadStatus
 
 /**
- * P0-53: small Material badge (no emoji) that tells at a glance whether a
+ * Small Material badge (no emoji) that tells at a glance whether a
  * song/album is available offline. Spotify-style: a download check mark on a
  * colored disc, or a thin spinner while it is being downloaded.
  * - PERMANENT: green checkmark (DownloadDone icon)

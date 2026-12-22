@@ -21,7 +21,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Lyrics repository (UC-07 / Fase 6) — three-tier cache, v1.1.4:
+ * Lyrics repository — three-tier cache:
  * 1. in-process map (instant, for the current session),
  * 2. Room `lyrics_cache` (survives cold starts, 7-day TTL, max 500 songs),
  * 3. fetch-through to the registered providers.
@@ -70,7 +70,7 @@ class LyricsRepository @Inject constructor(
             runCatching { lyricsDao.delete(songId) }
         }
 
-        // Fase E: cached lyrics work offline; uncached ones fail fast.
+        // Cached lyrics work offline; uncached ones fail fast.
         if (offlineMode.isOfflineNow()) {
             return Result.Error(java.io.IOException("Sin conexión"))
         }
@@ -103,7 +103,7 @@ class LyricsRepository @Inject constructor(
                 is Result.Loading -> Unit
             }
         }
-        // v1.1.3: classic artist/title fallback for servers without the
+        // Classic artist/title fallback for servers without the
         // OpenSubsonic `songLyrics` extension (their by-id call errors out).
         if (!artist.isNullOrBlank() && !title.isNullOrBlank()) {
             for (instance in instances) {
@@ -166,7 +166,7 @@ class LyricsRepository @Inject constructor(
         runCatching { lyricsDao.delete(songId) }
     }
 
-    /** P1-22: drop every cached lyrics entry (memory + Room); next read refetches. */
+    /** Drop every cached lyrics entry (memory + Room); next read refetches. */
     suspend fun invalidateAll() {
         cacheMap.clear()
         cacheState.update { emptyMap() }

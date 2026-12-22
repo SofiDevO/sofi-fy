@@ -6,12 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.common.Result
 import com.sofi.music.core.model.Provider
 import com.sofi.music.core.model.ProviderType
-import com.sofi.music.core.network.HttpClientFactory
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.ProviderManager
 import com.sofi.music.core.providers.di.ApplicationScope
-import com.sofi.music.provider.jellyfin.JellyfinClient
-import com.sofi.music.provider.jellyfin.dto.QuickConnectResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -23,7 +20,17 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class SelectedProvider { NAVIDROME, JELLYFIN, LOCAL }
+enum class SelectedProvider(val providerType: ProviderType) {
+    NAVIDROME(ProviderType.NAVIDROME),
+    JELLYFIN(ProviderType.JELLYFIN),
+    LOCAL(ProviderType.LOCAL);
+
+    companion object {
+        fun fromRoute(name: String?): SelectedProvider? =
+            entries.firstOrNull { it.name == name }
+    }
+}
+
 enum class JellyfinLoginMode { PASSWORD, QUICK_CONNECT }
 
 data class AuthUiState(
@@ -39,14 +46,12 @@ data class AuthUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val connectedProvider: Provider? = null,
-    /** P0-5: shows "Estamos importando tu biblioteca" while syncing after connect. */
     val isImporting: Boolean = false,
 )
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val providerManager: ProviderManager,
-    private val httpClientFactory: HttpClientFactory,
     private val libraryRepository: LibraryRepository,
     // Outlives this screen: the post-connect sync must not die when the auth
     // destination is popped right after navigating Home.
@@ -87,11 +92,7 @@ class AuthViewModel @Inject constructor(
 
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            val type = when (state.selectedProvider) {
-                SelectedProvider.NAVIDROME -> ProviderType.NAVIDROME
-                SelectedProvider.JELLYFIN -> ProviderType.JELLYFIN
-                SelectedProvider.LOCAL -> ProviderType.LOCAL
-            }
+            val type = state.selectedProvider.providerType
             try {
                 when (val result = providerManager.connect(
                     type = type,
@@ -102,7 +103,7 @@ class AuthViewModel @Inject constructor(
                     displayName = state.providerName,
                 )) {
                     is Result.Success -> {
-                        // P0-12: navigate to Home IMMEDIATELY after auth succeeds.
+                        // Navigate to Home IMMEDIATELY after auth succeeds.
                         // The library sync runs app-scoped in the background; don't
                         // make the user wait on the login screen for it.
                         _uiState.update {
@@ -117,7 +118,7 @@ class AuthViewModel @Inject constructor(
                     Result.Loading -> Unit
                 }
             } catch (e: Exception) {
-                // P0-12: catch ALL exceptions so the button never silently fails.
+                // Catch ALL exceptions so the button never silently fails.
                 _uiState.update {
                     it.copy(isLoading = false, errorMessage = "Connection error: ${e.message ?: "unknown"}")
                 }
@@ -166,47 +167,53 @@ class AuthViewModel @Inject constructor(
         }
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            val client = JellyfinClient(httpClientFactory.create())
-            try {
-                // The client has no server URL by default: without this the
-                // request went to localhost:80.
-                client.updateConnection(state.serverUrl.trimEnd('/'), userId = "", accessToken = null)
-                val init = client.quickConnectInit()
-                _uiState.update { it.copy(isLoading = false, quickConnectCode = init.Code) }
-                // Poll until the user authorizes in their browser
-                while (isActive) {
-                    delay(3_000)
-                    val check = client.quickConnectCheck(init.Secret)
-                    if (check.Authenticated) {
-                        val auth = client.authenticateWithQuickConnect(init.Secret)
-                        val result = providerManager.connect(
-                            type = ProviderType.JELLYFIN,
-                            serverUrl = state.serverUrl,
-                            username = auth.User.Name,
-                            password = null,
-                            // Quick Connect already produced a session token.
-                            apiKey = auth.AccessToken,
-                            displayName = state.providerName.ifBlank { "Jellyfin (${auth.User.Name})" },
-                        )
-                        when (result) {
-                            is Result.Success -> {
-                                _uiState.update {
-                                    it.copy(connectedProvider = result.data, quickConnectCode = null)
+            when (val init = providerManager.startJellyfinQuickConnect(state.serverUrl)) {
+                is Result.Success -> {
+                    val session = init.data
+                    _uiState.update { it.copy(isLoading = false, quickConnectCode = session.code) }
+                    // Poll until the user authorizes in their browser
+                    while (isActive) {
+                        delay(3_000)
+                        when (val check = session.isAuthorized()) {
+                            is Result.Success -> if (check.data) {
+                                when (val result = session.complete(state.providerName)) {
+                                    is Result.Success -> {
+                                        _uiState.update {
+                                            it.copy(connectedProvider = result.data, quickConnectCode = null)
+                                        }
+                                        syncInBackground()
+                                    }
+                                    is Result.Error -> _uiState.update {
+                                        it.copy(
+                                            quickConnectCode = null,
+                                            errorMessage = "Quick Connect failed: ${result.exception.message}",
+                                        )
+                                    }
+                                    Result.Loading -> Unit
                                 }
-                                syncInBackground()
+                                break
                             }
-                            is Result.Error -> _uiState.update {
-                                it.copy(errorMessage = "Quick Connect failed: ${result.exception.message}")
+                            is Result.Error -> {
+                                _uiState.update {
+                                    it.copy(
+                                        quickConnectCode = null,
+                                        errorMessage = check.exception.message,
+                                    )
+                                }
+                                break
                             }
                             Result.Loading -> Unit
                         }
-                        break
                     }
                 }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isLoading = false, quickConnectCode = null, errorMessage = e.message)
+                is Result.Error -> _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        quickConnectCode = null,
+                        errorMessage = init.exception.message,
+                    )
                 }
+                Result.Loading -> Unit
             }
         }
     }

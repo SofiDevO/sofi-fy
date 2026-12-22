@@ -54,22 +54,22 @@ class ArtistDetailViewModel @Inject constructor(
         .map { songs -> ArtistStats(songs.map { it.albumId }.toSet().size, songs.size, songs.sumOf { it.duration }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ArtistStats(0, 0, 0))
 
-    /** P0-57: similar artists from the server; the UI section hides when empty. */
+    /** Similar artists from the server; the UI section hides when empty. */
     val similarArtists: StateFlow<List<Artist>> = repository.observeArtist(artistId)
         .map { artist -> artist?.let { repository.getSimilarArtists(it.id) }.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P1-18: "Populares" — server-computed top songs; hidden when empty. */
+    /** "Populares" — server-computed top songs; hidden when empty. */
     val topSongs: StateFlow<List<Song>> = flow {
         emit(repository.getArtistTopSongs(artistId))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** P1-21: Jellyfin backdrop for the banner; null falls back to cover art. */
+    /** Jellyfin backdrop for the banner; null falls back to cover art. */
     val backdropUrl: StateFlow<String?> = flow {
         emit(repository.getBackdropUrl(artistId))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** P1-21: artist theme song, only offered when the server has one. */
+    /** Artist theme song, only offered when the server has one. */
     val themeSong: StateFlow<Song?> = flow {
         emit(repository.getThemeSong(artistId))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -96,7 +96,7 @@ class ArtistDetailViewModel @Inject constructor(
 
     // ---------- actions ----------
 
-    /** P0-56: favorite toggle persisted to Room + server. */
+    /** Favorite toggle persisted to Room + server. */
     fun toggleFavorite() {
         val current = artist.value ?: return
         viewModelScope.launch {
@@ -133,7 +133,7 @@ class ArtistDetailViewModel @Inject constructor(
     }
 
     /**
-     * P1-17: radio seeded by this artist. Returns false when nothing found
+     * Radio seeded by this artist. Returns false when nothing found
      * (the screen shows a notice; the queue is untouched).
      */
     suspend fun startArtistRadio(): Boolean {
@@ -196,7 +196,7 @@ class ArtistDetailViewModel @Inject constructor(
                 }
             }
         }
-        // V1.1-1: biography is server-fetched on demand and cached in Room;
+        // Biography is server-fetched on demand and cached in Room;
         // the observeArtist flow above re-emits once it lands.
         viewModelScope.launch { repository.refreshArtistBiography(artistId) }
     }
