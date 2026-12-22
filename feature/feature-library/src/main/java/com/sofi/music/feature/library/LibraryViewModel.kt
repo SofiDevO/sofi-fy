@@ -143,27 +143,9 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun selectTab(tab: LibraryTab) =
-        uiStateInternal.update { it.copy(tab = tab) }
-
-    fun toggleViewMode() = uiStateInternal.update {
-        it.copy(viewMode = if (it.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID)
-    }
-
-    fun cycleGridSize() = uiStateInternal.update {
-        val next = com.sofi.music.core.model.GridSize.entries[
-            (it.gridSize.ordinal + 1) % com.sofi.music.core.model.GridSize.entries.size
-        ]
-        it.copy(gridSize = next)
-    }
-
     fun cycleSort() = uiStateInternal.update {
         val next = SortOption.entries[(it.sort.ordinal + 1) % SortOption.entries.size]
         it.copy(sort = next)
-    }
-
-    fun toggleOrder() = uiStateInternal.update {
-        it.copy(order = if (it.order == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING)
     }
 
     /** Source filter: set a specific provider (null = All). */

@@ -17,14 +17,6 @@ fun <T> Result<T>.getOrThrow(): T = when (this) {
     is Result.Loading -> throw IllegalStateException("Result is still loading")
 }
 
-suspend fun <T> safeApiCall(call: suspend () -> T): Result<T> {
-    return try {
-        Result.Success(call())
-    } catch (e: Exception) {
-        Result.Error(e)
-    }
-}
-
 /**
  * Synchronous result wrapper — the single replacement for the try/catch
  * boilerplate repeated across providers (DRY).

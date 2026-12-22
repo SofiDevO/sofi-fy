@@ -64,7 +64,6 @@ data class SubsonicResponseBody(
     val artists: SubsonicArtists? = null,
     val artist: SubsonicArtist? = null,
     val artistInfo2: SubsonicArtistInfo2? = null,
-    val genres: SubsonicGenres? = null,
     val albumInfo: SubsonicAlbumInfo? = null,
     @SerialName("lyricsList") val lyricsList: SubsonicLyricsList? = null,
     /**
@@ -311,20 +310,6 @@ data class SubsonicStarred2(
     val song: List<SubsonicSong> = emptyList(),
     val album: List<SubsonicAlbum> = emptyList(),
     val artist: List<SubsonicArtist> = emptyList(),
-)
-
-// --- Genres ---
-
-@Serializable
-data class SubsonicGenres(
-    val genre: List<SubsonicGenre> = emptyList(),
-)
-
-@Serializable
-data class SubsonicGenre(
-    val value: String,
-    @SerialName("songCount") val songCount: Int = 0,
-    @SerialName("albumCount") val albumCount: Int = 0,
 )
 
 // --- P1-20: administration ---

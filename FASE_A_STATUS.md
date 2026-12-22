@@ -44,3 +44,6 @@ BUILD SUCCESSFUL in 9s
 ## acceptance: 3 permanentes + 2 cacheadas muestra 2 secciones diferenciadas ✅
 
 ## Next: Fase B - Carátulas offline
+
+> [!note] Estado 2026-12-22 (v1.2.33)
+> Fase A quedó publicada en v1.2.17. Las fases B–E se completaron y publicaron en v1.2.17–v1.2.20; este documento se conserva como registro histórico de Fase A. El estado vigente está en `CHANGELOG.md` y en Obsidian `AI_CONTEXT.md`.

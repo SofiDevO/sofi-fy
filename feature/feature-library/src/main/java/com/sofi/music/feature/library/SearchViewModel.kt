@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.media.PlaybackController
-import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.model.PlaybackSource
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
@@ -107,7 +106,4 @@ class SearchViewModel @Inject constructor(
     fun clearRecents() {
         viewModelScope.launch { settingsStore.clearRecentSearches() }
     }
-
-    fun currentTracks(): List<PlayableTrack> =
-        results.value?.result?.songs?.map { it.toPlayable() }.orEmpty()
 }

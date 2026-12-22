@@ -658,31 +658,6 @@ class LibraryRepository @Inject constructor(
     private suspend fun copiesOrSelf(songId: String): List<String> =
         songCopies(songId).map { it.id }.ifEmpty { listOf(songId) }
 
-    /**
-     * Variante para el widget: escribe en Room y devuelve `true` SOLO si el
-     * backend confirmó (o si no hay proveedor remoto, p. ej. biblioteca local).
-     * `Result.Error` del proveedor NO lanza excepción, así que `runCatching`
-     * no basta para detectar el fallo: hay que inspeccionar el [Result].
-     */
-    suspend fun setSongFavoriteWithSync(songId: String, favorite: Boolean): Boolean =
-        withContext(Dispatchers.IO) {
-            var allSynced = true
-            copiesOrSelf(songId).forEach { copyId ->
-                dao.setSongFavorite(copyId, favorite)
-                val provider = instanceForId(copyId) ?: return@forEach
-                when (provider.setFavorite(copyId, favorite, MusicProvider.FavoriteKind.SONG)) {
-                    is Result.Success -> Unit
-                    is Result.Error, Result.Loading -> allSynced = false
-                }
-            }
-            allSynced
-        }
-
-    /** Revierte solo la escritura local (sin volver a llamar al backend). */
-    suspend fun revertSongFavoriteLocal(songId: String, favorite: Boolean) =
-        withContext(Dispatchers.IO) {
-            dao.setSongFavorite(songId, favorite)
-        }
     suspend fun toggleArtistFavorite(artistId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         val entity = dao.getArtist(artistId)
         val copies = entity?.let { dao.getArtistCopies(it.mergeKey.ifBlank { it.id }) }
@@ -903,25 +878,6 @@ class LibraryRepository @Inject constructor(
 
     // ---------- P1-18: server-driven lists ----------
 
-    /**
-     * Albums in server order. Empty when the provider has no server
-     * (Local) or the fetch fails — callers show local data instead.
-     * The [providerType] selects the server; null = first active server.
-     */
-    suspend fun getServerAlbumsSorted(
-        sort: MusicProvider.AlbumSort,
-        limit: Int = 25,
-        genre: String? = null,
-        year: Int? = null,
-        providerType: ProviderType? = null,
-    ): List<Album> = withContext(Dispatchers.IO) {
-        val provider = providerType
-            ?.let { type -> providerManager.providers.value.firstOrNull { it.provider.type == type }?.instance }
-            ?: activeServerProvider()
-            ?: return@withContext emptyList()
-        (provider.getAlbumsSorted(sort, limit, genre, year) as? Result.Success)?.data.orEmpty()
-    }
-
     /** "Populares de {artista}" — server-computed, empty when unsupported. */
     suspend fun getArtistTopSongs(artistId: String, limit: Int = 10): List<Song> =
         withContext(Dispatchers.IO) {
@@ -930,13 +886,6 @@ class LibraryRepository @Inject constructor(
             // crashed the Populares list (duplicate Lazy keys).
             (provider.getTopSongsOfArtist(artistId, limit) as? Result.Success)?.data
                 .orEmpty().distinctBy { it.id }
-        }
-
-    /** Genre listing straight from the server (large-library escape hatch). */
-    suspend fun getServerSongsByGenre(genreName: String, limit: Int = 100): List<Song> =
-        withContext(Dispatchers.IO) {
-            val provider = activeServerProvider() ?: return@withContext emptyList()
-            (provider.getSongsByGenre(genreName, limit) as? Result.Success)?.data.orEmpty()
         }
 
     /**
@@ -1010,10 +959,6 @@ class LibraryRepository @Inject constructor(
     suspend fun getMusicFolders(): List<MusicFolder> = withContext(Dispatchers.IO) {
         (activeServerProvider()?.getMusicFolders() as? Result.Success)?.data.orEmpty()
     }
-
-    /** P1-19: capabilities of the server behind this song (empty if unknown). */
-    suspend fun capabilitiesForSong(songId: String): ServerCapabilities =
-        instanceForId(songId)?.capabilities() ?: ServerCapabilities()
 
     /** P1-19: capabilities of the first active server (Settings display). */
     suspend fun serverCapabilities(): ServerCapabilities =

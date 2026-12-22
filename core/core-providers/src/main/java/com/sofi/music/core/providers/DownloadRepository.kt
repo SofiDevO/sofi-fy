@@ -216,9 +216,6 @@ class DownloadRepository @Inject constructor(
             )
     }
 
-    suspend fun hasAnyDownload(songIds: List<String>): Boolean =
-        songIds.any { hasDownload(it) }
-
     suspend fun hasAllDownloads(songIds: List<String>): Boolean =
         songIds.isNotEmpty() && songIds.all { hasDownload(it) }
 
@@ -232,20 +229,6 @@ class DownloadRepository @Inject constructor(
             }
         }
         return removed
-    }
-
-    /**
-     * D2: removes every local copy of an album (permanent + cache).
-     * Returns the number of songs removed. Never touches the server.
-     */
-    suspend fun removeAlbum(albumId: String): Int {
-        val rows = downloadDao.byAlbum(albumId)
-        for (row in rows) {
-            workManager.cancelUniqueWork(W.UNIQUE_PREFIX + row.songId)
-            deleteFileOf(row.songId)
-            downloadDao.delete(row.songId)
-        }
-        return rows.size
     }
 
     private fun schedule(songId: String, format: String) {
@@ -294,11 +277,6 @@ class DownloadRepository @Inject constructor(
     suspend fun usedBytes(): Long = downloadDao.totalBytes() ?: 0L
     suspend fun permanentBytes(): Long = downloadDao.totalBytesOf(DownloadKind.PERMANENT.name) ?: 0L
     suspend fun cacheBytes(): Long = downloadDao.totalBytesOf(DownloadKind.CACHE.name) ?: 0L
-    fun availableBytes(): Long = runCatching {
-        // getAllocatableBytes also counts clearable cache, unlike usableSpace.
-        val storage = context.getSystemService(android.os.storage.StorageManager::class.java)
-        storage.getAllocatableBytes(storage.getUuidForPath(offlineDir))
-    }.getOrDefault(offlineDir.usableSpace)
 
     /** Called from the playback stats path so cache LRU follows real listening. */
     suspend fun markPlayed(songId: String) {

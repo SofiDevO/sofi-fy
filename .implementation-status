@@ -1,3 +1,3 @@
-fase_a: complete
-build: assembleDebug --no-configuration-cache passes
-next: fase_b_carátulas_offline
+fase_a: complete (published v1.2.17)
+latest: v1.2.33
+status: doc-sync + dead-code cleanup + Navidrome scrobble fix

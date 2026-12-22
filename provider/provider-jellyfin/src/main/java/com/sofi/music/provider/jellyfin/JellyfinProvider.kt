@@ -6,7 +6,6 @@ import com.sofi.music.core.common.toInstantOrNull
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.AudioFormat
-import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.LyricLine
 import com.sofi.music.core.model.LyricsSource
@@ -130,12 +129,6 @@ class JellyfinProvider(
 
     override suspend fun getArtist(id: String): Result<Artist> = resultOf {
         client.getArtist(remoteId(id))?.toArtist(providerId, client) ?: error("Artist not found")
-    }
-
-    override suspend fun getGenres(): Result<List<Genre>> = resultOf {
-        client.getGenres().map {
-            Genre(name = it.Name, songCount = it.UserData?.PlayCount ?: 0, albumCount = it.ChildCount ?: 0)
-        }
     }
 
     override suspend fun search(query: String): Result<SearchResult> = resultOf {

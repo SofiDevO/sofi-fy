@@ -19,11 +19,4 @@ data class AudioMetadata(
     val bpm: Int? = null,
     val musicBrainzId: String? = null,
     val backdropUrl: String? = null,
-    val themeSongId: String? = null,
-) {
-    /** True when there is at least one field worth showing. */
-    fun hasDetails(): Boolean = listOf(
-        container, codec, bitrateKbps?.toString(), sampleRateHz?.toString(),
-        channels?.toString(), bitDepth?.toString(), bpm?.toString(), musicBrainzId,
-    ).any { !it.isNullOrBlank() } || moods.isNotEmpty()
-}
+)

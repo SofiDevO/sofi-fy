@@ -53,10 +53,6 @@ interface LibraryDao {
     @Query("SELECT * FROM albums WHERE id = :albumId")
     fun observeAlbumWithSongs(albumId: String): Flow<AlbumWithSongs?>
 
-    @Transaction
-    @Query("SELECT * FROM albums WHERE id = :albumId")
-    suspend fun getAlbumWithSongs(albumId: String): AlbumWithSongs?
-
     @Query("SELECT * FROM albums WHERE id = :albumId")
     suspend fun getAlbum(albumId: String): AlbumEntity?
 
@@ -239,20 +235,6 @@ interface LibraryDao {
     fun observeRecentlyPlayed(limit: Int = 10): Flow<List<SongEntity>>
 
     // ---- Counts / sync state ----
-
-    @Query("SELECT COUNT(*) FROM albums WHERE providerId = :providerId")
-    suspend fun albumCount(providerId: String): Int
-
-    @Query("DELETE FROM albums")
-    suspend fun clearAlbums()
-
-    @Query("DELETE FROM artists")
-    suspend fun clearArtists()
-
-    @Query("DELETE FROM songs")
-    suspend fun clearSongs()
-
-    // ---- Followed Artists (P1-15) ----
 
     @Query("SELECT * FROM followed_artists WHERE providerId = :providerId ORDER BY name COLLATE NOCASE ASC")
     fun observeFollowedArtists(providerId: String?): Flow<List<FollowedArtist>>

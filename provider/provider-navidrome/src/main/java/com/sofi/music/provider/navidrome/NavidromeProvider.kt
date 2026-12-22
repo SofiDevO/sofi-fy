@@ -6,7 +6,6 @@ import com.sofi.music.core.common.toInstantOrNull
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.AudioFormat
-import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.LyricLine
 import com.sofi.music.core.model.LyricsSource
@@ -31,7 +30,6 @@ import com.sofi.music.provider.api.ShareInfo
 import com.sofi.music.provider.navidrome.dto.SubsonicAlbum
 import com.sofi.music.provider.navidrome.dto.SubsonicArtist
 import com.sofi.music.provider.navidrome.dto.SubsonicArtistInfo2
-import com.sofi.music.provider.navidrome.dto.SubsonicGenre
 import com.sofi.music.provider.navidrome.dto.SubsonicPlaylist
 import com.sofi.music.provider.navidrome.dto.SubsonicResponse
 import com.sofi.music.provider.navidrome.dto.SubsonicScanStatus
@@ -177,8 +175,6 @@ class NavidromeProvider(
             artists = artists.map { it.toDomain(providerId) },
         )
     }
-
-    override suspend fun getGenres(): Result<List<Genre>> = Result.Success(emptyList())
 
     override suspend fun getPlaylists(): Result<List<Playlist>> =
         resultOf {

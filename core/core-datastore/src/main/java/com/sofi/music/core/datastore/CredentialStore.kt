@@ -74,8 +74,4 @@ class CredentialStore @Inject constructor(
             .remove("${providerId}_apiKey")
             .apply()
     }
-
-    fun hasCredentials(providerId: String): Boolean {
-        return prefs.contains("${providerId}_serverUrl")
-    }
 }

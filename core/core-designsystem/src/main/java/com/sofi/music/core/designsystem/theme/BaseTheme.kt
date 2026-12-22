@@ -77,4 +77,3 @@ enum class BaseTheme(
 
 /** Fallback accent when artwork has no usable color (logo violet). */
 val DefaultAccent = Color(0xFF8B5CF6)
-val AccentOnDarkText = Color(0xFFFFFFFF)

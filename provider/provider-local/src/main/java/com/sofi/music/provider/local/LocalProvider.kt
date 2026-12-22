@@ -11,7 +11,6 @@ import com.sofi.music.core.common.Result
 import com.sofi.music.core.common.resultOf
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
-import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.LyricsSource
 import com.sofi.music.core.model.Playlist
@@ -171,11 +170,6 @@ class LocalProvider @Inject constructor(
 
     override suspend fun getArtist(id: String): Result<Artist> = resultOf {
         (getArtists() as? Result.Success)?.data?.find { it.id == id } ?: error("Artist not found")
-    }
-
-    override suspend fun getGenres(): Result<List<Genre>> = resultOf {
-        scannedSongs().mapNotNull { it.genre }.distinct().sorted()
-            .map { Genre(name = it, songCount = 0, albumCount = 0) }
     }
 
     override suspend fun search(query: String): Result<SearchResult> = resultOf {

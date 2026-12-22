@@ -16,20 +16,11 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads ORDER BY downloadDate DESC")
     fun observeAll(): Flow<List<DownloadEntity>>
 
-    @Query("SELECT * FROM downloads WHERE kind = 'PERMANENT' ORDER BY downloadDate DESC")
-    fun observePermanent(): Flow<List<DownloadEntity>>
-
     @Query("SELECT * FROM downloads WHERE songId = :songId")
     suspend fun byId(songId: String): DownloadEntity?
 
     @Query("SELECT * FROM downloads WHERE status = 'COMPLETED'")
     suspend fun completed(): List<DownloadEntity>
-
-    @Query("SELECT * FROM downloads WHERE albumId = :albumId")
-    suspend fun byAlbum(albumId: String): List<DownloadEntity>
-
-    @Query("SELECT COUNT(*) FROM downloads WHERE albumId = :albumId")
-    suspend fun countForAlbum(albumId: String): Int
 
     @Query("UPDATE downloads SET status = :status WHERE songId = :songId")
     suspend fun setStatus(songId: String, status: String)

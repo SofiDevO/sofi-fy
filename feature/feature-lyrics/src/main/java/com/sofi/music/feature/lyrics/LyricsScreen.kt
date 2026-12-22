@@ -501,8 +501,6 @@ private fun LyricsTimeline(
     }
 }
 
-private const val BAR_COUNT = 56
-
 private fun formatTime(ms: Long): String {
     val totalSec = (ms / 1000).coerceAtLeast(0)
     val m = totalSec / 60

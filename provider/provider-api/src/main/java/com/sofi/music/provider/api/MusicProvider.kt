@@ -4,7 +4,6 @@ import com.sofi.music.core.common.Result
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.AudioFormat
-import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.ProviderType
@@ -59,7 +58,6 @@ interface MusicProvider {
     suspend fun getFavoriteIds(): Result<FavoriteIds?> = Result.Success(null)
 
     suspend fun getArtist(id: String): Result<Artist>
-    suspend fun getGenres(): Result<List<Genre>> = Result.Success(emptyList())
     suspend fun setRating(id: String, rating: Int): Result<Unit> =
         Result.Error(NotImplementedError("setRating"))
     suspend fun scrobble(songId: String): Result<Unit> = Result.Success(Unit)

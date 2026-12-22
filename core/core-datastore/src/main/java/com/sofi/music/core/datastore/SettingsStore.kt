@@ -86,14 +86,6 @@ class SettingsStore @Inject constructor(
 
     // ---------- Personalización (UC-09 / Fase 7) ----------
 
-    /** Multiplier applied to glass tint/border opacity (0 = flat, >1 = more glass). */
-    fun observeGlassIntensity(): Flow<Float> =
-        context.settingsDataStore.data.map { prefs -> prefs[glassIntensityKey] ?: DEFAULT_GLASS_INTENSITY }
-
-    suspend fun setGlassIntensity(value: Float) {
-        context.settingsDataStore.edit { it[glassIntensityKey] = value.coerceIn(0f, MAX_GLASS_INTENSITY) }
-    }
-
     /** Stronger glass opacity/borders for legibility (accessibility option). */
     fun observeHighContrast(): Flow<Boolean> =
         context.settingsDataStore.data.map { prefs -> prefs[highContrastKey] ?: false }
@@ -153,7 +145,6 @@ class SettingsStore @Inject constructor(
     }
     private val downloadFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("download_format")
     private val shareTextFormatKey = androidx.datastore.preferences.core.stringPreferencesKey("share_text_format")
-    private val glassIntensityKey = androidx.datastore.preferences.core.floatPreferencesKey("glass_intensity")
     private val highContrastKey = androidx.datastore.preferences.core.booleanPreferencesKey("high_contrast")
     private val customBaseColorKey = androidx.datastore.preferences.core.longPreferencesKey("custom_base_color")
     private val homeSectionsKey = androidx.datastore.preferences.core.stringPreferencesKey("home_sections")
@@ -236,10 +227,6 @@ class SettingsStore @Inject constructor(
 
         /** "Title — Artist" by default; album is added with the full format. */
         const val DEFAULT_SHARE_TEXT_FORMAT = "TITLE_ARTIST"
-
-        /** 1.0 = the approved mockup look; 0 removes the glass effect. */
-        const val DEFAULT_GLASS_INTENSITY = 1f
-        const val MAX_GLASS_INTENSITY = 1.5f
 
         /** Midnight background; matches BaseTheme.Custom's default. */
         const val DEFAULT_CUSTOM_BASE_COLOR = 0xFF0D1117L

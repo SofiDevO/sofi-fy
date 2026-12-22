@@ -8,12 +8,10 @@ import com.sofi.music.core.model.LyricLine
 import com.sofi.music.core.model.Lyrics
 import com.sofi.music.core.model.LyricsSource
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -50,9 +48,6 @@ class LyricsRepository @Inject constructor(
     private val inflight = ConcurrentHashMap<String, CompletableDeferred<Result<Lyrics>>>()
     private val cacheState = MutableStateFlow<Map<String, Lyrics>>(emptyMap())
     val cache: StateFlow<Map<String, Lyrics>> = cacheState.asStateFlow()
-
-    /** Live lyrics for a song, derived from the cache state. */
-    fun observeLyrics(songId: String): Flow<Lyrics?> = cacheState.map { it[songId] }
 
     suspend fun getLyrics(
         songId: String,

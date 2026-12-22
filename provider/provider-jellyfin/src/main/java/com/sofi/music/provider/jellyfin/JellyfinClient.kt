@@ -229,13 +229,6 @@ class JellyfinClient(
         ),
     )
 
-    // ---- Genres ----
-
-    suspend fun getGenres(): List<JellyfinItem> {
-        val response: JellyfinItemsResponse = get("/MusicGenres", mapOf("Limit" to "200"))
-        return response.items
-    }
-
     // ---- Favorites / rating ----
 
     suspend fun markFavorite(itemId: String, favorite: Boolean, kind: MusicProvider.FavoriteKind) {

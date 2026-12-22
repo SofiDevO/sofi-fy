@@ -192,9 +192,6 @@ interface PlaylistDao {
     @Query("UPDATE sync_queue SET payload = :payload, updatedAt = :now WHERE id = :id")
     suspend fun updatePayload(id: Long, payload: String, now: Long = System.currentTimeMillis())
 
-    @Query("DELETE FROM sync_queue")
-    suspend fun clearAll()
-
     @Query(
         """
         SELECT * FROM sync_queue

@@ -282,8 +282,6 @@ class SettingsViewModel @Inject constructor(
         _syncStatus.value = if (ok) SyncStatus.Done else SyncStatus.Failed
     }
 
-    fun resetSyncStatus() { _syncStatus.value = SyncStatus.Idle }
-
     /** Last public link created, consumed by the UI to copy it once. */
     private val _sharedUrl = MutableStateFlow<String?>(null)
     val sharedUrl: StateFlow<String?> = _sharedUrl.asStateFlow()

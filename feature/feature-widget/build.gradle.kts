@@ -25,8 +25,6 @@ dependencies {
     implementation(project(":core:core-common"))
     implementation(project(":core:core-media"))
     implementation(project(":core:core-providers"))
-    implementation(project(":core:core-ui"))
-    implementation(project(":core:core-designsystem"))
     implementation(libs.coil.compose)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

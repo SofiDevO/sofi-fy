@@ -51,9 +51,8 @@ Ejecutar en orden antes de publicar cada versión (regla: liberar cada
 ## Notas
 
 - Repo privado: descargar el APK requiere sesión de GitHub.
-- El APK de release (`com.sofi.music`) y el de desarrollo
-  (`com.sofi.music.debug`) son aplicaciones distintas: coexisten en el
-  dispositivo. Al cambiar de una a otra hay que configurar el servidor
-  de nuevo (no comparten datos).
+- Solo se instala la app de release (`com.sofi.music`). No instalar el APK
+  debug (`com.sofi.music.debug`) en el dispositivo: evita tener dos apps y
+  datos duplicados. Toda verificación física se hace con el APK release.
 - La clave de release es definitiva: si se pierde, no se pueden publicar
   actualizaciones. Respaldar `keystore/` + `keystore.properties`.

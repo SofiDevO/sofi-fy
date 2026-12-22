@@ -2,6 +2,13 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.33 — 2026-12-22
+
+- Fix Navidrome: `scrobble` volvía a llamar al endpoint inexistente `player`; restaurado `scrobble?id={songId}&submission=true`.
+- Limpieza de código muerto tras auditoría completa: eliminada la cadena `getGenres` de `MusicProvider`/Navidrome/Jellyfin/Local y DTOs `SubsonicGenre`/`SubsonicGenres` (los géneros salen de Room); retirados `QueryParams`, `safeApiCall`, `ContextMenu` (`GlassDropdownMenu`/`ContextMenuItem`), `ShareButton`, `SongGrid`, `forceRepaint`, `WidgetConfiguration` residual y constantes/métodos sin call sites en ViewModels, repositorios, DAOs, `SettingsStore`, `CredentialStore`, `AudioMetadata` y `BaseTheme`.
+- Dependencias muertas retiradas de `gradle/libs.versions.toml`: Glance, JUnit 5, MockK, Turbine, `media3-ui` y `compose-ui-test-junit4` (el widget es `AppWidgetProvider`/`RemoteViews` nativo).
+- Documentación sincronizada con el código real: `05_PROVIDER_APIS` con los endpoints implementados de Navidrome/Subsonic, Jellyfin y Local; corregidas referencias obsoletas (Glance, Room v4/v6, Jellyfin 10.x legacy, widget con pantalla de configuración, ruta del repo) en README y docs del proyecto.
+
 ## v1.2.32 — 2026-12-21
 
 - Merge visual: dos álbumes del mismo proveedor con el mismo nombre y artista (por ejemplo un álbum y su edición especial) ya no se fusionan en una sola entrada; solo se combinan copias de proveedores distintos.

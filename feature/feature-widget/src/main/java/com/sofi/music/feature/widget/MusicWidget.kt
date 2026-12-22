@@ -130,10 +130,6 @@ object WidgetRefresher {
         scope.launch { directUpdate(context.applicationContext) }
     }
 
-    fun forceRepaint(context: Context) {
-        scope.launch { directUpdate(context.applicationContext) }
-    }
-
     suspend fun directUpdate(context: Context) {
         val app = context.applicationContext
         lock.withLock { renderAll(app) }

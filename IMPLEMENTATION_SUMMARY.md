@@ -47,10 +47,13 @@ BUILD SUCCESSFUL in 51s
 771 actionable tasks: 334 executed, 337 from cache, 100 up-to-date
 ```
 
-## Pending: Fase B - Carátulas Offline
+## Estado posterior (2026-12-22, v1.2.33)
+Fase A se publicó en v1.2.17; las fases B–E de offline se completaron en v1.2.17–v1.2.20. El código muerto de la capa de descargas (`removeAlbum`, `availableBytes`, `hasAnyDownload`) y los métodos DAO sin uso se eliminaron en v1.2.33. Este documento se conserva como registro histórico de Fase A.
+
+## Antes pendiente: Fase B - Carátulas Offline (ya implementada en v1.2.17)
 - Album cover art display for offline downloads
-- Carátulas UI in Biblioteca/Home screens
-- Not blocking; Fase A is fully separable
+- Carátulas UI in Biblioteca/Home screens (implementado en v1.2.17 con `offline_art/`)
+- Fase A es totalmente separable
 
 ## Files Modified
 - `core/core-providers/.../DownloadRepository.kt` — Filter logic

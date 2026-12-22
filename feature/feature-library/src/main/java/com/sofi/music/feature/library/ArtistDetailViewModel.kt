@@ -173,12 +173,6 @@ class ArtistDetailViewModel @Inject constructor(
         }
     }
 
-    fun downloadSong(song: Song) {
-        viewModelScope.launch {
-            downloads.enqueuePermanent(listOf(song), downloads.defaultFormat())
-        }
-    }
-
     fun downloadAlbum(albumId: String) {
         viewModelScope.launch {
             val pair = repository.observeAlbumWithSongs(albumId, respectOffline = false).first() ?: return@launch

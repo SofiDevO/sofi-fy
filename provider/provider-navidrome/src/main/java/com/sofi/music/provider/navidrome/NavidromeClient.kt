@@ -5,7 +5,6 @@ import com.sofi.music.provider.api.Bookmark
 import com.sofi.music.provider.api.MusicProvider
 import com.sofi.music.provider.api.OpenSubsonicExtension
 import com.sofi.music.provider.api.PlayQueueSnapshot
-import com.sofi.music.provider.navidrome.dto.SubsonicGenre
 import com.sofi.music.provider.navidrome.dto.SubsonicAlbum
 import com.sofi.music.provider.navidrome.dto.SubsonicStarred2
 import com.sofi.music.provider.navidrome.dto.SubsonicArtist
@@ -183,8 +182,6 @@ class NavidromeClient(
         val response = request("getAlbumInfo2", mapOf("id" to id))
         return response.subsonicResponse.albumInfo?.notes?.takeIf { it.isNotBlank() }
     }
-
-    suspend fun getGenres(): List<SubsonicGenre> = emptyList()
 
     suspend fun getArtists(): List<SubsonicArtist> {
         val response = request("getArtists")
@@ -431,7 +428,8 @@ class NavidromeClient(
         return buildUrl("getAvatar", mapOf("username" to username))
     }
 
-    suspend fun scrobble(songId: String): SubsonicResponse = request("player", mapOf("songId" to songId))
+    suspend fun scrobble(songId: String): SubsonicResponse =
+        request("scrobble", mapOf("id" to songId, "submission" to "true"))
 
     /**
      * P1-19: OpenSubsonic `transcodeOffset` sends `timeOffset` (seconds) so a
