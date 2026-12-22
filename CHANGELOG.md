@@ -4,6 +4,7 @@ del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
 ## v1.2.32 — 2026-12-21
 
+- Merge visual: dos álbumes del mismo proveedor con el mismo nombre y artista (por ejemplo un álbum y su edición especial) ya no se fusionan en una sola entrada; solo se combinan copias de proveedores distintos.
 - Playlists: cada cuenta ve solo sus propias listas del servidor. En Subsonic/Navidrome se filtran las listas públicas o compartidas de otros usuarios usando el `owner` del DTO; las que ya se hubieran importado se eliminan en la siguiente sincronización. Jellyfin no expone el propietario en su API (solo `CanDelete`/`Shares`), así que allí queda pendiente.
 
 ## v1.2.31 — 2026-12-21

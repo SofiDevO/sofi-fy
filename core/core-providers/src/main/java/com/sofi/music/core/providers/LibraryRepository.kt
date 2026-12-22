@@ -135,15 +135,17 @@ class LibraryRepository @Inject constructor(
             minOf(song.playCount, 5)
 
     private fun mergeDomainAlbums(albums: List<Album>): List<Album> =
-        albums.groupBy { MergeIdentity.albumKey(it.name, it.artist) }.values.map { group ->
-            val representative = group.maxByOrNull {
-                (if (!it.coverArtUrl.isNullOrBlank()) 4 else 0) +
-                    (if (it.artistId != null) 2 else 0) +
-                    minOf(it.songCount, 5)
-            } ?: group.first()
-            val allIds = group.flatMap { listOf(it.id) + it.copyIds }
-            representative.copy(copyIds = allIds.filter { it != representative.id }.distinct())
-        }
+        albums.groupBy { MergeIdentity.albumKey(it.name, it.artist) }
+            .values.flatMap { group -> clusterAcrossProviders(group) { it.providerId } }
+            .map { group ->
+                val representative = group.maxByOrNull {
+                    (if (!it.coverArtUrl.isNullOrBlank()) 4 else 0) +
+                        (if (it.artistId != null) 2 else 0) +
+                        minOf(it.songCount, 5)
+                } ?: group.first()
+                val allIds = group.flatMap { listOf(it.id) + it.copyIds }
+                representative.copy(copyIds = allIds.filter { it != representative.id }.distinct())
+            }
 
     private fun mergeDomainArtists(artists: List<Artist>): List<Artist> =
         artists.groupBy { MergeIdentity.artistKey(it.name) }.values.map { group ->
@@ -156,12 +158,42 @@ class LibraryRepository @Inject constructor(
         }
 
     private fun mergeAlbums(entities: List<AlbumEntity>): List<Album> =
-        entities.groupBy { it.mergeKey.ifBlank { it.id } }.values.map { group ->
-            val representative = group.maxByOrNull { albumScore(it) } ?: group.first()
-            representative.toDomain().copy(
-                copyIds = group.map { it.id }.filter { it != representative.id },
-            )
+        entities.groupBy { it.mergeKey.ifBlank { it.id } }
+            .values.flatMap { group -> clusterAcrossProviders(group) { it.providerId } }
+            .map { group ->
+                val representative = group.maxByOrNull { albumScore(it) } ?: group.first()
+                representative.toDomain().copy(
+                    copyIds = group.map { it.id }.filter { it != representative.id },
+                )
+            }
+
+    /**
+     * Splits items sharing a merge key so no cluster holds two copies from the
+     * same provider. A provider's own catalog is authoritative: if a server
+     * lists an album and its special edition separately, they must stay apart.
+     * Only copies from different providers are merged.
+     */
+    private fun <T> clusterAcrossProviders(items: List<T>, provider: (T) -> String): List<List<T>> {
+        val clusters = mutableListOf<MutableList<T>>()
+        items.forEach { item ->
+            val target = clusters.firstOrNull { cluster ->
+                cluster.none { provider(it) == provider(item) }
+            }
+            if (target != null) target += item else clusters += mutableListOf(item)
         }
+        return clusters
+    }
+
+    /**
+     * Copies that belong to the same visual album as [albumId]: the merge
+     * cluster that contains it. Same-provider albums sharing a merge key (an
+     * album and its special edition) are excluded; cross-provider copies of
+     * the same album are still included.
+     */
+    private fun albumCluster(allCopies: List<AlbumEntity>, albumId: String): List<AlbumEntity> =
+        clusterAcrossProviders(allCopies) { it.providerId }
+            .firstOrNull { cluster -> cluster.any { it.id == albumId } }
+            ?: allCopies.filter { it.id == albumId }
 
     private fun albumScore(album: AlbumEntity): Int =
         (if (!album.coverArtUrl.isNullOrBlank()) 4 else 0) +
@@ -274,10 +306,10 @@ class LibraryRepository @Inject constructor(
             } else {
                 dao.observeAlbumCopies(entity.mergeKey.ifBlank { entity.id })
                     .flatMapLatest { copies ->
-                        val allCopies = copies.ifEmpty { listOf(entity) }
-                        dao.observeSongsOfAlbums(allCopies.map { it.id }).map { songs ->
+                        val cluster = albumCluster(copies.ifEmpty { listOf(entity) }, entity.id)
+                        dao.observeSongsOfAlbums(cluster.map { it.id }).map { songs ->
                             val mergedSongs = mergeSongs(songs)
-                            val mergedAlbum = mergeAlbums(allCopies).firstOrNull()
+                            val mergedAlbum = mergeAlbums(cluster).firstOrNull()
                                 ?: entity.toDomain()
                             mergedAlbum.copy(songs = mergedSongs) to mergedSongs
                         }
@@ -613,7 +645,7 @@ class LibraryRepository @Inject constructor(
 
     suspend fun toggleAlbumFavorite(albumId: String, favorite: Boolean) = withContext(Dispatchers.IO) {
         val entity = dao.getAlbum(albumId)
-        val copies = entity?.let { dao.getAlbumCopies(it.mergeKey.ifBlank { it.id }) }
+        val copies = entity?.let { e -> albumCluster(dao.getAlbumCopies(e.mergeKey.ifBlank { e.id }), e.id) }
             .orEmpty()
             .ifEmpty { listOfNotNull(entity) }
         copies.forEach { copy ->
@@ -672,7 +704,7 @@ class LibraryRepository @Inject constructor(
 
     suspend fun setAlbumRating(albumId: String, rating: Int?) = withContext(Dispatchers.IO) {
         val entity = dao.getAlbum(albumId)
-        val copies = entity?.let { dao.getAlbumCopies(it.mergeKey.ifBlank { it.id }) }
+        val copies = entity?.let { e -> albumCluster(dao.getAlbumCopies(e.mergeKey.ifBlank { e.id }), e.id) }
             .orEmpty()
             .ifEmpty { listOfNotNull(entity) }
         copies.forEach { copy ->
