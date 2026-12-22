@@ -2,6 +2,10 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.32 — 2026-12-21
+
+- Playlists: cada cuenta ve solo sus propias listas del servidor. En Subsonic/Navidrome se filtran las listas públicas o compartidas de otros usuarios usando el `owner` del DTO; las que ya se hubieran importado se eliminan en la siguiente sincronización. Jellyfin no expone el propietario en su API (solo `CanDelete`/`Shares`), así que allí queda pendiente.
+
 ## v1.2.31 — 2026-12-21
 
 - Carátula de fallback para canciones sin imagen (`fallback_music_thumbnail`), aplicada en toda la app a través de `CoverImage`.

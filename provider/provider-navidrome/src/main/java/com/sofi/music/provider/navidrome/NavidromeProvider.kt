@@ -181,7 +181,20 @@ class NavidromeProvider(
     override suspend fun getGenres(): Result<List<Genre>> = Result.Success(emptyList())
 
     override suspend fun getPlaylists(): Result<List<Playlist>> =
-        resultOf { client.getPlaylists().map { it.toDomain(providerId) } }
+        resultOf {
+            val me = client.currentUsername()
+            client.getPlaylists()
+                // Subsonic returns every playlist visible to the user: their
+                // own plus other users' public/shared ones. Keep only ours so
+                // the library never mixes accounts. Servers that don't send
+                // `owner` (or sessions without a username) can't be filtered.
+                .filter { playlist ->
+                    val owner = playlist.owner
+                    owner.isNullOrBlank() || me.isBlank() ||
+                        owner.equals(me, ignoreCase = true)
+                }
+                .map { it.toDomain(providerId) }
+        }
 
     override suspend fun createPlaylist(name: String): Result<Playlist> = resultOf {
         client.createPlaylist(name)?.toDomain(providerId) ?: error("Failed to create playlist")
