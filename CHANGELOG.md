@@ -2,6 +2,13 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.31 — 2026-12-21
+
+- Carátula de fallback para canciones sin imagen (`fallback_music_thumbnail`), aplicada en toda la app a través de `CoverImage`.
+- Jellyfin: el artista de una pista ya no cae al nombre del álbum (`Artist` → `ArtistItems` → `AlbumArtist`); si artista y álbum coinciden, el reproductor muestra la línea una sola vez.
+- Cristal de las superficies flotantes (mini reproductor y barra inferior): relleno uniforme para seguir siendo legible cuando el blur de Haze no está disponible, y sombra en los textos del mini reproductor.
+- **Pendiente conocido**: en Android 10 el blur de fondo (fallback RenderScript de Haze) no se dibuja en algunas pantallas, p. ej. Settings, aunque sí en Home. El cristal se mantiene legible por su relleno; la causa raíz queda en investigación.
+
 ## v1.2.30 — 2026-12-21
 
 - Blur real en Android 10/11: Haze 1.6.10 activa el fallback RenderScript en el mini reproductor y la barra inferior (antes, por debajo de API 31, solo se pintaba un scrim). Compose BOM 2025.05.00, material3 1.3.2 y activity-compose 1.10.1.

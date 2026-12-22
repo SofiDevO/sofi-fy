@@ -6,12 +6,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import com.sofi.music.core.common.coverArtCacheKey
 import com.sofi.music.core.common.offlineArtUri
+import com.sofi.music.core.ui.R
 import com.sofi.music.core.ui.images.CoverBlurTransformation
 
 /**
@@ -45,6 +47,14 @@ fun CoverImage(
     // Local-first: always read the persisted offline copy when it exists.
     val local = offlineArtUri(context, url)
     val stableKey = coverArtCacheKey(url)
+    // Songs without artwork get the bundled thumbnail. The blurred background
+    // variant stays transparent: a sharp fallback stretched full-screen would
+    // fight the lyrics.
+    val fallbackPainter = if (blurRadius == 0) {
+        painterResource(R.drawable.fallback_music_thumbnail)
+    } else {
+        null
+    }
     AsyncImage(
         model = ImageRequest.Builder(context)
             .data(local ?: url)
@@ -66,5 +76,7 @@ fun CoverImage(
         contentDescription = contentDescription,
         modifier = modifier.clip(RoundedCornerShape(cornerRadius.dp)),
         contentScale = contentScale,
+        placeholder = fallbackPainter,
+        error = fallbackPainter,
     )
 }

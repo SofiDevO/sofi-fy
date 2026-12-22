@@ -36,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -144,7 +147,15 @@ fun MiniPlayer(
                 ) {
                     Text(
                         current.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        // Shadow keeps the title readable when the glass
+                        // backdrop is bright (or when Haze has no blur output).
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            shadow = Shadow(
+                                color = Color.Black.copy(alpha = 0.9f),
+                                offset = Offset(0f, 1f),
+                                blurRadius = 6f,
+                            ),
+                        ),
                         color = colors.textPrimary,
                         maxLines = 1,
                         // P0-24: infinite marquee when the title overflows.
@@ -162,7 +173,13 @@ fun MiniPlayer(
                     )
                     Text(
                         current.artist,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            shadow = Shadow(
+                                color = Color.Black.copy(alpha = 0.9f),
+                                offset = Offset(0f, 1f),
+                                blurRadius = 4f,
+                            ),
+                        ),
                         color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

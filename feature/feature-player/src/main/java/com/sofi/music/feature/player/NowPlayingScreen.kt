@@ -393,32 +393,40 @@ fun NowPlayingScreen(
                         color = colors.textPrimary,
                     )
                     // Artist line navigates to the artist detail (if known).
-                    // P0-37: full-width row = comfortable tap target.
-                    Text(
-                        current.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (current.artistId != null) vividAccent else colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = (if (current.artistId != null) {
-                            Modifier.clickable { onArtistClick(current.artistId!!) }
-                        } else {
-                            Modifier
-                        }).fillMaxWidth(),
-                    )
+                    // Skipped when the server has no artist and the album was
+                    // used as its fallback: showing it twice is noise.
+                    val artistLine = current.artist.takeIf {
+                        it.isNotBlank() && !it.equals(current.album, ignoreCase = true)
+                    }
+                    if (artistLine != null) {
+                        Text(
+                            artistLine,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (current.artistId != null) vividAccent else colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = (if (current.artistId != null) {
+                                Modifier.clickable { onArtistClick(current.artistId!!) }
+                            } else {
+                                Modifier
+                            }).fillMaxWidth(),
+                        )
+                    }
                     // Album line navigates to the album detail (if known).
-                    Text(
-                        current.album,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (current.albumId != null) vividAccent else colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = (if (current.albumId != null) {
-                            Modifier.clickable { onAlbumClick(current.albumId!!) }
-                        } else {
-                            Modifier
-                        }).fillMaxWidth(),
-                    )
+                    if (current.album.isNotBlank()) {
+                        Text(
+                            current.album,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (current.albumId != null) vividAccent else colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = (if (current.albumId != null) {
+                                Modifier.clickable { onAlbumClick(current.albumId!!) }
+                            } else {
+                                Modifier
+                            }).fillMaxWidth(),
+                        )
+                    }
                 }
                 FavoriteButton(viewModel)
             }

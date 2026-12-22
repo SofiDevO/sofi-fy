@@ -95,10 +95,10 @@ fun GlassSurface(
                 backgroundColor = Color.Transparent,
                 tints = listOf(
                     HazeTint(
-                        // Legibility over light artwork: a bit more of the base
-                        // tint than before (0.22) keeps white text readable
-                        // without hiding the blur.
-                        base.glassTint.copy(alpha = (0.32f * boost).coerceIn(0f, 0.85f)),
+                        // Legibility over light artwork: enough base tint to
+                        // keep white text readable even if the blur output is
+                        // unavailable (Haze falls back to the tint).
+                        base.glassTint.copy(alpha = (0.40f * boost).coerceIn(0f, 0.85f)),
                     ),
                 ),
                 // P0-17: reduce blur from 26dp to 16dp — significant GPU savings
@@ -116,6 +116,9 @@ fun GlassSurface(
             // On API < 31 the default is false (scrim only). Force the real
             // blur: RenderScript on Android 10/11, RenderEffect on 12+.
             blurEnabled = true
+            // The effect lives outside the source's layout (floating overlays),
+            // so clamping the layer to the source areas can leave it empty.
+            clipToAreasBounds = false
         }
     } else {
         Modifier
@@ -127,11 +130,23 @@ fun GlassSurface(
             .then(backdrop)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = (tintAlpha + 0.03f).coerceIn(0f, 0.9f)),
-                        accent.copy(alpha = tintAlpha * 0.5f),
-                        base.glassTint.copy(alpha = if (blurred) 0.22f else 0.35f),
-                    ),
+                    // With Haze the blur is meant to provide the body, but its
+                    // output can be empty (e.g. RenderScript on API 29 in some
+                    // screens), taking its tints with it. Keep a uniform,
+                    // legible fill either way instead of a near-transparent top.
+                    colors = if (blurred) {
+                        listOf(
+                            Color.White.copy(alpha = 0.08f),
+                            accent.copy(alpha = 0.10f),
+                            base.glassTint.copy(alpha = 0.62f),
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = (tintAlpha + 0.03f).coerceIn(0f, 0.9f)),
+                            accent.copy(alpha = tintAlpha * 0.5f),
+                            base.glassTint.copy(alpha = 0.35f),
+                        )
+                    },
                 ),
             )
             .border(BorderStroke(1.dp, Color.White.copy(alpha = border)), shape),

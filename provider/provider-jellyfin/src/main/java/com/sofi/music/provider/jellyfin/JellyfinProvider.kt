@@ -409,7 +409,7 @@ class JellyfinProvider(
         id = "JELLYFIN_$Id",
         providerId = providerId,
         title = Name,
-        artist = Artist ?: Album ?: "",
+        artist = Artist ?: ArtistItems?.firstOrNull()?.Name ?: AlbumArtist ?: "",
         artistId = ArtistItems?.firstOrNull()?.let { "JELLYFIN_${it.Id}" },
         album = Album ?: "",
         albumId = AlbumId?.let { "JELLYFIN_$it" },

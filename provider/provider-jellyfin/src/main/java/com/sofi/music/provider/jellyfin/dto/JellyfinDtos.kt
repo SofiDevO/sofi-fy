@@ -63,6 +63,8 @@ data class JellyfinItem(
     val UserData: JellyfinUserData? = null,
     val ChildCount: Int? = null,
     val Artist: String? = null,
+    /** Album-level artist; the only artist field some libraries populate. */
+    val AlbumArtist: String? = null,
     val Overview: String? = null,
     /** Playlist entry id, only present in /Playlists/{id}/Items responses. */
     val PlaylistItemId: String? = null,
