@@ -93,6 +93,9 @@ class PlaylistsViewModel @Inject constructor(
 
     fun remove(id: String) = viewModelScope.launch { repository.deletePlaylist(id) }
 
+    /** Re-creates on the server a playlist whose remote copy disappeared. */
+    fun resubmit(id: String) = viewModelScope.launch { repository.resubmit(id) }
+
     fun addSongs(id: String, songIds: List<String>) = viewModelScope.launch {
         repository.addSongs(id, songIds)
     }

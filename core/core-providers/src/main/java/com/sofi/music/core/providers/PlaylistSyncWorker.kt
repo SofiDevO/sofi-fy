@@ -102,10 +102,21 @@ class PlaylistSyncWorker @AssistedInject constructor(
                     }
                 }
                 is Outcome.Failure -> {
-                    playlistDao.markFailed(entry.id, outcome.message)
-                    playlistDao.setSyncState(payload.localPlaylistId, SyncState.SYNC_FAILED.name)
-                    // Keep FIFO order: do not skip ahead to newer operations.
-                    return@withContext if (attempts >= MAX_ATTEMPTS) Result.success() else Result.retry()
+                    val remoteGone = outcome.message?.contains("not found", ignoreCase = true) == true
+                    if (remoteGone) {
+                        // The remote playlist was deleted elsewhere: retrying
+                        // can never succeed and FIFO would block the queue
+                        // forever. Drop it; the local mirror stays so it can be
+                        // re-uploaded from Playlists.
+                        playlistDao.deleteEntry(entry.id)
+                        playlistDao.setSyncState(payload.localPlaylistId, SyncState.SYNC_FAILED.name)
+                        processed++
+                    } else {
+                        playlistDao.markFailed(entry.id, outcome.message)
+                        playlistDao.setSyncState(payload.localPlaylistId, SyncState.SYNC_FAILED.name)
+                        // Keep FIFO order: do not skip ahead to newer operations.
+                        return@withContext if (attempts >= MAX_ATTEMPTS) Result.success() else Result.retry()
+                    }
                 }
             }
             processed++

@@ -101,6 +101,10 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET remoteId = :remoteId, syncState = :state, updatedAt = :now WHERE id = :playlistId")
     suspend fun setRemoteId(playlistId: String, remoteId: String, state: String, now: Long)
 
+    /** Clears the remote link so the playlist can be uploaded again. */
+    @Query("UPDATE playlists SET remoteId = NULL, syncState = 'PENDING_SYNC', updatedAt = :now WHERE id = :playlistId")
+    suspend fun resetForReupload(playlistId: String, now: Long = System.currentTimeMillis())
+
     @Query(
         """
         UPDATE playlists

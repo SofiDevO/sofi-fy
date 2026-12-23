@@ -255,9 +255,13 @@ class PlaylistRepository @Inject constructor(
                         dao.getServerPlaylistsByProvider(registered.provider.id)
                             .filter { it.syncState == SyncState.SYNCED.name }
                             .filter { it.remoteId != null && it.remoteId !in remoteParts }
+                            // Never delete the local mirror just because the
+                            // server stopped listing it: a loss on the server
+                            // used to propagate to the app (and its songs were
+                            // lost with it). Keep it flagged so it can be
+                            // re-uploaded from the Playlists page.
                             .forEach {
-                                dao.deletePlaylistCascade(it.id)
-                                downloadedPlaylistDao.delete(it.id)
+                                dao.setSyncState(it.id, SyncState.SYNC_FAILED.name)
                             }
                     }
                 }
@@ -431,11 +435,38 @@ class PlaylistRepository @Inject constructor(
         downloadedPlaylistDao.delete(playlistId)
     }
 
-    /** Manual retry from the sync indicator. Exhausted entries are re-armed. */
+    /** Manual retry from the sync indicator: re-arms the queue and runs it now. */
     suspend fun retryFailed() = withContext(Dispatchers.IO) {
-        dao.getAllPending()
-            .filter { it.status == "FAILED" }
-            .forEach { dao.retryEntry(it.id) }
+        dao.getAllPending().forEach { dao.retryEntry(it.id) }
+        // Drop the backed-off chain so the retry runs now instead of hours later.
+        WorkManager.getInstance(appContext).cancelUniqueWork(PlaylistSyncWorker.UNIQUE_NAME)
+        scheduleSync()
+    }
+
+    /**
+     * Re-creates on the server a playlist whose remote copy disappeared
+     * (deleted from another client). Queues the CREATE and, right after, the
+     * song push: the REPLACE resolves the fresh remote id when it runs.
+     */
+    suspend fun resubmit(playlistId: String) = withContext(Dispatchers.IO) {
+        val entity = dao.getPlaylist(playlistId) ?: return@withContext
+        if (entity.isLocalOnly) return@withContext
+        val providerId = entity.providerId ?: return@withContext
+        dao.resetForReupload(playlistId)
+        enqueue(
+            PlaylistSyncOps.CREATE,
+            PlaylistSyncPayload.Create(playlistId, providerId, entity.name, entity.description),
+            PlaylistSyncOps.CREATE_PRIORITY,
+        )
+        val songIds = dao.getPlaylistSongs(playlistId).map { it.id }
+        if (songIds.isNotEmpty()) {
+            enqueue(
+                PlaylistSyncOps.REPLACE_SONGS,
+                PlaylistSyncPayload.ReplaceSongs(playlistId, providerId, songIds),
+                PlaylistSyncOps.SONGS_PRIORITY,
+            )
+        }
+        WorkManager.getInstance(appContext).cancelUniqueWork(PlaylistSyncWorker.UNIQUE_NAME)
         scheduleSync()
     }
 

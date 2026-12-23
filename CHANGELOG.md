@@ -2,6 +2,13 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.40 — 2026-12-23
+
+- Sync de playlists: una operación sobre una playlist que ya no existe en el servidor («not found») deja de reintentarse para siempre y de bloquear la cola FIFO; se descarta la entrada y la playlist queda marcada `SYNC_FAILED`.
+- Playlists: al refrescar, si el servidor deja de listar una playlist ya sincronizada, la app conserva el espejo local (antes lo borraba en cascada con sus canciones) y lo marca `SYNC_FAILED` para poder recuperarlo.
+- Playlists: nueva acción «Volver a subir al servidor» en el menú de una playlist `SYNC_FAILED`: limpia el `remoteId`, encola CREATE + REPLACE_SONGS y cancela la cadena de WorkManager en backoff para ejecutarlo ya.
+- Playlists: el indicador de cambios pendientes muestra siempre «Retry»: re-arma toda la cola (PENDING y FAILED) y cancela el backoff para sincronizar al instante.
+
 ## v1.2.39 — 2026-12-23
 
 - Reproductor ampliado: el carrusel previsualiza el vecino real de reproducción (con shuffle y repeat incluidos) usando `peekNextTrack`/`peekPreviousTrack` del player. Antes se derivaba de `queue[index ± 1]`, así que las cards no coincidían al arrancar desde una playlist o al activar shuffle.

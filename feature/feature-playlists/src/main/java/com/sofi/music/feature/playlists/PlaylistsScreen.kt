@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
@@ -73,7 +74,6 @@ fun PlaylistsScreen(
     val downloadedPlaylistIds by viewModel.downloadedPlaylistIds.collectAsStateWithLifecycle()
     val smart by viewModel.smartPlaylists.collectAsStateWithLifecycle()
     val pending by viewModel.pendingSync.collectAsStateWithLifecycle()
-    val failed by viewModel.failedSync.collectAsStateWithLifecycle()
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
@@ -145,10 +145,8 @@ fun PlaylistsScreen(
                         color = colors.textSecondary,
                         modifier = Modifier.weight(1f),
                     )
-                    if (failed > 0) {
-                        TextButton(onClick = viewModel::retryFailed) {
-                            Text("Retry", color = accent)
-                        }
+                    TextButton(onClick = viewModel::retryFailed) {
+                        Text("Retry", color = accent)
                     }
                 }
             }
@@ -303,7 +301,18 @@ fun PlaylistsScreen(
                     actionPlaylist = null
                 },
                 SheetAction("Eliminar", Icons.Default.Delete) { viewModel.remove(playlist.id) },
-            ),
+            ) + if (!playlist.isLocalOnly &&
+                playlist.syncState == com.sofi.music.core.model.SyncState.SYNC_FAILED
+            ) {
+                // The server copy is gone (or its sync failed): upload again.
+                listOf(
+                    SheetAction("Volver a subir al servidor", Icons.Default.CloudUpload) {
+                        viewModel.resubmit(playlist.id)
+                    },
+                )
+            } else {
+                emptyList()
+            },
         )
     }
 }
