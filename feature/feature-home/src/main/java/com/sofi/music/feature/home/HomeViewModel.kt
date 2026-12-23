@@ -48,6 +48,20 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { offlineMode.toggleManualOffline() }
     }
 
+    /**
+     * P2-3: discreet smart-cache warm-up for the overview. Runs once per
+     * ViewModel; the Wi-Fi/cache/online guards live in [DownloadRepository].
+     */
+    private var overviewCacheAhead = false
+
+    fun cacheOverviewAhead() {
+        if (overviewCacheAhead) return
+        overviewCacheAhead = true
+        viewModelScope.launch {
+            downloads.cacheAhead(recentlyPlayed.first(), max = 3)
+        }
+    }
+
     // Offline availability for song rows / album covers.
     val downloadStatuses = downloads.downloadStatuses
     val downloadInfos = downloads.downloadInfos

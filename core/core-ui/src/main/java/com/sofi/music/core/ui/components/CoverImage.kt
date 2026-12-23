@@ -47,9 +47,11 @@ fun CoverImage(
     // Local-first: always read the persisted offline copy when it exists.
     val local = offlineArtUri(context, url)
     val stableKey = coverArtCacheKey(url)
-    // Songs without artwork get the bundled thumbnail. The blurred background
-    // variant stays transparent: a sharp fallback stretched full-screen would
-    // fight the lyrics.
+    // Songs without artwork get the bundled thumbnail. Only as `fallback`
+    // (data == null): as a loading placeholder it made every cover flash the
+    // disc for a few milliseconds. The blurred background variant stays
+    // transparent: a sharp fallback stretched full-screen would fight the
+    // lyrics.
     val fallbackPainter = if (blurRadius == 0) {
         painterResource(R.drawable.fallback_music_thumbnail)
     } else {
@@ -76,7 +78,25 @@ fun CoverImage(
         contentDescription = contentDescription,
         modifier = modifier.clip(RoundedCornerShape(cornerRadius.dp)),
         contentScale = contentScale,
-        placeholder = fallbackPainter,
-        error = fallbackPainter,
+        fallback = fallbackPainter,
+    )
+}
+
+/**
+ * Warms Coil's caches for artwork that is about to be shown (carousel
+ * neighbors, next screens…). Uses the same stable cache keys as [CoverImage],
+ * so the later render is an instant cache hit.
+ */
+fun preloadCover(context: android.content.Context, url: String?, sizeHint: Int = 1024) {
+    if (url.isNullOrBlank()) return
+    val local = offlineArtUri(context, url)
+    val key = coverArtCacheKey(url)
+    coil3.SingletonImageLoader.get(context).enqueue(
+        ImageRequest.Builder(context)
+            .data(local ?: url)
+            .memoryCacheKey(key)
+            .diskCacheKey(key)
+            .size(sizeHint, sizeHint)
+            .build(),
     )
 }

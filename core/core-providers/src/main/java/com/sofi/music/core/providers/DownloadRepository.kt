@@ -135,6 +135,30 @@ class DownloadRepository @Inject constructor(
     fun observeDownloads(): Flow<List<com.sofi.music.core.model.DownloadItem>> =
         downloadDao.observeAll().map { list -> list.map { it.toDownloadItem() } }
 
+    /**
+     * Discreet prefetch for the overview: keeps a small, bounded set of likely
+     * next tracks in the smart cache so playback starts instantly.
+     *
+     * Guards: Wi-Fi only (never spends mobile data), cache enabled, online,
+     * non-local songs and no existing row (any status). The LRU cap still
+     * applies to everything queued here.
+     */
+    suspend fun cacheAhead(songs: List<Song>, max: Int = 3): Int {
+        if (max <= 0) return 0
+        if (cacheLimitBytes() <= 0L) return 0
+        if (offlineMode.isOfflineNow()) return 0
+        if (!offlineMode.isOnWifiNow()) return 0
+        val format = defaultFormat()
+        var queued = 0
+        for (song in songs) {
+            if (queued >= max) break
+            if (song.providerId == ProviderType.LOCAL.name) continue
+            if (downloadDao.byId(song.id) != null) continue
+            queued += enqueue(listOf(song), format, DownloadDestination.DEVICE, DownloadKind.CACHE)
+        }
+        return queued
+    }
+
     // ---------- offline badges ----------
 
     private val statusScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,8 +28,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +52,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -53,6 +65,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -100,11 +113,14 @@ private const val COOLDOWN_MS = 4_000L
 fun LyricsScreen(
     viewModel: LyricsViewModel = hiltViewModel(),
     modifier: Modifier = Modifier,
+    /** Called when the handle is tapped or dragged down far enough. */
+    onCollapse: () -> Unit = {},
 ) {
     val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val positionState by viewModel.position.collectAsStateWithLifecycle()
     val duration by viewModel.duration.collectAsStateWithLifecycle()
+    val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val track by viewModel.currentTrack.collectAsStateWithLifecycle()
     val lyrics = lyricsState
     val position = positionState
@@ -184,19 +200,40 @@ fun LyricsScreen(
             // Drag handle painted over our own backdrop (the sheet itself is
             // window-transparent and edge-to-edge, so the status bar strip is
             // no longer a raw hole showing the screen behind).
+            // The whole 44 dp strip is the drag target: the 4 dp pill alone
+            // was impossible to grab, so the gesture ended up scrolling the
+            // lyrics or pulling the system notification shade instead.
+            val collapseThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
+            var handleDrag by remember { mutableFloatStateOf(0f) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(top = 10.dp, bottom = 8.dp),
+                    .height(44.dp)
+                    .pointerInput(onCollapse) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (handleDrag > collapseThresholdPx) onCollapse()
+                                handleDrag = 0f
+                            },
+                            onDragCancel = { handleDrag = 0f },
+                        ) { change, dragAmount ->
+                            change.consume()
+                            handleDrag = (handleDrag + dragAmount).coerceAtLeast(0f)
+                        }
+                    }
+                    .pointerInput(onCollapse) {
+                        detectTapGestures { onCollapse() }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .width(36.dp)
+                        .offset { IntOffset(0, handleDrag.toInt()) }
+                        .width(40.dp)
                         .height(4.dp)
                         .background(
-                            color = Color.White.copy(alpha = 0.55f),
+                            color = Color.White.copy(alpha = 0.65f),
                             shape = RoundedCornerShape(2.dp),
                         ),
                 )
@@ -255,6 +292,17 @@ fun LyricsScreen(
                     onSeek = viewModel::seekTo,
                 )
             }
+
+            // P2-2: mini transport under the timeline so the panel is usable
+            // without closing it.
+            LyricsControls(
+                coverUrl = track?.coverArtUrl,
+                isPlaying = isPlaying,
+                accent = accent,
+                onPrevious = viewModel::previous,
+                onToggle = viewModel::togglePlayPause,
+                onNext = viewModel::next,
+            )
         }
     }
 }
@@ -499,6 +547,70 @@ private fun LyricsTimeline(
                 fontSize = 12.sp,
             )
         }
+    }
+}
+
+/** P2-2: mini transport under the timeline: thumbnail + prev/play-pause/next. */
+@Composable
+private fun LyricsControls(
+    coverUrl: String?,
+    isPlaying: Boolean,
+    accent: Color,
+    onPrevious: () -> Unit,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val textPrimary = LocalBaseThemeColors.current.textPrimary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(
+            url = coverUrl,
+            contentDescription = null,
+            modifier = Modifier.size(40.dp),
+            cornerRadius = 8,
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        IconButton(onClick = onPrevious) {
+            Icon(
+                imageVector = Icons.Default.SkipPrevious,
+                contentDescription = "Anterior",
+                tint = textPrimary,
+                modifier = Modifier.size(32.dp),
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(accent)
+                .clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (isPlaying) "Pausa" else "Reproducir",
+                tint = Color.White,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        IconButton(onClick = onNext) {
+            Icon(
+                imageVector = Icons.Default.SkipNext,
+                contentDescription = "Siguiente",
+                tint = textPrimary,
+                modifier = Modifier.size(32.dp),
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        // Balances the thumbnail so the transport stays centered.
+        Spacer(modifier = Modifier.size(40.dp))
     }
 }
 

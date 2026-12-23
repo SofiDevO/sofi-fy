@@ -1,10 +1,15 @@
 package com.sofi.music.feature.player
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +18,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,6 +47,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,14 +55,18 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.common.formatTime
+import com.sofi.music.core.designsystem.components.NeonBorder
 import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.components.WaveformTrack
 import com.sofi.music.core.designsystem.theme.FavoriteRed
@@ -63,6 +75,9 @@ import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.ui.components.preloadCover
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun FavoriteButton(viewModel: PlayerViewModel) {
@@ -295,6 +310,183 @@ internal fun PlayButton(
             )
         }
     }
+}
+
+/**
+ * P2-1: horizontal cover carousel for the expanded player.
+ *
+ * At rest only the current cover is visible. Dragging left/right slides the
+ * adjacent queue cover in from that edge while the current one is pushed out;
+ * releasing past ~80 dp changes the track (the old swipe behavior as
+ * fallback), otherwise the slide springs back. Per-frame values are read in
+ * `graphicsLayer`, so dragging never recomposes the cards.
+ *
+ * With animations disabled only the horizontal translation is applied and
+ * there is no spring back.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun CoverCarousel(
+    queue: List<PlayableTrack>,
+    currentIndex: Int,
+    isPlaying: Boolean,
+    accent: Color,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+) {
+    val current = queue.getOrNull(currentIndex) ?: return
+    val next = queue.getOrNull(currentIndex + 1)
+    val previous = queue.getOrNull(currentIndex - 1)
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var boxWidth by remember { mutableIntStateOf(0) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var settling by remember { mutableStateOf(false) }
+
+    // Warm only the ±1 neighbors; the queue is never preloaded wholesale.
+    LaunchedEffect(queue, currentIndex) {
+        preloadCover(context, next?.coverArtUrl)
+        preloadCover(context, previous?.coverArtUrl)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .onSizeChanged { boxWidth = it.width }
+            .pointerInput(currentIndex, boxWidth) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragging = true },
+                    onDragEnd = {
+                        dragging = false
+                        when {
+                            offset < -swipeThreshold -> onNext()
+                            offset > swipeThreshold -> onPrevious()
+                        }
+                        if (abs(offset) > swipeThreshold) {
+                            offset = 0f
+                        } else if (animationsEnabled) {
+                            settling = true
+                            scope.launch {
+                                animate(
+                                    initialValue = offset,
+                                    targetValue = 0f,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                ) { value, _ -> offset = value }
+                                settling = false
+                            }
+                        } else {
+                            offset = 0f
+                        }
+                    },
+                    onDragCancel = {
+                        dragging = false
+                        offset = 0f
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val width = boxWidth.toFloat().coerceAtLeast(1f)
+                    offset = (offset + dragAmount).coerceIn(-width, width)
+                }
+            },
+    ) {
+        // Entering covers sit behind the current one, only during the gesture.
+        if (dragging || settling) {
+            next?.let { track ->
+                CarouselCard(
+                    track = track,
+                    modifier = Modifier.matchParentSize().graphicsLayer {
+                        val width = size.width.coerceAtLeast(1f)
+                        val progress = (-offset / width).coerceIn(0f, 1f)
+                        translationX = width * (1f - progress)
+                        if (animationsEnabled) {
+                            val scale = 0.92f + 0.08f * progress
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = progress
+                            rotationZ = (1f - progress) * 6f
+                        } else {
+                            alpha = 1f
+                        }
+                    },
+                )
+            }
+            previous?.let { track ->
+                CarouselCard(
+                    track = track,
+                    modifier = Modifier.matchParentSize().graphicsLayer {
+                        val width = size.width.coerceAtLeast(1f)
+                        val progress = (offset / width).coerceIn(0f, 1f)
+                        translationX = -width * (1f - progress)
+                        if (animationsEnabled) {
+                            val scale = 0.92f + 0.08f * progress
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = progress
+                            rotationZ = -(1f - progress) * 6f
+                        } else {
+                            alpha = 1f
+                        }
+                    },
+                )
+            }
+        }
+
+        // Current cover, on top.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    translationX = offset * 0.8f
+                    val width = size.width.coerceAtLeast(1f)
+                    val progress = (abs(offset) / width).coerceIn(0f, 1f)
+                    if (animationsEnabled) {
+                        scaleX = 1f - progress * 0.06f
+                        scaleY = 1f - progress * 0.06f
+                        rotationZ = (offset / width) * 3f
+                    }
+                }
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        ) {
+            CoverImage(
+                url = current.coverArtUrl,
+                contentDescription = current.album,
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 18,
+                sizeHint = 1024,
+            )
+            if (isPlaying && !dragging) {
+                NeonBorder(
+                    accent = accent,
+                    modifier = Modifier.matchParentSize().padding(1.dp),
+                    cornerRadius = 17.dp,
+                )
+            }
+        }
+
+        overlay()
+    }
+}
+
+@Composable
+private fun CarouselCard(
+    track: PlayableTrack,
+    modifier: Modifier = Modifier,
+) {
+    CoverImage(
+        url = track.coverArtUrl,
+        contentDescription = null,
+        modifier = modifier,
+        cornerRadius = 18,
+        sizeHint = 1024,
+    )
 }
 
 /** Compact action for the row under the transport controls. */

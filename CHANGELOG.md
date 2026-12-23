@@ -2,6 +2,14 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.35 — 2026-12-22
+
+- Reproductor ampliado: carrusel de portadas con arrastre (la vecina entra desde el borde y la actual se empuja; al soltar más allá del umbral ~80 dp cambia la pista, si no vuelve con spring). Precarga solo las portadas vecinas (±1) usando la clave estable de Coil.
+- Al cambiar de canción (siguiente/anterior, botones o swipe) la reproducción arranca aunque estuviera en pausa.
+- Lyrics: mini controles inferiores (miniatura + anterior/play-pausa/siguiente) y zona de arrastre de 44 dp para cerrar el panel tocando o deslizando hacia abajo.
+- Smart cache: prefetch discreto al entrar a Home (máx. 3 pistas recientes), solo en Wi-Fi, con caché activa y sin modo offline (P2-3).
+- Carátula de fallback solo cuando la URL es nula: ya no se muestra como placeholder de carga (parpadeo en cada portada).
+
 ## v1.2.34 — 2026-12-22
 
 - Refactor de calidad y Clean Architecture: IDs compuestos centralizados en `ProviderIds` (core-model), formateo de tiempo/bytes/HTML compartido en `core-common/Formatting.kt`, merge visual puro extraído a `LibraryMerge.kt` y Quick Connect de Jellyfin orquestado por `ProviderManager.QuickConnectSession`.

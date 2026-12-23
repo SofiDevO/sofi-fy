@@ -60,4 +60,12 @@ class ConnectivityObserver @Inject constructor(
         val caps = manager.getNetworkCapabilities(network) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
+
+    /** True only on Wi-Fi (prefetch must never spend mobile data). */
+    fun isCurrentlyOnWifi(): Boolean {
+        val manager = cm ?: return false
+        val network = manager.activeNetwork ?: return false
+        val caps = manager.getNetworkCapabilities(network) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
 }

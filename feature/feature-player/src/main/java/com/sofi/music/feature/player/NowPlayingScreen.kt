@@ -120,6 +120,8 @@ fun NowPlayingScreen(
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val queue by viewModel.queue.collectAsStateWithLifecycle()
+    val queueIndex by viewModel.currentIndex.collectAsStateWithLifecycle()
 
     val current = track ?: run { onBack(); return }
 
@@ -278,65 +280,35 @@ fun NowPlayingScreen(
             // No top bar row — the collapse chevron floats over the
             // cover's top-left corner below (saves ~60dp of vertical space).
 
-            // ---- artwork ----
-            // Simple: horizontal swipe = same as the next/previous buttons.
-            var dragOffset by remember { mutableFloatStateOf(0f) }
-            val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
-
+            // ---- artwork: P2-1 cover carousel ----
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .graphicsLayer { translationX = dragOffset * 0.3f }
-                        .combinedClickable(
-                            onClick = { showLyrics = true },
-                            onLongClick = { showArtworkActions = true },
+                CoverCarousel(
+                    queue = queue,
+                    currentIndex = queueIndex,
+                    isPlaying = isPlaying,
+                    accent = vividAccent,
+                    onNext = viewModel::next,
+                    onPrevious = viewModel::previous,
+                    onClick = { showLyrics = true },
+                    onLongClick = { showArtworkActions = true },
+                    overlay = {
+                        // Collapse chevron floating over the cover's corner.
+                        GlassIconButton(
+                            icon = Icons.Default.ExpandMore,
+                            contentDescription = "Collapse",
+                            onClick = onBack,
+                            size = 38,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(top = 6.dp, start = 6.dp),
                         )
-                        .pointerInput(current.trackId) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    // Swipe left → next, swipe right → previous.
-                                    if (dragOffset < -swipeThreshold) viewModel.next()
-                                    else if (dragOffset > swipeThreshold) viewModel.previous()
-                                    dragOffset = 0f
-                                },
-                                onDragCancel = { dragOffset = 0f },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                dragOffset += dragAmount
-                            }
-                        },
-                ) {
-                    CoverImage(
-                        url = current.coverArtUrl,
-                        contentDescription = current.album,
-                        modifier = Modifier.fillMaxSize(),
-                        cornerRadius = 18,
-                    )
-                    // Neon comet traveling around the artwork.
-                    NeonBorder(
-                        accent = vividAccent,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .padding(1.dp),
-                        cornerRadius = 17.dp,
-                    )
-                    // Collapse chevron floating over the cover's corner.
-                    GlassIconButton(
-                        icon = Icons.Default.ExpandMore,
-                        contentDescription = "Collapse",
-                        onClick = onBack,
-                        size = 38,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(top = 6.dp, start = 6.dp),
-                    )
-                }
+                    },
+                )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -499,6 +471,7 @@ fun NowPlayingScreen(
     }
 
     if (showLyrics) {
+        val lyricsScope = rememberCoroutineScope()
         ModalBottomSheet(
             onDismissRequest = { showLyrics = false },
             sheetState = lyricsSheetState,
@@ -508,7 +481,14 @@ fun NowPlayingScreen(
             scrimColor = Color.Black.copy(alpha = 0.45f),
             dragHandle = null,
         ) {
-            LyricsScreen()
+            LyricsScreen(
+                onCollapse = {
+                    lyricsScope.launch {
+                        lyricsSheetState.hide()
+                        showLyrics = false
+                    }
+                },
+            )
         }
     }
 

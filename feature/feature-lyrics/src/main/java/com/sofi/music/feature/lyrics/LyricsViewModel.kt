@@ -45,6 +45,14 @@ class LyricsViewModel @Inject constructor(
     val duration: StateFlow<Long> = controller.duration
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
+    /** Play state for the mini transport controls. */
+    val isPlaying: StateFlow<Boolean> = controller.isPlaying
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun togglePlayPause() = controller.togglePlayPause()
+    fun next() = controller.seekToNext()
+    fun previous() = controller.seekToPrevious()
+
     val lyrics: StateFlow<Lyrics?> = combine(
         currentTrack,
         lyricsRepository.cache,

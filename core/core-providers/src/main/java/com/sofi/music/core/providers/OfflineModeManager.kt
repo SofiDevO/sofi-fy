@@ -56,6 +56,9 @@ class OfflineModeManager @Inject constructor(
     /** Suspend snapshot for guards (search, radio, sync, lyrics, downloads). */
     suspend fun isOfflineNow(): Boolean =
         settings.observeOfflineMode().first() || !connectivity.isCurrentlyOnline()
+
+    /** Wi-Fi check for discretionary work (prefetch must not spend mobile data). */
+    fun isOnWifiNow(): Boolean = connectivity.isCurrentlyOnWifi()
 }
 
 /** Thrown/returned by guarded operations while the app is in offline mode. */

@@ -396,20 +396,33 @@ class PlayerHolder @Inject constructor(
         heavySave()
     }
 
-    override fun seekToNext() = player.seekToNext()
+    // Changing track (next/previous, swipe or transport buttons) resumes
+    // playback: skipping while paused should start the new song, not stay
+    // silent. `play()` is a no-op when playback is already running.
+    override fun seekToNext() {
+        player.seekToNext()
+        player.play()
+    }
 
     override fun seekToPrevious() {
         if (player.contentPosition > 3_000) player.seekTo(0) else player.seekToPrevious()
+        player.play()
     }
 
     // Swipe gestures must ALWAYS change tracks, never restart the
     // current one. seekToPrevious() restarts if >3s into the track.
     override fun nextTrack() {
-        if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+        if (player.hasNextMediaItem()) {
+            player.seekToNextMediaItem()
+            player.play()
+        }
     }
 
     override fun previousTrack() {
-        if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
+        if (player.hasPreviousMediaItem()) {
+            player.seekToPreviousMediaItem()
+            player.play()
+        }
     }
 
     override fun seekToTimelineIndex(index: Int) {

@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import com.sofi.music.core.model.Genre
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.OfflineNotice
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +93,13 @@ fun HomeScreen(
     val bottomPadding = LocalPlayerBottomPadding.current
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val noProviders = providers.isEmpty()
+
+    // P2-3: discreet smart-cache warm-up for the overview. Wi-Fi only and no
+    // UI feedback; a short delay means it only runs if the user stays here.
+    LaunchedEffect(Unit) {
+        delay(1_500)
+        viewModel.cacheOverviewAhead()
+    }
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
     var actionArtist by remember { mutableStateOf<Artist?>(null) }
     var actionSong by remember { mutableStateOf<Song?>(null) }
