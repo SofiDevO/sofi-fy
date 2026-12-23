@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -87,6 +88,7 @@ fun ServerSettingsScreen(
     val localScanStatus by viewModel.localScanStatus.collectAsStateWithLifecycle()
     val onlineLyrics by viewModel.onlineLyricsEnabled.collectAsStateWithLifecycle()
     val onlineLyricsProbe by viewModel.onlineLyricsProbe.collectAsStateWithLifecycle()
+    val removalStatus by viewModel.removalStatus.collectAsStateWithLifecycle()
 
     var showRestoreConfirm by remember { mutableStateOf(false) }
     var pendingDisconnect by remember { mutableStateOf<Provider?>(null) }
@@ -110,6 +112,13 @@ fun ServerSettingsScreen(
         clipboard.setText(AnnotatedString(url))
         snackbarHostState.showSnackbar("Enlace copiado al portapapeles")
         viewModel.consumeSharedUrl()
+    }
+
+    // Removing a server purges a lot of data: keep the user informed.
+    LaunchedEffect(removalStatus) {
+        val message = removalStatus ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        viewModel.consumeRemovalStatus()
     }
 
     fun copyLink(url: String) {
@@ -303,7 +312,9 @@ fun ServerSettingsScreen(
                     }
 
                     val scan = admin.scanStatus
-                    if (scan != null) {
+                    // Admin-gated actions stay hidden for non-admin accounts
+                    // (Jellyfin answers 401/403 on /ScheduledTasks).
+                    if (scan != null && info?.isAdmin != false) {
                         SettingsDivider()
                         SettingsRow(
                             title = "Escanear ahora",
@@ -316,6 +327,13 @@ fun ServerSettingsScreen(
                             onClick = { viewModel.startServerScan() },
                         )
                     }
+                    if (info?.isAdmin == false) {
+                        SettingsDivider()
+                        SettingsRow(
+                            title = "Solo administradores",
+                            subtitle = "Tu cuenta no puede gestionar el servidor (escaneo, bibliotecas).",
+                        )
+                    }
 
                     SettingsDivider()
                     SettingsRow(
@@ -325,7 +343,7 @@ fun ServerSettingsScreen(
                             SettingsViewModel.SyncStatus.Failed -> "Fallo al sincronizar · reintentar"
                             SettingsViewModel.SyncStatus.Idle -> "Sincronizar"
                         },
-                        subtitle = "Escaneo del servidor, biblioteca y letras",
+                        subtitle = "Actualiza la biblioteca y las letras desde el servidor",
                         icon = Icons.Default.Sync,
                         onClick = viewModel::synchronize,
                     )

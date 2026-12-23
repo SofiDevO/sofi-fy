@@ -442,6 +442,18 @@ class PlayerHolder @Inject constructor(
         heavySave()
     }
 
+    override fun stopAndClearQueue() {
+        player.stop()
+        player.clearMediaItems()
+        _queue.value = emptyList()
+        _nowPlaying.value = null
+        _currentIndex.value = -1
+        _position.value = 0L
+        _duration.value = 0L
+        // Persisted session must not resurrect a removed server's track.
+        scope.launch(Dispatchers.IO) { persistence.clear() }
+    }
+
     override fun setShuffleEnabled(enabled: Boolean) {
         player.shuffleModeEnabled = enabled
     }

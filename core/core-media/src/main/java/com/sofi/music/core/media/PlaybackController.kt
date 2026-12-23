@@ -55,6 +55,9 @@ interface PlaybackController {
     fun seekToTimelineIndex(index: Int)
     fun seekTo(positionMs: Long)
     fun removeAt(index: Int)
+
+    /** Stop playback and drop the whole queue (e.g. its server was removed). */
+    fun stopAndClearQueue()
     fun setShuffleEnabled(enabled: Boolean)
     fun cycleRepeatMode()
 

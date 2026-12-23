@@ -2,6 +2,16 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.37 — 2026-12-22
+
+- Jellyfin: la sync pagina de verdad (`StartIndex` + `TotalRecordCount`) álbumes, canciones, artistas y contenido de carpetas; ya no se trunca a 500/1000 items. Se elimina el N+1 de detalle por álbum (2 peticiones por álbum), que dominaba el tiempo de importación.
+- Jellyfin: «Escanear ahora» usa el endpoint real `POST /ScheduledTasks/Running/{id}` (antes 404), y `/Users/{id}/Views` se parsea con su wrapper `Items` de Jellyfin 12 (antes fallaba «No se pudo leer folders»).
+- Jellyfin: el streaming en calidad Original usa `/Audio/{id}/stream?Static=true`; el endpoint legacy `universal` devolvía 401 en Jellyfin 12.1 aunque el token fuera válido.
+- Jellyfin: artistas similares en el detalle de artista (`GET /Artists/{id}/Similar`).
+- Jellyfin: se detecta `Policy.IsAdministrator` en `/Users/Me`; las acciones de administración (escaneo) se ocultan a cuentas no-admin y no se llama al endpoint gated.
+- Eliminar un servidor ahora purga todas sus referencias: descargas (filas, archivos, artworks y trabajos en cola), playlists espejo con su cola de sync, artistas seguidos y letras cacheadas, además de la biblioteca. La purga va en lote, el servidor desaparece de la lista al instante, se muestra un snackbar de progreso y la cola/mini reproductor dejan de mostrar sus pistas.
+- «Sincronizar» en Administración ya no lanza un escaneo del servidor: solo refresca la biblioteca y las letras (el escaneo es «Escanear ahora»).
+
 ## v1.2.36 — 2026-12-22
 
 - Lyrics: al arrastrar hacia abajo se desliza **todo el panel** siguiendo el dedo (antes solo se movía la píldora) y se cierra al soltar pasado el umbral; por debajo del umbral vuelve a su sitio.

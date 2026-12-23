@@ -23,6 +23,7 @@ android {
         disable += "NullSafeMutableLiveData"
         disable += "SuspiciousModifierThen"
         disable += "AutoboxingStateCreation"
+        disable += "MultipleAwaitPointerEventScopes"
     }
 }
 

@@ -28,8 +28,8 @@ android {
         applicationId = "com.sofi.music"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10057
-        versionName = "1.2.36"
+        versionCode = 10058
+        versionName = "1.2.37"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -82,6 +82,8 @@ android {
     // Known lint-tool crashes on Compose sources; see root build.gradle.kts.
     lint {
         disable += "SuspiciousModifierThen"
+        disable += "AutoboxingStateCreation"
+        disable += "MultipleAwaitPointerEventScopes"
         disable += "NullSafeMutableLiveData"
     }
 }

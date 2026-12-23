@@ -16,6 +16,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
     lint {
         disable += "SuspiciousModifierThen"
+        disable += "AutoboxingStateCreation"
+        disable += "MultipleAwaitPointerEventScopes"
         disable += "NullSafeMutableLiveData"
     }
 }

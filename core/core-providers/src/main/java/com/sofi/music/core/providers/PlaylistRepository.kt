@@ -267,6 +267,25 @@ class PlaylistRepository @Inject constructor(
         firstError ?: Result.Success(imported)
     }
 
+    /**
+     * Drops everything tied to a removed server: its mirrored playlists, their
+     * crossings, queued sync operations and download tracking. Local-only
+     * playlists are untouched (`isLocalOnly = 0` filter in the DAO).
+     */
+    suspend fun removeForProvider(providerId: String) = withContext(Dispatchers.IO) {
+        val removed = dao.getServerPlaylistsByProvider(providerId)
+        if (removed.isEmpty()) return@withContext
+        val removedIds = removed.map { it.id }.toSet()
+        // sync_queue has no playlist column: the payload embeds the local id.
+        dao.getAllPending()
+            .filter { entry -> removedIds.any { it in entry.payload } }
+            .forEach { dao.deleteEntry(it.id) }
+        removed.forEach { playlist ->
+            downloadedPlaylistDao.delete(playlist.id)
+            dao.deletePlaylistCascade(playlist.id)
+        }
+    }
+
     // ---------- Optimistic mutations ----------
 
     /**

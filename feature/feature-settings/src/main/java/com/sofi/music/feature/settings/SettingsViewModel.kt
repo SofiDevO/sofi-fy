@@ -11,6 +11,7 @@ import com.sofi.music.core.model.StreamQuality
 import com.sofi.music.core.providers.AdminRepository
 import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.LibraryRepository
+import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.LyricsRepository
 import com.sofi.music.core.providers.OfflineModeManager
 import com.sofi.music.core.providers.ProviderManager
@@ -32,6 +33,7 @@ class SettingsViewModel @Inject constructor(
     private val downloads: DownloadRepository,
     private val providerManager: ProviderManager,
     private val libraryRepository: LibraryRepository,
+    private val playlistRepository: PlaylistRepository,
     private val adminRepository: AdminRepository,
     private val lyricsRepository: LyricsRepository,
     private val offlineMode: OfflineModeManager,
@@ -59,12 +61,44 @@ class SettingsViewModel @Inject constructor(
         providerManager.providers
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Sign out of a server: drops credentials, config and its cached library. */
+    /**
+     * Sign out of a server: drops credentials, config and every cached
+     * reference to it (library, downloads with their files, mirrored
+     * playlists and queued sync, cached lyrics).
+     */
     fun removeProvider(providerId: String) = viewModelScope.launch {
-        libraryRepository.removeProviderLibrary(providerId)
+        // Feedback first: the purge can take a while on big libraries.
+        val name = providerManager.providers.value
+            .firstOrNull { it.provider.id == providerId }?.provider?.name
+        _removalStatus.value = "Eliminando ${name ?: "servidor"} y sus datos…"
+        // Unregister first: the server leaves the list immediately while the
+        // purge below (downloads, playlists, lyrics) finishes in background.
         providerManager.removeProvider(providerId)
+        val songIds = libraryRepository.songIdsOfProvider(providerId)
+        // The mini player must not keep the removed server's track either.
+        val removedIds = songIds.toSet()
+        val currentTrack = playbackController.nowPlaying.value
+        if (currentTrack != null && currentTrack.trackId in removedIds) {
+            playbackController.stopAndClearQueue()
+        } else {
+            val queue = playbackController.queue.value
+            for (index in queue.indices.reversed()) {
+                if (queue[index].trackId in removedIds) playbackController.removeAt(index)
+            }
+        }
+        downloads.removeForSongs(songIds)
+        playlistRepository.removeForProvider(providerId)
+        lyricsRepository.invalidateAll(songIds)
+        libraryRepository.removeProviderLibrary(providerId)
         adminRepository.refresh()
+        _removalStatus.value = "Servidor eliminado"
     }
+
+    /** Transient message shown as a snackbar while/after removing a server. */
+    private val _removalStatus = MutableStateFlow<String?>(null)
+    val removalStatus: StateFlow<String?> = _removalStatus.asStateFlow()
+
+    fun consumeRemovalStatus() { _removalStatus.value = null }
 
     /** Local folders picked with the system directory picker. */
     val localDirectories: StateFlow<List<String>> = providerManager.localDirectories
@@ -255,10 +289,8 @@ class SettingsViewModel @Inject constructor(
     val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
     /**
-     * Una sola acción: (1) dispara escaneo del servidor (`startScan`, tolera
-     * servidores sin soporte) + `LibraryRepository.syncAll()`, y (2) invalida
-     * la caché de letras de la biblioteca (memoria + Room `lyrics_cache`) para
-     * que se redescargen. Feedback por [syncStatus]; degradación limpia.
+     * Refresca los últimos cambios del servidor: syncAll + invalidar letras.
+     * NO lanza escaneo del servidor (eso es «Escanear ahora»).
      */
     fun synchronize() = viewModelScope.launch {
         // No sync while offline.
@@ -269,11 +301,9 @@ class SettingsViewModel @Inject constructor(
         if (_syncStatus.value == SyncStatus.Syncing) return@launch
         _syncStatus.value = SyncStatus.Syncing
         val ok = runCatching {
-            // 1. Escaneo del servidor (si no expone escaneo, no rompe nada).
-            runCatching { adminRepository.startScan() }
-            // 2. Re-sync de biblioteca.
+            // 1. Re-sync de biblioteca.
             libraryRepository.syncAll().getOrThrow()
-            // 3. Letras: invalidar caché; se recarga bajo demanda.
+            // 2. Letras: invalidar caché; se recarga bajo demanda.
             lyricsRepository.invalidateAll()
         }.isSuccess
         _syncStatus.value = if (ok) SyncStatus.Done else SyncStatus.Failed

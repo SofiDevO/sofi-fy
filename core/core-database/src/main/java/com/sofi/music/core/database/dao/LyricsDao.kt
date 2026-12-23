@@ -19,6 +19,10 @@ interface LyricsDao {
     @Query("DELETE FROM lyrics_cache")
     suspend fun deleteAll()
 
+    /** Batch delete when a whole server is removed. */
+    @Query("DELETE FROM lyrics_cache WHERE songId IN (:songIds)")
+    suspend fun deleteAll(songIds: List<String>)
+
     /** Keep the cache bounded (oldest entries first). */
     @Query(
         """

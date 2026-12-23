@@ -5,6 +5,7 @@ import com.sofi.music.provider.jellyfin.dto.JellyfinAuthRequest
 import com.sofi.music.provider.jellyfin.dto.JellyfinAuthResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinItem
 import com.sofi.music.provider.jellyfin.dto.JellyfinItemsResponse
+import com.sofi.music.provider.jellyfin.dto.JellyfinViewsResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackInfoRequest
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackInfoResponse
 import com.sofi.music.provider.jellyfin.dto.JellyfinPlaybackProgressInfo
@@ -136,24 +137,89 @@ class JellyfinClient(
         return response.items
     }
 
-    suspend fun getArtistIndex(): List<JellyfinItem> {
-        val response: JellyfinItemsResponse = get(
-            "/Artists",
-            mapOf(
-                "userId" to userId,
-                "Limit" to "500",
-                "enableUserData" to "true",
-                "Fields" to "PrimaryImageAspectRatio,UserData",
-            ),
-        )
-        return response.items
+    /**
+     * Full album listing (every page). The single-page [getAlbums] stays for
+     * cheap probes (connection validation with limit = 1).
+     */
+    suspend fun getAllAlbums(): List<JellyfinItem> = getAllItems(
+        "/Items",
+        mapOf(
+            "userId" to userId,
+            "IncludeItemTypes" to "MusicAlbum",
+            "Recursive" to "true",
+            "SortBy" to "SortName",
+            "SortOrder" to "Ascending",
+            "Fields" to "PrimaryImageAspectRatio,DateCreated,MediaSourceCount",
+        ),
+    )
+
+    /** Full song listing (every page). */
+    suspend fun getAllSongs(): List<JellyfinItem> = getAllItems(
+        "/Items",
+        mapOf(
+            "userId" to userId,
+            "IncludeItemTypes" to "Audio",
+            "Recursive" to "true",
+            "Fields" to "PrimaryImageAspectRatio,AlbumPrimaryImageTag",
+        ),
+    )
+
+    /**
+     * Walks `/Items`-style listings with StartIndex until the server stops
+     * returning full pages (or the reported TotalRecordCount is reached).
+     * Without this, large libraries were silently truncated at 500/1000 items.
+     */
+    private suspend fun getAllItems(
+        path: String,
+        params: Map<String, String>,
+        pageSize: Int = 500,
+    ): List<JellyfinItem> {
+        val all = mutableListOf<JellyfinItem>()
+        var start = 0
+        while (true) {
+            val response: JellyfinItemsResponse = get(
+                path,
+                params + mapOf(
+                    "StartIndex" to start.toString(),
+                    "Limit" to pageSize.toString(),
+                ),
+            )
+            all += response.items
+            start += response.items.size
+            val total = response.totalRecordCount
+            if (response.items.size < pageSize || (total > 0 && all.size >= total)) break
+        }
+        return all
     }
+
+    suspend fun getArtistIndex(): List<JellyfinItem> = getAllItems(
+        "/Artists",
+        mapOf(
+            "userId" to userId,
+            "enableUserData" to "true",
+            "Fields" to "PrimaryImageAspectRatio,UserData",
+        ),
+    )
 
     suspend fun getArtist(id: String): JellyfinItem? = try {
         get<JellyfinItem>("/Artists/$id")
     } catch (e: Exception) {
         null
     }
+
+    /**
+     * Similar artists. `GET /Artists/{id}/Similar` answers a bare
+     * BaseItemDto array (same shape as `/ScheduledTasks`), not an
+     * ItemsResponse wrapper.
+     */
+    suspend fun getSimilarArtists(artistId: String, limit: Int = 20): List<JellyfinItem> = get(
+        "/Artists/$artistId/Similar",
+        mapOf(
+            "userId" to userId,
+            "Limit" to limit.toString(),
+            "Fields" to "PrimaryImageAspectRatio",
+        ),
+    )
 
     suspend fun getAlbum(id: String): JellyfinItem? = try {
         get<JellyfinItem>("/Items/$id")
@@ -372,7 +438,9 @@ class JellyfinClient(
                 "api_key=$accessToken",
                 "DeviceId=$deviceId",
             ).joinToString("&")
-            return "$baseUrl/Audio/$itemId/universal?$params"
+            // `/stream` is the canonical direct endpoint; the legacy
+            // `/universal` answers 401 on Jellyfin 12.1 even with a valid token.
+            return "$baseUrl/Audio/$itemId/stream?$params"
         }
         val params = listOf(
             "api_key=$accessToken",
@@ -413,30 +481,31 @@ class JellyfinClient(
 
     suspend fun scheduledTasks(): List<JellyfinTask> = get("/ScheduledTasks")
 
-    suspend fun runTask(taskId: String) = postRaw("/ScheduledTasks/$taskId/Run")
+    /** Jellyfin 12 uses `POST /ScheduledTasks/Running/{id}` (there is no `/Run` suffix). */
+    suspend fun runTask(taskId: String) = postRaw("/ScheduledTasks/Running/$taskId")
 
-    suspend fun userViews(): List<JellyfinUserView> = get("/Users/$userId/Views")
+    suspend fun userViews(): List<JellyfinUserView> {
+        val response: JellyfinViewsResponse = get("/Users/$userId/Views")
+        return response.items
+    }
 
     /** Items of one library view (ParentId), without the global recursive scan. */
     suspend fun itemsInFolder(
         folderId: String,
         itemType: String,
         limit: Int = 500,
-    ): List<JellyfinItem> {
-        val response: JellyfinItemsResponse = get(
-            "/Items",
-            mapOf(
-                "userId" to userId,
-                "ParentId" to folderId,
-                "IncludeItemTypes" to itemType,
-                "Recursive" to "true",
-                "SortBy" to "SortName",
-                "SortOrder" to "Ascending",
-                "Limit" to limit.toString(),
-            ),
-        )
-        return response.items
-    }
+    ): List<JellyfinItem> = getAllItems(
+        "/Items",
+        mapOf(
+            "userId" to userId,
+            "ParentId" to folderId,
+            "IncludeItemTypes" to itemType,
+            "Recursive" to "true",
+            "SortBy" to "SortName",
+            "SortOrder" to "Ascending",
+        ),
+        pageSize = limit,
+    )
 
     // ---- Lyrics ----
 

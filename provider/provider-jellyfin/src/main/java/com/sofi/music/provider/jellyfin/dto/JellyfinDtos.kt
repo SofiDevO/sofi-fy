@@ -15,6 +15,13 @@ data class JellyfinUser(
     val Name: String,
     val ServerId: String? = null,
     val ServerName: String? = null,
+    /** Permissions of the authenticated user (admin-gated endpoints need it). */
+    val Policy: JellyfinUserPolicy? = null,
+)
+
+@Serializable
+data class JellyfinUserPolicy(
+    val IsAdministrator: Boolean? = null,
 )
 
 @Serializable
@@ -186,6 +193,12 @@ data class JellyfinUserView(
     val Id: String,
     val Name: String,
     val CollectionType: String? = null,
+)
+
+/** `/Users/{id}/Views` answers a QueryResult wrapper (`{"Items": [...]}`) in Jellyfin 12+. */
+@Serializable
+data class JellyfinViewsResponse(
+    @SerialName("Items") val items: List<JellyfinUserView> = emptyList(),
 )
 
 // ---- Quick Connect ----

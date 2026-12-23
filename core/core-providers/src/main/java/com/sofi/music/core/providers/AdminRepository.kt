@@ -66,7 +66,8 @@ class AdminRepository @Inject constructor(
             return@withContext
         }
         val info = fetch(instance.getServerInfo(), "server")
-        val scan = fetch(instance.getScanStatus(), "scan")
+        // Admin-gated endpoint: don't even call it for non-admin accounts.
+        val scan = if (info?.isAdmin == false) null else fetch(instance.getScanStatus(), "scan")
         val folders = fetch(instance.getMusicFolders(), "folders").orEmpty()
         val shares = fetch(instance.getShares(), "shares").orEmpty()
         val selected = settings.observeMusicFolderId().first()

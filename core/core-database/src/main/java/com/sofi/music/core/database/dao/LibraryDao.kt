@@ -158,6 +158,10 @@ interface LibraryDao {
     @Query("DELETE FROM songs WHERE providerId = :providerId")
     suspend fun deleteSongsOfProvider(providerId: String)
 
+    /** Composite ids of a server's songs, read before deleting its library. */
+    @Query("SELECT id FROM songs WHERE providerId = :providerId")
+    suspend fun songIdsOfProvider(providerId: String): List<String>
+
     // ---- Search (database-first, Symfonium-style) ----
 
     @Query(

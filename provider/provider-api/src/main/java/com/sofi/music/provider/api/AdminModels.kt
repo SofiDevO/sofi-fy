@@ -18,6 +18,11 @@ data class ServerInfo(
     val serverUrl: String? = null,
     val userName: String? = null,
     val avatarUrl: String? = null,
+    /**
+     * Whether the connected account can manage the server (scan, tasks,
+     * libraries). `null` = the provider cannot tell (UI keeps the actions).
+     */
+    val isAdmin: Boolean? = null,
 )
 
 /** Library scan state (`getScanStatus` / Jellyfin scheduled task). */

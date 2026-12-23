@@ -18,6 +18,8 @@ android {
     buildFeatures { compose = true }
     lint {
         disable += "SuspiciousModifierThen"
+        disable += "AutoboxingStateCreation"
+        disable += "MultipleAwaitPointerEventScopes"
         disable += "NullSafeMutableLiveData"
     }
 }

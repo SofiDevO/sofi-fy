@@ -391,10 +391,16 @@ class LibraryRepository @Inject constructor(
         val favoriteAlbums = favoriteIds?.albums ?: emptySet()
         val favoriteArtists = favoriteIds?.artists ?: emptySet()
 
-        // Detailed songs (albums carry their tracks)
-        val detailedSongs = albums.mapNotNull {
-            (instance.getAlbum(it.id) as? Result.Success)?.data?.songs
-        }.flatten()
+        // Detailed songs (albums carry their tracks). Only a fallback: with the
+        // full songs listing this is an N+1 of server calls per album (2 per
+        // album on Jellyfin), which dominated sync time.
+        val detailedSongs = if (songsFromEndpoint.isEmpty()) {
+            albums.mapNotNull {
+                (instance.getAlbum(it.id) as? Result.Success)?.data?.songs
+            }.flatten()
+        } else {
+            emptyList()
+        }
 
         val freshSongs = distinctBy(songsFromEndpoint, detailedSongs) { it.id }
 
@@ -491,10 +497,16 @@ class LibraryRepository @Inject constructor(
     suspend fun removeProviderLibrary(providerId: String) = withContext(Dispatchers.IO) {
         dao.deleteAlbumsOfProvider(providerId)
         dao.deleteArtistsOfProvider(providerId)
+        dao.deleteFollowedArtistsOfProvider(providerId)
         dao.deleteSongsOfProvider(providerId)
         playlistDao.pruneOrphanCrossings()
         playlistDao.refreshPlaylistStats()
         playlistDao.resetEmptyPlaylistStats()
+    }
+
+    /** Composite ids of a server's songs; the caller cleans downloads/lyrics. */
+    suspend fun songIdsOfProvider(providerId: String): List<String> = withContext(Dispatchers.IO) {
+        dao.songIdsOfProvider(providerId)
     }
 
     // ---------- Mutations (optimistic: Room first) ----------

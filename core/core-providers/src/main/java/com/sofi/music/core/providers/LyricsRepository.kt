@@ -166,6 +166,15 @@ class LyricsRepository @Inject constructor(
         runCatching { lyricsDao.delete(songId) }
     }
 
+    /** Batch variant for server removal: one Room delete instead of N. */
+    suspend fun invalidateAll(songIds: List<String>) {
+        if (songIds.isEmpty()) return
+        songIds.forEach { cacheMap.remove(it) }
+        val removed = songIds.toSet()
+        cacheState.update { it - removed }
+        runCatching { lyricsDao.deleteAll(songIds) }
+    }
+
     /** Drop every cached lyrics entry (memory + Room); next read refetches. */
     suspend fun invalidateAll() {
         cacheMap.clear()

@@ -40,6 +40,10 @@ interface DownloadDao {
     @Query("DELETE FROM downloads WHERE songId = :songId")
     suspend fun delete(songId: String)
 
+    /** Batch delete when a whole server is removed. */
+    @Query("DELETE FROM downloads WHERE songId IN (:songIds)")
+    suspend fun deleteAll(songIds: List<String>)
+
     // ---------- Sizes ----------
 
     @Query("SELECT SUM(fileSize) FROM downloads WHERE status = 'COMPLETED'")

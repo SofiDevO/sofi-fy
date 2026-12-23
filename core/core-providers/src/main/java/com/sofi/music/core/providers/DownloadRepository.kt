@@ -375,6 +375,28 @@ class DownloadRepository @Inject constructor(
         return items.size
     }
 
+    /**
+     * Deletes every local copy (row, audio file, offline artwork and queued
+     * work) of the given songs. Used when a server is removed: its downloads
+     * must not survive the account.
+     */
+    suspend fun removeForSongs(songIds: List<String>) = withContext(Dispatchers.IO) {
+        if (songIds.isEmpty()) return@withContext
+        val removed = mutableListOf<String>()
+        for (songId in songIds) {
+            val entity = downloadDao.byId(songId) ?: continue
+            workManager.cancelUniqueWork(W.UNIQUE_PREFIX + entity.songId)
+            runCatching { File(uriPath(entity.localPath)).delete() }
+            runCatching { File(uriPath(entity.localPath) + ".part").delete() }
+            entity.coverArtUrl?.let { url ->
+                runCatching { com.sofi.music.core.common.offlineArtFile(context, url)?.delete() }
+            }
+            removed += songId
+        }
+        // One Room transaction instead of one delete per song.
+        if (removed.isNotEmpty()) downloadDao.deleteAll(removed)
+    }
+
     /** "Keep forever": a completed CACHE row becomes PERMANENT in place. */
     suspend fun promoteCacheEntry(songId: String) {
         val entity = downloadDao.byId(songId) ?: return

@@ -75,6 +75,7 @@ class JellyfinProvider(
             serverUrl = client.serverUrl(),
             userName = user.Name,
             avatarUrl = client.avatarUrl(),
+            isAdmin = user.Policy?.IsAdministrator,
         )
     }
 
@@ -113,13 +114,17 @@ class JellyfinProvider(
     }
 
     override suspend fun getAlbums(): Result<List<Album>> =
-        resultOf { client.getAlbums().map { it.toAlbum(providerId, client) } }
+        resultOf { client.getAllAlbums().map { it.toAlbum(providerId, client) } }
 
     override suspend fun getArtists(): Result<List<Artist>> =
         resultOf { client.getArtistIndex().map { it.toArtist(providerId, client) } }
 
+    override suspend fun getSimilarArtists(artistId: String): Result<List<Artist>> = resultOf {
+        client.getSimilarArtists(remoteId(artistId)).map { it.toArtist(providerId, client) }
+    }
+
     override suspend fun getSongs(): Result<List<Song>> =
-        resultOf { client.getSongs().map { it.toSong(providerId, client) } }
+        resultOf { client.getAllSongs().map { it.toSong(providerId, client) } }
 
     override suspend fun getAlbum(id: String): Result<Album> = resultOf {
         val remote = remoteId(id)
