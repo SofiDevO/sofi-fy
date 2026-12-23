@@ -2,6 +2,13 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.41 — 2026-12-23
+
+- Fix reproducción en segundo plano (Android 13, pantalla apagada): la notificación de reproducción ya no se reconstruye cada segundo con bitmaps grandes mientras la pantalla está apagada. Los cambios de pista/estado siguen actualizando al instante y el progreso solo se refresca con la pantalla encendida.
+- Notificación: fondos de tarjeta y carátulas difuminadas se cachean por acento/portada en vez de asignarse en cada tick; los cambios de estado reafirman el foreground y los ticks de progreso solo actualizan la notificación (sin re-promover el servicio).
+- Widget: deja de repintarse cada 5 s con la pantalla apagada (solo se refresca con pantalla encendida o cambios reales de reproducción).
+- Defensivo: errores al construir/actualizar la notificación se registran en logcat sin tumbar la reproducción.
+
 ## v1.2.40 — 2026-12-23
 
 - Sync de playlists: una operación sobre una playlist que ya no existe en el servidor («not found») deja de reintentarse para siempre y de bloquear la cola FIFO; se descarta la entrada y la playlist queda marcada `SYNC_FAILED`.

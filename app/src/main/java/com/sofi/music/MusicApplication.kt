@@ -1,6 +1,7 @@
 package com.sofi.music
 
 import android.app.Application
+import android.os.PowerManager
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.ImageLoader
@@ -66,10 +67,17 @@ class MusicApplication : Application(), Configuration.Provider, SingletonImageLo
                 .distinctUntilChanged()
                 .collect { WidgetRefresher.request(this@MusicApplication) }
         }
+        val powerManager = getSystemService(PowerManager::class.java)
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             playerHolder.position
                 .sample(5_000)
-                .collect { WidgetRefresher.request(this@MusicApplication) }
+                .collect {
+                    // Widget is only visible with the screen on; avoid
+                    // repainting it (and parcelling bitmaps) while asleep.
+                    if (powerManager?.isInteractive != false) {
+                        WidgetRefresher.request(this@MusicApplication)
+                    }
+                }
         }
     }
 

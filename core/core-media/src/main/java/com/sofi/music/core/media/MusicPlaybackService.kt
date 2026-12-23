@@ -1,5 +1,6 @@
 package com.sofi.music.core.media
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,7 +8,12 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
+import android.os.PowerManager
+import android.util.Log
+import android.util.LruCache
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.media.app.NotificationCompat.MediaStyle
@@ -47,6 +53,9 @@ class MusicPlaybackService : MediaSessionService() {
     lateinit var statsSink: dagger.Lazy<PlaybackStatsSink>
 
     private var mediaSession: MediaSession? = null
+    private var foregroundStarted = false
+
+    private val powerManager: PowerManager? by lazy { getSystemService(PowerManager::class.java) }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -127,40 +136,78 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     /**
-     * Rebuild the mini player on every player state change. Posting it
-     * here (instead of waiting for Media3's manager) guarantees it replaces
-     * the placeholder as soon as there is a track.
+     * Rebuild the mini player on player state changes. The 1 Hz position
+     * sample only refreshes the playhead while the screen is interactive:
+     * with the screen off nobody reads the notification, and rebuilding
+     * RemoteViews with large bitmaps every second hammered the binder and
+     * native heap (probable cause of the Android 13 background process kill
+     * after ~2 tracks).
+     * Bitmaps are cached by accent/cover, so state changes reuse them.
      */
     @OptIn(FlowPreview::class)
     private fun observePlayer() {
         serviceScope.launch {
+            var lastStateKey: String? = null
+            var lastProgress = -1
+            var coverInitialized = false
+            var coverKey: String? = null
+            var cover: Bitmap? = null
+
             combine(
                 holder.nowPlaying,
                 holder.isPlaying,
                 holder.accentArgb,
-                // 1 Hz progress ticks so the thin bar moves; state
-                // changes (track/play/accent) still repost immediately.
+                // 1 Hz progress ticks so the thin bar moves while visible;
+                // state changes (track/play/accent) still post immediately.
                 holder.position.sample(1_000),
             ) { track, playing, accent, position ->
                 TrackState(track, playing, accent, position)
             }.collect { (track, playing, accent, position) ->
                 if (track == null) {
-                    NotificationManagerCompat.from(this@MusicPlaybackService)
-                        .cancel(MEDIA_NOTIFICATION_ID)
+                    runCatching {
+                        NotificationManagerCompat.from(this@MusicPlaybackService)
+                            .cancel(MEDIA_NOTIFICATION_ID)
+                    }
+                    lastStateKey = null
+                    lastProgress = -1
+                    coverInitialized = false
+                    cover = null
                     return@collect
                 }
-                // Position is cosmetic — let the player own it and post
-                // at most 2 Hz so the bar advances smoothly without resets.
-                val cover = withContext(Dispatchers.IO) { fetchArtwork(track.coverArtUrl) }
-                val notification = buildMediaNotification(
-                    track = track,
-                    isPlaying = playing,
-                    accentArgb = accent,
-                    cover = cover,
-                    positionMs = displayPosition(track, playing, position),
-                    durationMs = holder.duration.value,
-                )
-                promoteToForeground(notification)
+                val effectiveAccent = accent ?: DEFAULT_ACCENT
+                val durationMs = holder.duration.value
+                val positionMs = displayPosition(track, playing, position)
+                val progress = if (durationMs > 0L) {
+                    ((positionMs.toFloat() / durationMs) * 1000f).toInt().coerceIn(0, 1000)
+                } else {
+                    0
+                }
+                val stateKey = "${track.trackId}|${track.title}|${track.artist}|$playing|$effectiveAccent"
+                val stateChanged = stateKey != lastStateKey
+                val interactive = powerManager?.isInteractive ?: true
+                if (!stateChanged && (!interactive || progress == lastProgress)) return@collect
+
+                if (!coverInitialized || track.coverArtUrl != coverKey) {
+                    cover = withContext(Dispatchers.IO) { fetchArtwork(track.coverArtUrl) }
+                    coverKey = track.coverArtUrl
+                    coverInitialized = true
+                }
+                val notification = runCatching {
+                    buildMediaNotification(
+                        track = track,
+                        isPlaying = playing,
+                        accentArgb = effectiveAccent,
+                        cover = cover,
+                        positionMs = positionMs,
+                        durationMs = durationMs,
+                    )
+                }.getOrElse { error ->
+                    Log.w(TAG, "No se pudo construir la notificación", error)
+                    return@collect
+                }
+                postNotification(notification, foreground = stateChanged || !foregroundStarted)
+                lastStateKey = stateKey
+                lastProgress = progress
             }
         }
     }
@@ -268,42 +315,84 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     /** Small in-memory artwork cache for the notification cover. */
-    private val artworkCache = object : LinkedHashMap<String, android.graphics.Bitmap>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, android.graphics.Bitmap>): Boolean =
-            size > 12
+    private val artworkCache = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>): Boolean =
+            size > 6
     }
 
-    private fun fetchArtwork(url: String?): android.graphics.Bitmap? {
+    /** Accent-tinted card backgrounds: one per accent instead of one per tick. */
+    private val cardBackgroundCache = object : LruCache<Int, Bitmap>(4) {}
+
+    /** Blurred covers keyed by cover URL, reused by both card layouts. */
+    private val blurredCoverCache = object : LruCache<String, Bitmap>(4) {}
+
+    private fun fetchArtwork(url: String?): Bitmap? {
         if (url.isNullOrBlank()) return null
-        if (url.startsWith("content://") || url.startsWith("file://")) {
-            return runCatching {
-                android.graphics.BitmapFactory.decodeFile(url.removePrefix("file://"))
-            }.getOrNull()
-        }
         synchronized(artworkCache) { artworkCache[url]?.let { return it } }
-        val bitmap = runCatching {
-            val connection = java.net.URL(url).openConnection()
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 8_000
-            connection.getInputStream().use { input ->
-                android.graphics.BitmapFactory.decodeStream(
-                    input,
-                    null,
-                    android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 },
-                )
-            }
-        }.getOrNull() ?: return null
+        val bitmap = runCatching { decodeBoundedArtwork(url) }.getOrNull() ?: return null
         synchronized(artworkCache) { artworkCache[url] = bitmap }
         return bitmap
     }
 
+    /** Cache-only lookup for main-thread callers (onTaskRemoved). */
+    private fun cachedArtwork(url: String?): Bitmap? {
+        if (url.isNullOrBlank()) return null
+        return synchronized(artworkCache) { artworkCache[url] }
+    }
+
+    /**
+     * Decode at most [ARTWORK_MAX_PX] on the long edge. The notification only
+     * shows a 56-60 dp cover and a ~160 dp blurred backdrop; decoding the
+     * original multi-megapixel art (or caching blurred copies at source size)
+     * bloated the heap and binder payloads.
+     */
+    private fun decodeBoundedArtwork(url: String): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        var bytes: ByteArray? = null
+        var filePath: String? = null
+        when {
+            url.startsWith("content://") -> {
+                bytes = contentResolver.openInputStream(android.net.Uri.parse(url))
+                    ?.use { it.readBytes() }
+            }
+            url.startsWith("file://") -> filePath = url.removePrefix("file://")
+            else -> {
+                val connection = java.net.URL(url).openConnection()
+                connection.connectTimeout = 8_000
+                connection.readTimeout = 8_000
+                bytes = connection.getInputStream().use { it.readBytes() }
+            }
+        }
+        if (filePath != null) {
+            BitmapFactory.decodeFile(filePath, bounds)
+        } else {
+            val data = bytes ?: return null
+            BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        while (longest / sample > ARTWORK_MAX_PX) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return if (filePath != null) {
+            BitmapFactory.decodeFile(filePath, options)
+        } else {
+            val data = bytes ?: return null
+            BitmapFactory.decodeByteArray(data, 0, data.size, options)
+        }
+    }
+
     /** Cheap blur via down/upscale (no RenderScript, no dependency). */
-    private fun blurredCover(bitmap: android.graphics.Bitmap?): android.graphics.Bitmap? {
+    private fun blurredCover(url: String?, bitmap: Bitmap?): Bitmap? {
         bitmap ?: return null
+        if (!url.isNullOrBlank()) blurredCoverCache.get(url)?.let { return it }
         val w = (bitmap.width / 8).coerceAtLeast(1)
         val h = (bitmap.height / 8).coerceAtLeast(1)
-        val small = android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true)
-        return android.graphics.Bitmap.createScaledBitmap(small, bitmap.width, bitmap.height, true)
+        val small = Bitmap.createScaledBitmap(bitmap, w, h, true)
+        val blurred = Bitmap.createScaledBitmap(small, bitmap.width, bitmap.height, true)
+        if (small !== bitmap) small.recycle()
+        if (!url.isNullOrBlank()) blurredCoverCache.put(url, blurred)
+        return blurred
     }
 
     /** Muted accent used as the notification card background. */
@@ -324,11 +413,12 @@ class MusicPlaybackService : MediaSessionService() {
         widthPx: Int = 720,
         heightPx: Int = 276,
         radiusPx: Float = 60f,
-    ): android.graphics.Bitmap {
+    ): Bitmap {
+        cardBackgroundCache.get(accent)?.let { return it }
         val start = androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF141416.toInt(), 0.40f)
         val end = androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF222228.toInt(), 0.55f)
-        val bitmap = android.graphics.Bitmap.createBitmap(
-            widthPx, heightPx, android.graphics.Bitmap.Config.ARGB_8888,
+        val bitmap = Bitmap.createBitmap(
+            widthPx, heightPx, Bitmap.Config.ARGB_8888,
         )
         val canvas = android.graphics.Canvas(bitmap)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -340,6 +430,7 @@ class MusicPlaybackService : MediaSessionService() {
         canvas.drawRoundRect(
             0f, 0f, widthPx.toFloat(), heightPx.toFloat(), radiusPx, radiusPx, paint,
         )
+        cardBackgroundCache.put(accent, bitmap)
         return bitmap
     }
 
@@ -375,10 +466,11 @@ class MusicPlaybackService : MediaSessionService() {
     /**
      * Single choke point for (re)asserting foreground, with the
      * explicit mediaPlayback type on Q+ and a guard against background-start
-     * crashes on S+.
+     * crashes on S+. Log failures: swallowing them silently used to leave the
+     * service unprotected with no clue in logcat.
      */
     private fun promoteToForeground(notification: Notification) {
-        runCatching {
+        val result = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     MEDIA_NOTIFICATION_ID,
@@ -389,6 +481,28 @@ class MusicPlaybackService : MediaSessionService() {
                 startForeground(MEDIA_NOTIFICATION_ID, notification)
             }
         }
+        result.onSuccess { foregroundStarted = true }
+            .onFailure { Log.w(TAG, "startForeground falló", it) }
+    }
+
+    /**
+     * State changes re-assert foreground; 1 Hz playhead ticks only notify
+     * (same id) so the system isn't asked to re-promote the service every
+     * second while the screen is on.
+     */
+    @SuppressLint("MissingPermission")
+    private fun postNotification(notification: Notification, foreground: Boolean) {
+        if (foreground) {
+            promoteToForeground(notification)
+            return
+        }
+        val manager = NotificationManagerCompat.from(this)
+        // On Android 13+ POST_NOTIFICATIONS may be denied; notify() is a
+        // no-op then (FGS promotion still happens via startForeground).
+        if (!manager.areNotificationsEnabled()) return
+        runCatching {
+            manager.notify(MEDIA_NOTIFICATION_ID, notification)
+        }.onFailure { Log.w(TAG, "No se pudo actualizar la notificación", it) }
     }
 
     private fun buildMediaNotification(
@@ -444,7 +558,7 @@ class MusicPlaybackService : MediaSessionService() {
         views.setTextViewText(R.id.artist, track.artist)
         views.setInt(R.id.accent_strip, "setColorFilter", accent)
         // Symfonium look — enlarged, downsampled-blurred cover on the right.
-        blurredCover(cover)?.let { views.setImageViewBitmap(R.id.cover_bg, it) }
+        blurredCover(track.coverArtUrl, cover)?.let { views.setImageViewBitmap(R.id.cover_bg, it) }
         if (cover != null) {
             views.setImageViewBitmap(R.id.cover, cover)
         } else {
@@ -480,7 +594,7 @@ class MusicPlaybackService : MediaSessionService() {
         views.setTextViewText(R.id.artist, track.artist)
         views.setInt(R.id.accent_strip, "setColorFilter", accent)
         // Symfonium look — enlarged, downsampled-blurred cover on the right.
-        blurredCover(cover)?.let { views.setImageViewBitmap(R.id.cover_bg, it) }
+        blurredCover(track.coverArtUrl, cover)?.let { views.setImageViewBitmap(R.id.cover_bg, it) }
         if (cover != null) {
             views.setImageViewBitmap(R.id.cover, cover)
         } else {
@@ -530,8 +644,11 @@ class MusicPlaybackService : MediaSessionService() {
         val track = holder.nowPlaying.value
         val playing = holder.isPlaying.value
         if (track != null && playing && holder.player.mediaItemCount > 0) {
-            val cover = fetchArtwork(track.coverArtUrl)
             runCatching {
+                // Never touch the network here: onTaskRemoved runs on the
+                // main thread. The current track's cover was already loaded
+                // by observePlayer when the track changed.
+                val cover = cachedArtwork(track.coverArtUrl)
                 promoteToForeground(
                     buildMediaNotification(
                         track = track,
@@ -542,7 +659,7 @@ class MusicPlaybackService : MediaSessionService() {
                         durationMs = holder.duration.value,
                     ),
                 )
-            }
+            }.onFailure { Log.w(TAG, "No se pudo reafirmar el foreground al cerrar la tarea", it) }
         } else {
             // Closed while paused (or nothing loaded): full close.
             holder.stopAndClear()
@@ -590,7 +707,9 @@ class MusicPlaybackService : MediaSessionService() {
         const val ACTION_NEXT = "com.sofi.music.action.NEXT"
         const val ACTION_PREVIOUS = "com.sofi.music.action.PREVIOUS"
 
+        private const val TAG = "MusicPlaybackService"
         private const val MEDIA_NOTIFICATION_ID = 1001
+        private const val ARTWORK_MAX_PX = 480
         private const val SESSION_ACTIVITY_CODE = 1
         private const val MAIN_ACTIVITY = "com.sofi.music.MainActivity"
 
