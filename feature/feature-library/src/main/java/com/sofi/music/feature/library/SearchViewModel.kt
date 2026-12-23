@@ -70,7 +70,7 @@ class SearchViewModel @Inject constructor(
                     emit(
                         SearchData(
                             result = repository.searchEverywhere(q),
-                            playlists = playlistRepository.searchPlaylists(q),
+                            playlists = playlistRepository.searchPlaylists(q).distinctBy { it.id },
                         ),
                     )
                 } finally {

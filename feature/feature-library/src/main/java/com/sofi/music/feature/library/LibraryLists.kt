@@ -4,6 +4,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,13 +43,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sofi.music.core.common.formatDuration
+import com.sofi.music.core.designsystem.components.EqualizerBars
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.FavoriteRed
@@ -58,6 +69,7 @@ import com.sofi.music.core.model.GridSize
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.CoverImage
 import com.sofi.music.core.ui.components.DownloadBadge
+import kotlinx.coroutines.launch
 import com.sofi.music.provider.api.MusicFolder
 
 // ---------------------------------------------------------------------------
@@ -244,70 +256,192 @@ internal fun SongList(
     onPlayAt: (Int) -> Unit,
     onActions: (Song) -> Unit,
     nowPlayingTrackId: String? = null,
-    onFavorite: (Song, Boolean) -> Unit = { _, _ -> },
-    onDownload: (Song) -> Unit = {},
     downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
     downloadInfos: Map<String, com.sofi.music.core.providers.DownloadRepository.DownloadInfo> = emptyMap(),
 ) {
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
-    LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
-            // Misma fila que AlbumList: portada 56dp, título titleMedium y ⋯.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = { onPlayAt(index) },
-                        onLongClick = { onActions(song) },
-                    )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CoverImage(
-                    url = song.coverArtUrl,
-                    contentDescription = song.title,
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Letter → first list index. Built from the same normalized key that
+    // sorts the list, so a jump always lands on the section start.
+    val buckets = remember(songs) {
+        buildMap<Char, Int> {
+            songs.forEachIndexed { index, song ->
+                getOrPut(indexBucket(song.title)) { index }
+            }
+        }
+    }
+    val letters = remember(buckets) {
+        ('A'..'Z').filter { it in buckets } + if ('#' in buckets) listOf('#') else emptyList()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 28.dp,
+                top = 8.dp,
+                bottom = bottomPadding + 24.dp,
+            ),
+        ) {
+            itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+                // Home-style row: cover, title/artist, duration, badge and menu.
+                val isCurrent = song.id == nowPlayingTrackId
+                Row(
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(12.dp)),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClick = { onPlayAt(index) },
+                            onLongClick = { onActions(song) },
+                        )
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoverImage(
+                        url = song.coverArtUrl,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (isCurrent) accent else colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isCurrent) {
+                                EqualizerBars(barCount = 3, color = accent, maxHeight = 10.dp)
+                                Spacer(modifier = Modifier.width(5.dp))
+                            }
+                            Text(
+                                song.artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isCurrent) accent else colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     Text(
-                        song.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (song.id == nowPlayingTrackId) accent else colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        formatDuration(song.duration),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
                     )
-                    Text(
-                        if (song.id == nowPlayingTrackId) "♫ Reproduciendo · ${song.artist}" else "· ${song.artist}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (song.id == nowPlayingTrackId) accent else colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Spacer(modifier = Modifier.width(8.dp))
+                    val info = downloadInfos[song.id]
+                    DownloadBadge(
+                        status = info?.status ?: downloadStatuses[song.id],
+                        kind = info?.kind,
                     )
+                    IconButton(onClick = { onActions(song) }) {
+                        Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
+                    }
                 }
-                val info = downloadInfos[song.id]
-                DownloadBadge(
-                    status = info?.status ?: downloadStatuses[song.id],
-                    kind = info?.kind,
+            }
+        }
+
+        if (letters.size > 1) {
+            AlphabetIndex(
+                letters = letters,
+                onLetterSelected = { letter ->
+                    buckets[letter]?.let { index ->
+                        scope.launch { listState.scrollToItem(index) }
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 2.dp),
+            )
+        }
+    }
+}
+
+/**
+ * First index letter of a title. Skips leading symbols/quotes so
+ * "(Fuck a) Silver Lining" indexes as F, folds accents (Á → A) and sends
+ * digits / non-letters to the "#" bucket.
+ */
+internal fun indexBucket(title: String): Char {
+    val first = title.trim().firstOrNull { it.isLetterOrDigit() } ?: return '#'
+    if (!first.isLetter()) return '#'
+    return normalizeLetter(first)
+}
+
+/** Sorting key that matches [indexBucket] (leading symbols stripped). */
+internal fun indexSortKey(title: String): String {
+    val trimmed = title.trim()
+    val stripped = trimmed.dropWhile { !it.isLetterOrDigit() }
+    return stripped.ifEmpty { trimmed }.lowercase()
+}
+
+private fun normalizeLetter(c: Char): Char = when (c.uppercaseChar()) {
+    'Á', 'À', 'Ä', 'Â', 'Ã' -> 'A'
+    'É', 'È', 'Ë', 'Ê' -> 'E'
+    'Í', 'Ì', 'Ï', 'Î' -> 'I'
+    'Ó', 'Ò', 'Ö', 'Ô', 'Õ' -> 'O'
+    'Ú', 'Ù', 'Ü', 'Û' -> 'U'
+    'Ñ' -> 'N'
+    'Ç' -> 'C'
+    else -> c.uppercaseChar()
+}
+
+/** Vertical A-Z strip on the right edge; tap or scrub to jump. */
+@Composable
+private fun AlphabetIndex(
+    letters: List<Char>,
+    onLetterSelected: (Char) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    var active by remember { mutableStateOf<Char?>(null) }
+    Box(
+        modifier = modifier
+            .width(24.dp)
+            .fillMaxHeight()
+            .pointerInput(letters) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    fun pick(y: Float): Char {
+                        val slot = (y / size.height * letters.size).toInt()
+                        return letters[slot.coerceIn(letters.indices)]
+                    }
+                    var letter = pick(down.position.y)
+                    active = letter
+                    onLetterSelected(letter)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: break
+                        if (!change.pressed) break
+                        val next = pick(change.position.y)
+                        if (next != letter) {
+                            letter = next
+                            active = next
+                            onLetterSelected(next)
+                        }
+                        change.consume()
+                    }
+                    active = null
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(verticalArrangement = Arrangement.Center) {
+            letters.forEach { letter ->
+                Text(
+                    text = letter.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = if (active == letter) accent else colors.textSecondary,
+                    modifier = Modifier.padding(vertical = 1.dp),
                 )
-                Spacer(Modifier.width(4.dp))
-                // Corazón (favorito) y menú de tres puntos, igual que en la lista de álbumes.
-                IconButton(onClick = { onFavorite(song, !song.isFavorite) }) {
-                    Icon(
-                        if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = if (song.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
-                        tint = FavoriteRed,
-                    )
-                }
-                IconButton(onClick = { onActions(song) }) {
-                    Icon(Icons.Default.MoreVert, "Más acciones", tint = colors.textSecondary)
-                }
             }
         }
     }

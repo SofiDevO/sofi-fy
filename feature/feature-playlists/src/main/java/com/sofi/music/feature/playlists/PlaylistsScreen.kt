@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -96,11 +98,6 @@ fun PlaylistsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colors.textPrimary)
                     }
                 },
-                actions = {
-                    IconButton(onClick = viewModel::refresh) {
-                        Icon(Icons.Default.Refresh, "Refresh", tint = colors.textPrimary)
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         },
@@ -157,18 +154,22 @@ fun PlaylistsScreen(
             }
 
             Spacer(Modifier.size(8.dp))
-            LazyColumn(
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding + 88.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 when (tab) {
                     PlaylistTab.SERVER.ordinal -> itemsIndexed(
                         playlists.filter { !it.isLocalOnly },
                         key = { _, item -> item.id },
                     ) { _, playlist ->
-                        PlaylistRow(
+                        PlaylistGridCard(
                             playlist = playlist,
                             onClick = { onOpenPlaylist(playlist.id) },
+                            onPlay = { viewModel.play(playlist) },
                             onActions = { actionPlaylist = playlist },
                         )
                     }
@@ -176,13 +177,19 @@ fun PlaylistsScreen(
                         playlists.filter { it.isLocalOnly },
                         key = { _, item -> item.id },
                     ) { _, playlist ->
-                        PlaylistRow(
+                        PlaylistGridCard(
                             playlist = playlist,
                             onClick = { onOpenPlaylist(playlist.id) },
+                            onPlay = { viewModel.play(playlist) },
                             onActions = { actionPlaylist = playlist },
                         )
                     }
-                    else -> itemsIndexed(smart, key = { _, item -> item.id }) { _, smart ->
+                    else -> itemsIndexed(
+                        smart,
+                        key = { _, item -> item.id },
+                        // Smart playlists keep the full-width row style.
+                        span = { _, _ -> GridItemSpan(maxLineSpan) },
+                    ) { _, smart ->
                         GlassSurface(
                             modifier = Modifier.fillMaxWidth(),
                         ) {

@@ -95,7 +95,10 @@ class LibraryViewModel @Inject constructor(
 
     val songs = uiStateInternal.flatMapLatest { state ->
         repository.observeSongs(state.activeProviderId)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
+        // Same normalized key as the A-Z index: the jump always lands right.
+        .map { list -> list.sortedBy { indexSortKey(it.title) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val genres = repository.observeGenres()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -194,6 +197,17 @@ class LibraryViewModel @Inject constructor(
         controller.loadMedia(
             tracks = songs.map { it.toPlayable() },
             startIndex = index,
+            source = PlaybackSource.SONG_CLICK,
+        )
+    }
+
+    /** Shuffle the given list and start from its first (already shuffled) item. */
+    fun shuffleSongs(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        val shuffled = songs.shuffled()
+        controller.loadMedia(
+            tracks = shuffled.map { it.toPlayable() },
+            startIndex = 0,
             source = PlaybackSource.SONG_CLICK,
         )
     }

@@ -201,7 +201,7 @@ fun SearchScreen(
                 if (result.artists.isNotEmpty()) {
                     item { SectionHeader(icon = Icons.Default.Person, text = "Artistas") }
                     val shown = if (artistsExpanded) result.artists else result.artists.take(SECTION_PREVIEW)
-                    itemsIndexed(shown, key = { _, a -> a.id }) { _, artist ->
+                    itemsIndexed(shown, key = { _, a -> "artist-${a.id}" }) { _, artist ->
                         ArtistResultRow(artist = artist, onClick = { onArtistClick(artist.id) })
                     }
                     if (result.artists.size > SECTION_PREVIEW) {
@@ -213,7 +213,7 @@ fun SearchScreen(
                 if (result.albums.isNotEmpty()) {
                     item { SectionHeader(icon = Icons.Default.Album, text = "Álbumes") }
                     val shown = if (albumsExpanded) result.albums else result.albums.take(SECTION_PREVIEW)
-                    itemsIndexed(shown, key = { _, a -> a.id }) { _, album ->
+                    itemsIndexed(shown, key = { _, a -> "album-${a.id}" }) { _, album ->
                         AlbumResultRow(album = album, onClick = { viewModel.submitSearch(); onAlbumClick(album.id) })
                     }
                     if (result.albums.size > SECTION_PREVIEW) {
@@ -225,7 +225,7 @@ fun SearchScreen(
                 if (playlists.isNotEmpty()) {
                     item { SectionHeader(icon = Icons.AutoMirrored.Filled.QueueMusic, text = "Playlists") }
                     val shown = if (playlistsExpanded) playlists else playlists.take(SECTION_PREVIEW)
-                    itemsIndexed(shown, key = { _, p -> p.id }) { _, playlist ->
+                    itemsIndexed(shown, key = { _, p -> "playlist-${p.id}" }) { _, playlist ->
                         PlaylistResultRow(playlist = playlist, onClick = { viewModel.submitSearch(); onPlaylistClick(playlist.id) })
                     }
                     if (playlists.size > SECTION_PREVIEW) {
@@ -237,7 +237,7 @@ fun SearchScreen(
                 if (result.songs.isNotEmpty()) {
                     item { SectionHeader(icon = Icons.Default.MusicNote, text = "Pistas") }
                     val shown = if (songsExpanded) result.songs else result.songs.take(SECTION_PREVIEW)
-                    itemsIndexed(shown, key = { _, s -> s.id }) { index, song ->
+                    itemsIndexed(shown, key = { _, s -> "song-${s.id}" }) { index, song ->
                         SongResultRow(song = song, onClick = { viewModel.playResult(result.songs.indexOf(song)) })
                     }
                     if (result.songs.size > SECTION_PREVIEW) {

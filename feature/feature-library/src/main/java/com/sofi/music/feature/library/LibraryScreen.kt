@@ -24,6 +24,8 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
@@ -180,23 +182,30 @@ fun LibraryScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                }
+
+                // Play/shuffle for the song list, same language as the artist
+                // and album detail headers.
+                if (selectedCategory == LibraryCategory.SONGS && songs.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // La vista de cada categoría es fija: no hay toggle Grid/List.
                         GlassIconButton(
-                            icon = Icons.AutoMirrored.Filled.Sort,
-                            contentDescription = "Cycle sort (${uiState.sort.name})",
-                            onClick = viewModel::cycleSort,
-                            size = 38,
+                            icon = Icons.Default.PlayArrow,
+                            contentDescription = "Reproducir todo",
+                            onClick = { viewModel.playSongs(songs, 0) },
+                            size = 40,
+                            filled = true,
                         )
                         GlassIconButton(
-                            icon = Icons.Default.Refresh,
-                            contentDescription = "Sync",
-                            onClick = { viewModel.sync() },
-                            size = 38,
-                            filled = uiState.isSyncing,
+                            icon = Icons.Default.Shuffle,
+                            contentDescription = "Aleatorio",
+                            onClick = { viewModel.shuffleSongs(songs) },
+                            size = 36,
                         )
                     }
                 }
@@ -247,7 +256,6 @@ fun LibraryScreen(
                             nowPlayingTrackId = nowPlaying?.trackId,
                             onPlayAt = { index -> viewModel.playSongs(songs, index) },
                             onActions = { actionSong = it },
-                            onFavorite = { song, fav -> viewModel.toggleSongFavorite(song.id, fav) },
                             downloadStatuses = downloadStatuses,
                             downloadInfos = downloadInfos,
                         )
@@ -289,6 +297,11 @@ fun LibraryScreen(
                 SheetAction("Reproducir", Icons.Default.PlayArrow) {
                     viewModel.playSongs(listOf(song), 0)
                 },
+                SheetAction(
+                    if (song.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                    if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    tint = com.sofi.music.core.designsystem.theme.FavoriteRed,
+                ) { viewModel.toggleSongFavorite(song.id, !song.isFavorite) },
                 SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
                     viewModel.addToQueue(song)
                 },

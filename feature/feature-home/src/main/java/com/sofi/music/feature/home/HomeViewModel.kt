@@ -258,12 +258,17 @@ class HomeViewModel @Inject constructor(
     }
 
     fun playPlaylist(playlist: Playlist, shuffle: Boolean = false) {
-        val songs: List<Song> = playlist.songs
-        if (songs.isEmpty()) return
-        val tracks = songs.map { it.toPlayable() }
-        val start = if (shuffle) tracks.indices.random() else 0
-        controller.loadMedia(tracks, start, PlaybackSource.PLAYLIST)
-        if (shuffle) controller.setShuffleEnabled(true)
+        viewModelScope.launch {
+            // Rows from the overview carry metadata only: load songs on demand.
+            val songs = playlist.songs.ifEmpty {
+                playlistRepository.observePlaylist(playlist.id).first()?.songs.orEmpty()
+            }
+            if (songs.isEmpty()) return@launch
+            val tracks = songs.map { it.toPlayable() }
+            val start = if (shuffle) tracks.indices.random() else 0
+            controller.loadMedia(tracks, start, PlaybackSource.PLAYLIST)
+            if (shuffle) controller.setShuffleEnabled(true)
+        }
     }
 
     fun toggleShuffle(on: Boolean) = controller.setShuffleEnabled(on)

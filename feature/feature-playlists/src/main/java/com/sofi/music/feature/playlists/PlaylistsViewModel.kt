@@ -126,22 +126,33 @@ class PlaylistsViewModel @Inject constructor(
     }
 
     fun play(playlist: Playlist, startIndex: Int = 0) {
-        if (playlist.songs.isEmpty()) return
-        controller.loadMedia(
-            playlist.songs.map { it.toPlayable() },
-            startIndex.coerceIn(playlist.songs.indices),
-            PlaybackSource.PLAYLIST,
-        )
+        viewModelScope.launch {
+            // List cards carry metadata only: fetch the songs when needed.
+            val songs = playlist.songs.ifEmpty {
+                repository.observePlaylist(playlist.id).first()?.songs.orEmpty()
+            }
+            if (songs.isEmpty()) return@launch
+            controller.loadMedia(
+                songs.map { it.toPlayable() },
+                startIndex.coerceIn(songs.indices),
+                PlaybackSource.PLAYLIST,
+            )
+        }
     }
 
     fun shuffle(playlist: Playlist) {
-        if (playlist.songs.isEmpty()) return
-        controller.setShuffleEnabled(true)
-        controller.loadMedia(
-            playlist.songs.map { it.toPlayable() },
-            playlist.songs.indices.random(),
-            PlaybackSource.PLAYLIST,
-        )
+        viewModelScope.launch {
+            val songs = playlist.songs.ifEmpty {
+                repository.observePlaylist(playlist.id).first()?.songs.orEmpty()
+            }
+            if (songs.isEmpty()) return@launch
+            controller.setShuffleEnabled(true)
+            controller.loadMedia(
+                songs.map { it.toPlayable() },
+                songs.indices.random(),
+                PlaybackSource.PLAYLIST,
+            )
+        }
     }
 
     /** Current track from the player, used for the active-row indicator. */

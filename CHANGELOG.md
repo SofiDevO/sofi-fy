@@ -2,6 +2,14 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.38 — 2026-12-23
+
+- Fix crash en la búsqueda al escribir (>3 caracteres): claves duplicadas en el LazyColumn de resultados. Se deduplican canciones/álbumes/artistas/playlists por id en el merge y se prefijan las claves por sección.
+- Playlists: la página pasa a grid de 2 columnas con card (portada, nombre, nº de canciones) y botón play en la esquina; se eliminó el icono de refresco de la barra superior.
+- Fix: el botón play de las cards de playlist (Home y Playlists) no reproducía si la fila solo traía metadatos; ahora carga las canciones bajo demanda.
+- My Library/Pistas rediseñada: sin iconos muertos en la cabecera de las subrutas, controles de reproducir/aleatorio y lista estilo Home (portada, título/artista, duración, badge y menú) con equalizer en la pista activa; favorito desde el menú de acciones.
+- Pistas: índice alfabético A-Z (más «#») en el borde derecho con toque/arrastre; normaliza tildes y símbolos iniciales y ordena la lista con la misma clave.
+
 ## v1.2.37 — 2026-12-22
 
 - Jellyfin: la sync pagina de verdad (`StartIndex` + `TotalRecordCount`) álbumes, canciones, artistas y contenido de carpetas; ya no se trunca a 500/1000 items. Se elimina el N+1 de detalle por álbum (2 peticiones por álbum), que dominaba el tiempo de importación.

@@ -1,21 +1,28 @@
 package com.sofi.music.feature.playlists
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.components.GlassSurface
@@ -87,9 +96,81 @@ internal fun PlaylistRow(
     }
 }
 
+/**
+ * Grid card for the Playlists page: square artwork with a mini play button
+ * (same language as the Home cards), name and song count.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SyncBadge(state: SyncState) {
+internal fun PlaylistGridCard(
+    playlist: Playlist,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+    onActions: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onActions),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(18.dp)),
+        ) {
+            PlaylistCover(playlist = playlist, modifier = Modifier.fillMaxSize())
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .clickable(onClick = onPlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.PlayArrow,
+                    contentDescription = "Reproducir ${playlist.name}",
+                    tint = accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            if (playlist.syncState != SyncState.SYNCED && playlist.syncState != SyncState.LOCAL_ONLY) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.42f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SyncBadge(playlist.syncState)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            playlist.name,
+            color = colors.textPrimary,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "${playlist.songCount} canciones",
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+internal fun SyncBadge(state: SyncState) {    val accent = LocalAccent.current
     when (state) {
         SyncState.PENDING_SYNC -> Icon(Icons.Default.CloudOff, "Waiting to sync", tint = accent, modifier = Modifier.size(18.dp))
         SyncState.SYNCING -> Icon(Icons.Default.Sync, "Syncing", tint = accent, modifier = Modifier.size(18.dp))

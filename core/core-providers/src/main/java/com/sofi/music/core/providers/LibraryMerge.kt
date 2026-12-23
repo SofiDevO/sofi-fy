@@ -46,6 +46,10 @@ internal object LibraryMerge {
                     copyIds = allIds.filter { it != representative.id }.distinct(),
                 )
             }
+            // The same song id can reach here twice with disagreeing metadata
+            // (local row vs server copy → different merge groups). Lazy lists
+            // key by id, so duplicates crash with "Key was already used".
+            .distinctBy { it.id }
 
     private fun songScore(song: Song): Int =
         (if (!song.coverArtUrl.isNullOrBlank()) 4 else 0) +
@@ -65,6 +69,8 @@ internal object LibraryMerge {
                 val allIds = group.flatMap { listOf(it.id) + it.copyIds }
                 representative.copy(copyIds = allIds.filter { it != representative.id }.distinct())
             }
+            // Lazy lists key by id: never hand them two entries with the same id.
+            .distinctBy { it.id }
 
     fun mergeDomainArtists(artists: List<Artist>): List<Artist> =
         artists.groupBy { MergeIdentity.artistKey(it.name) }.values.map { group ->
@@ -75,6 +81,7 @@ internal object LibraryMerge {
             val allIds = group.flatMap { listOf(it.id) + it.copyIds }
             representative.copy(copyIds = allIds.filter { it != representative.id }.distinct())
         }
+            .distinctBy { it.id }
 
     fun mergeAlbums(entities: List<AlbumEntity>): List<Album> =
         entities.groupBy { it.mergeKey.ifBlank { it.id } }
@@ -85,6 +92,7 @@ internal object LibraryMerge {
                     copyIds = group.map { it.id }.filter { it != representative.id },
                 )
             }
+            .distinctBy { it.id }
 
     /**
      * Splits items sharing a merge key so no cluster holds two copies from the
