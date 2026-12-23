@@ -425,6 +425,12 @@ class PlayerHolder @Inject constructor(
         }
     }
 
+    override fun peekNextTrack(): PlayableTrack? =
+        _queue.value.getOrNull(player.nextMediaItemIndex)
+
+    override fun peekPreviousTrack(): PlayableTrack? =
+        _queue.value.getOrNull(player.previousMediaItemIndex)
+
     override fun seekToTimelineIndex(index: Int) {
         if (index in _queue.value.indices) player.seekTo(index, 0L)
     }

@@ -2,6 +2,10 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.39 — 2026-12-23
+
+- Reproductor ampliado: el carrusel previsualiza el vecino real de reproducción (con shuffle y repeat incluidos) usando `peekNextTrack`/`peekPreviousTrack` del player. Antes se derivaba de `queue[index ± 1]`, así que las cards no coincidían al arrancar desde una playlist o al activar shuffle.
+
 ## v1.2.38 — 2026-12-23
 
 - Fix crash en la búsqueda al escribir (>3 caracteres): claves duplicadas en el LazyColumn de resultados. Se deduplican canciones/álbumes/artistas/playlists por id en el merge y se prefijan las claves por sección.

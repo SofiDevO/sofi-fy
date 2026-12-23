@@ -327,10 +327,12 @@ internal fun PlayButton(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CoverCarousel(
-    queue: List<PlayableTrack>,
-    currentIndex: Int,
+    current: PlayableTrack,
     isPlaying: Boolean,
     accent: Color,
+    shuffleEnabled: Boolean,
+    peekNext: () -> PlayableTrack?,
+    peekPrevious: () -> PlayableTrack?,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onClick: () -> Unit,
@@ -338,9 +340,6 @@ internal fun CoverCarousel(
     modifier: Modifier = Modifier,
     overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
 ) {
-    val current = queue.getOrNull(currentIndex) ?: return
-    val next = queue.getOrNull(currentIndex + 1)
-    val previous = queue.getOrNull(currentIndex - 1)
     val animationsEnabled = LocalAnimationsEnabled.current
     val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() }
     val context = LocalContext.current
@@ -349,11 +348,15 @@ internal fun CoverCarousel(
     var offset by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var settling by remember { mutableStateOf(false) }
+    // Real neighbors, peeked at drag start: playback order (shuffle/repeat)
+    // lives in ExoPlayer, so queue[index ± 1] is not necessarily what plays.
+    var dragNext by remember { mutableStateOf<PlayableTrack?>(null) }
+    var dragPrevious by remember { mutableStateOf<PlayableTrack?>(null) }
 
-    // Warm only the ±1 neighbors; the queue is never preloaded wholesale.
-    LaunchedEffect(queue, currentIndex) {
-        preloadCover(context, next?.coverArtUrl)
-        preloadCover(context, previous?.coverArtUrl)
+    // Warm only the ±1 real neighbors; the queue is never preloaded wholesale.
+    LaunchedEffect(current.trackId, shuffleEnabled) {
+        preloadCover(context, peekNext()?.coverArtUrl)
+        preloadCover(context, peekPrevious()?.coverArtUrl)
     }
 
     Box(
@@ -361,9 +364,13 @@ internal fun CoverCarousel(
             .fillMaxWidth()
             .aspectRatio(1f)
             .onSizeChanged { boxWidth = it.width }
-            .pointerInput(currentIndex, boxWidth) {
+            .pointerInput(current.trackId, boxWidth) {
                 detectHorizontalDragGestures(
-                    onDragStart = { dragging = true },
+                    onDragStart = {
+                        dragging = true
+                        dragNext = peekNext()
+                        dragPrevious = peekPrevious()
+                    },
                     onDragEnd = {
                         dragging = false
                         when {
@@ -399,7 +406,7 @@ internal fun CoverCarousel(
     ) {
         // Entering covers sit behind the current one, only during the gesture.
         if (dragging || settling) {
-            next?.let { track ->
+            dragNext?.let { track ->
                 CarouselCard(
                     track = track,
                     modifier = Modifier.matchParentSize().graphicsLayer {
@@ -418,7 +425,7 @@ internal fun CoverCarousel(
                     },
                 )
             }
-            previous?.let { track ->
+            dragPrevious?.let { track ->
                 CarouselCard(
                     track = track,
                     modifier = Modifier.matchParentSize().graphicsLayer {

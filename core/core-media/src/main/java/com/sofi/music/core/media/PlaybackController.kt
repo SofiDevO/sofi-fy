@@ -52,6 +52,13 @@ interface PlaybackController {
     /** Always change track (for swipe gestures). Never restarts current. */
     fun nextTrack()
     fun previousTrack()
+
+    /**
+     * Track that would play on next/previous, honouring shuffle and repeat
+     * (read-only: no side effects). Used to preview the real neighbor.
+     */
+    fun peekNextTrack(): PlayableTrack?
+    fun peekPreviousTrack(): PlayableTrack?
     fun seekToTimelineIndex(index: Int)
     fun seekTo(positionMs: Long)
     fun removeAt(index: Int)

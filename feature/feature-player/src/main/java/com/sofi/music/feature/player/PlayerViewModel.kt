@@ -74,6 +74,9 @@ class PlayerViewModel @Inject constructor(
     // Swipe gestures use these — always change track, never restart.
     fun nextTrack() = controller.nextTrack()
     fun previousTrack() = controller.previousTrack()
+    // Preview of the real neighbor (shuffle/repeat aware) for the carousel.
+    fun peekNextTrack() = controller.peekNextTrack()
+    fun peekPreviousTrack() = controller.peekPreviousTrack()
     fun seekTo(positionMs: Long) = controller.seekTo(positionMs)
     fun toggleShuffle() = controller.setShuffleEnabled(!shuffleEnabled.value)
     fun cycleRepeat() = controller.cycleRepeatMode()

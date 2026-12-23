@@ -120,8 +120,6 @@ fun NowPlayingScreen(
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-    val queue by viewModel.queue.collectAsStateWithLifecycle()
-    val queueIndex by viewModel.currentIndex.collectAsStateWithLifecycle()
 
     val current = track ?: run { onBack(); return }
 
@@ -288,10 +286,12 @@ fun NowPlayingScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 CoverCarousel(
-                    queue = queue,
-                    currentIndex = queueIndex,
+                    current = current,
                     isPlaying = isPlaying,
                     accent = vividAccent,
+                    shuffleEnabled = shuffle,
+                    peekNext = viewModel::peekNextTrack,
+                    peekPrevious = viewModel::peekPreviousTrack,
                     onNext = viewModel::next,
                     onPrevious = viewModel::previous,
                     onClick = { showLyrics = true },
