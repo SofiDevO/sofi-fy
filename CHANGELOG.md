@@ -2,6 +2,10 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.36 — 2026-12-22
+
+- Lyrics: al arrastrar hacia abajo se desliza **todo el panel** siguiendo el dedo (antes solo se movía la píldora) y se cierra al soltar pasado el umbral; por debajo del umbral vuelve a su sitio.
+
 ## v1.2.35 — 2026-12-22
 
 - Reproductor ampliado: carrusel de portadas con arrastre (la vecina entra desde el borde y la actual se empuja; al soltar más allá del umbral ~80 dp cambia la pista, si no vuelve con spring). Precarga solo las portadas vecinas (±1) usando la clave estable de Coil.

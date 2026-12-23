@@ -1,6 +1,7 @@
 package com.sofi.music.feature.lyrics
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -47,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -78,6 +80,7 @@ import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Focus state machine for lyrics auto-scroll.
@@ -127,6 +130,12 @@ fun LyricsScreen(
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
     val listState = rememberLazyListState()
+
+    // Whole-panel drag to dismiss: the panel follows the finger, not only the
+    // handle pill. Springing back respects the app's animations switch.
+    val animationsEnabled = LocalAnimationsEnabled.current
+    var panelDrag by remember { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
 
     // Keep the device awake while lyrics are visible; released on close.
     val view = LocalView.current
@@ -189,7 +198,11 @@ fun LyricsScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = panelDrag },
+    ) {
         LyricsBackdrop(
             coverUrl = track?.coverArtUrl,
             accent = accent,
@@ -204,7 +217,6 @@ fun LyricsScreen(
             // was impossible to grab, so the gesture ended up scrolling the
             // lyrics or pulling the system notification shade instead.
             val collapseThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
-            var handleDrag by remember { mutableFloatStateOf(0f) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -213,13 +225,24 @@ fun LyricsScreen(
                     .pointerInput(onCollapse) {
                         detectVerticalDragGestures(
                             onDragEnd = {
-                                if (handleDrag > collapseThresholdPx) onCollapse()
-                                handleDrag = 0f
+                                if (panelDrag > collapseThresholdPx) {
+                                    onCollapse()
+                                } else if (animationsEnabled) {
+                                    scope.launch {
+                                        animate(
+                                            initialValue = panelDrag,
+                                            targetValue = 0f,
+                                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                        ) { value, _ -> panelDrag = value }
+                                    }
+                                } else {
+                                    panelDrag = 0f
+                                }
                             },
-                            onDragCancel = { handleDrag = 0f },
+                            onDragCancel = { panelDrag = 0f },
                         ) { change, dragAmount ->
                             change.consume()
-                            handleDrag = (handleDrag + dragAmount).coerceAtLeast(0f)
+                            panelDrag = (panelDrag + dragAmount).coerceAtLeast(0f)
                         }
                     }
                     .pointerInput(onCollapse) {
@@ -229,7 +252,6 @@ fun LyricsScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(0, handleDrag.toInt()) }
                         .width(40.dp)
                         .height(4.dp)
                         .background(
