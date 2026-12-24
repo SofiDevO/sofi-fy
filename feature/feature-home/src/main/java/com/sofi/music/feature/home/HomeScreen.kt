@@ -20,6 +20,8 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
@@ -46,6 +48,7 @@ import com.sofi.music.core.designsystem.components.ActionSheet
 import com.sofi.music.core.designsystem.components.SectionHeader
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
@@ -95,6 +98,7 @@ fun HomeScreen(
     val config by viewModel.homeConfig.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
+    val adaptive = LocalAdaptiveLayout.current
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val noProviders = providers.isEmpty()
 
@@ -263,6 +267,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.CONTINUE_LISTENING ->
                         SectionSongs(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -279,6 +284,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_ARTISTS ->
                         SectionArtists(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -291,6 +297,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.RANDOM_ARTISTS ->
                         SectionArtists(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -303,6 +310,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.RECENTLY_ADDED ->
                         SectionAlbums(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -317,6 +325,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_ALBUMS ->
                         SectionAlbums(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -331,6 +340,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.RECENTLY_PLAYED ->
                         SectionSongs(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -346,6 +356,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.TOP_SONGS ->
                         SectionSongs(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -361,6 +372,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.PLAYLISTS ->
                         SectionPlaylists(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -374,6 +386,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.GENRES ->
                         SectionGenres(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -384,6 +397,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.RANDOM_ALBUMS ->
                         SectionAlbums(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -398,6 +412,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.FAVORITE_SONGS ->
                         SectionSongs(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -413,6 +428,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.TOP_RATED ->
                         SectionSongs(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -428,6 +444,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.RECOMMENDED ->
                         SectionRecommended(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -445,6 +462,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.SMART_PLAYLISTS ->
                         SectionSmartPlaylists(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             playlists = smartPlaylists,
@@ -456,6 +474,7 @@ fun HomeScreen(
                     com.sofi.music.core.model.HomeSectionType.LOCAL_MUSIC ->
                         SectionSongs(
                             key = key,
+                            adaptive = adaptive,
                             title = section.type.title,
                             style = section.style,
                             size = section.size,
@@ -482,6 +501,14 @@ fun HomeScreen(
             onDismissRequest = { actionSong = null },
             actions = listOf(
                 SheetAction("Reproducir", Icons.Default.PlayArrow) { viewModel.playSong(song) },
+                SheetAction(
+                    if (song.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                    if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    tint = com.sofi.music.core.designsystem.theme.FavoriteRed,
+                ) {
+                    viewModel.toggleSongFavorite(song.id, !song.isFavorite)
+                    actionSong = null
+                },
                 SheetAction("Agregar a la cola", Icons.AutoMirrored.Filled.QueueMusic) {
                     viewModel.addToQueue(song)
                 },

@@ -6,7 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,8 +62,12 @@ fun SongPickerSheet(
     val accent = LocalAccent.current
     var selectedIds by remember(playlistId) { mutableStateOf(setOf<String>()) }
 
-    val existingIds: Set<String> = playlist?.songs?.map { it.id }?.toSet() ?: emptySet()
-    val filtered = remember(candidates, existingIds) { candidates.filter { it.id !in existingIds } }
+    // Match by merged copy ids so a song already in the playlist under
+    // another provider's copy is not offered again.
+    val existingIds: Set<String> = playlist?.songs?.flatMap { it.copyIds + it.id }?.toSet() ?: emptySet()
+    val filtered = remember(candidates, existingIds) {
+        candidates.filter { song -> (song.copyIds + song.id).none { it in existingIds } }
+    }
     val listState = rememberLazyListState()
 
     ModalBottomSheet(
@@ -73,7 +78,8 @@ fun SongPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(440.dp),
+                .fillMaxHeight(0.8f)
+                .heightIn(max = 440.dp),
         ) {
             Row(
                 modifier = Modifier

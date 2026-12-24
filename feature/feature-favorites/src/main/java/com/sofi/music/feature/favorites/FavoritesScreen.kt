@@ -41,6 +41,8 @@ import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.ui.components.CoverImage
 
@@ -91,7 +93,7 @@ fun FavoritesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = LocalAdaptiveGutter.current),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FavoriteTab.entries.forEach { entry ->

@@ -13,16 +13,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -53,8 +61,11 @@ import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.AuroraBackground
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalHazeState
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
+import com.sofi.music.core.designsystem.theme.NavigationMode
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.sofi.music.core.media.PlayerHolder
@@ -94,6 +105,17 @@ fun MusicApp(
     // Home shows an "Add music +" button that opens AddMusicScreen.
     val startDestination = remember { Routes.HOME }
     val navController = rememberNavController()
+    val adaptive = LocalAdaptiveLayout.current
+    LaunchedEffect(adaptive) {
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "AdaptiveLayout",
+                "${adaptive.widthDp}x${adaptive.heightDp} landscape=${adaptive.isLandscape} " +
+                    "width=${adaptive.widthSize} height=${adaptive.heightSize} " +
+                    "nav=${adaptive.navigationMode} pane=${adaptive.paneMode} gutter=${adaptive.gutter}",
+            )
+        }
+    }
 
     LaunchedEffect(openPlayerOnStart, authenticated) {
         if (openPlayerOnStart && authenticated) {
@@ -121,7 +143,8 @@ fun MusicApp(
     }
     val currentRoute = currentDestination?.route.orEmpty()
     val showDetailBottomBar = currentRoute.startsWith("album/") || currentRoute.startsWith("artist/")
-    val showBottomBar = activeTopLevelRoute != null || showDetailBottomBar
+    val useRail = adaptive.navigationMode != NavigationMode.BOTTOM_BAR
+    val showBottomBar = !useRail && (activeTopLevelRoute != null || showDetailBottomBar)
 
     val nowPlaying by holder.nowPlaying.collectAsStateWithLifecycle()
     val isPlaying by holder.isPlaying.collectAsStateWithLifecycle()
@@ -150,12 +173,17 @@ fun MusicApp(
     }
 
     val hasMiniPlayer = hasActivePlayback && !onNowPlaying
-    // Keeps the last scroll item above the floating player/bottom bar overlay.
-    val bottomPadding = when {
-        hasMiniPlayer && showBottomBar -> 196.dp
-        hasMiniPlayer -> 104.dp
-        showBottomBar -> 122.dp
-        else -> 0.dp
+    // Keeps the last scroll item above the floating player/nav overlay.
+    // Rail mode: only the compact mini player sits at the bottom.
+    val bottomPadding = if (useRail) {
+        if (hasMiniPlayer) 68.dp else 0.dp
+    } else {
+        when {
+            hasMiniPlayer && showBottomBar -> 196.dp
+            hasMiniPlayer -> 104.dp
+            showBottomBar -> 122.dp
+            else -> 0.dp
+        }
     }
 
     AuroraBackground {
@@ -163,7 +191,7 @@ fun MusicApp(
             LocalPlayerBottomPadding provides bottomPadding,
             LocalHazeState provides hazeState,
         ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        val navHostContent: @Composable () -> Unit = {
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
@@ -368,29 +396,58 @@ fun MusicApp(
                 }
             }
 
-            // ---- Mini player + floating glass bottom nav ----
-            AnimatedVisibility(
-                visible = !onAuthScreen,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBars),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (hasActivePlayback && !onNowPlaying) {
-                        MiniPlayer(
-                            onExpand = { navController.navigate(Routes.NOW_PLAYING) },
-                            // Snug against the bottom bar: the bar adds its own
-                            // top padding (6 dp total between both pills).
-                            modifier = Modifier.padding(bottom = 2.dp),
-                        )
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (useRail) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    AdaptiveNavigationRail(
+                        currentRoute = activeTopLevelRoute ?: selectedTopLevelRoute,
+                        onNavigate = { route -> navigateTab(navController, route) },
+                    )
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        navHostContent()
+                        // Rail mode: compact mini player only. It stays a
+                        // sibling of the haze source, as in portrait.
+                        if (hasMiniPlayer && !onAuthScreen) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .windowInsetsPadding(WindowInsets.navigationBars)
+                                    .padding(bottom = 8.dp),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                MiniPlayer(onExpand = { navController.navigate(Routes.NOW_PLAYING) })
+                            }
+                        }
                     }
-                    if (showBottomBar) {
-                        GlassBottomBar(
-                            currentRoute = activeTopLevelRoute ?: selectedTopLevelRoute,
-                            onNavigate = { route -> navigateTab(navController, route) },
-                        )
+                }
+            } else {
+                navHostContent()
+                // ---- Portrait: mini player + floating glass bottom nav ----
+                AnimatedVisibility(
+                    visible = !onAuthScreen,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (hasActivePlayback && !onNowPlaying) {
+                            MiniPlayer(
+                                onExpand = { navController.navigate(Routes.NOW_PLAYING) },
+                                // Snug against the bottom bar: the bar adds its own
+                                // top padding (6 dp total between both pills).
+                                modifier = Modifier.padding(bottom = 2.dp),
+                            )
+                        }
+                        if (showBottomBar) {
+                            GlassBottomBar(
+                                currentRoute = activeTopLevelRoute ?: selectedTopLevelRoute,
+                                onNavigate = { route -> navigateTab(navController, route) },
+                            )
+                        }
                     }
                 }
             }
@@ -468,3 +525,59 @@ private fun GlassBottomBar(
 }
 
 
+
+
+/** Vertical navigation rail used in landscape and on wide screens. */
+@Composable
+private fun AdaptiveNavigationRail(
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+) {
+    val accent = LocalAccent.current
+    val colors = LocalBaseThemeColors.current
+    GlassSurface(
+        style = GlassPresets.Sheet,
+        blurBackdrop = true,
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(84.dp)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            TopLevelDestination.entries.forEach { dest ->
+                val selected = currentRoute == dest.route
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) accent.copy(alpha = 0.22f) else Color.Transparent)
+                        .clickable { onNavigate(dest.route) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = dest.icon,
+                        contentDescription = dest.label,
+                        tint = if (selected) accent else colors.textSecondary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        dest.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) accent else colors.textSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}

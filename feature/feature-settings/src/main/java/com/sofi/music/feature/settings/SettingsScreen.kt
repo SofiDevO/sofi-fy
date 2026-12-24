@@ -44,6 +44,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.theme.BaseTheme
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.ProviderType
@@ -99,8 +101,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .padding(horizontal = LocalAdaptiveGutter.current),
+            verticalArrangement = Arrangement.spacedBy(if (LocalAdaptiveLayout.current.isCompactHeight) 10.dp else 18.dp),
             contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 24.dp),
         ) {
             // ---------- Connection ----------

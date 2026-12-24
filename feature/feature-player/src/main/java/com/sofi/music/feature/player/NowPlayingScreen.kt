@@ -13,17 +13,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
@@ -57,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,6 +78,7 @@ import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.NeonBorder
 import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.PlayableTrack
@@ -125,8 +133,7 @@ fun NowPlayingScreen(
 
     // Long-press menu state lives here (not inside the sheet) so the kebab
     // button next to the rating opens the exact same menu.
-    var artworkFav by remember(current.trackId) { mutableStateOf(false) }
-    LaunchedEffect(current.trackId) { artworkFav = viewModel.isFavorite(current.trackId) }
+    val artworkFav by viewModel.observeFavorite(current.trackId).collectAsStateWithLifecycle(initialValue = false)
     val artworkActions = listOf(
         // These two replaced the top-bar buttons removed above.
         com.sofi.music.core.designsystem.components.SheetAction(
@@ -153,8 +160,8 @@ fun NowPlayingScreen(
             if (artworkFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             tint = FavoriteRed,
         ) {
-            artworkFav = !artworkFav
-            viewModel.toggleFavorite(current.trackId, artworkFav)
+            showArtworkActions = false
+            viewModel.toggleFavorite(current.trackId, !artworkFav)
         },
         com.sofi.music.core.designsystem.components.SheetAction(
             "Iniciar radio",
@@ -266,25 +273,9 @@ fun NowPlayingScreen(
                 ),
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                // Insets applied once: the outer Box used to pad them too,
-                // which doubled the empty band at the bottom.
-                .padding(padding)
-                .padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // No top bar row — the collapse chevron floats over the
-            // cover's top-left corner below (saves ~60dp of vertical space).
-
-            // ---- artwork: P2-1 cover carousel ----
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
+        val adaptive = LocalAdaptiveLayout.current
+        val artwork: @Composable (Modifier) -> Unit = { mod ->
+            Box(modifier = mod, contentAlignment = Alignment.Center) {
                 CoverCarousel(
                     current = current,
                     isPlaying = isPlaying,
@@ -310,9 +301,9 @@ fun NowPlayingScreen(
                     },
                 )
             }
+        }
 
-            Spacer(modifier = Modifier.height(18.dp))
-
+        val details: @Composable () -> Unit = {
             // ---- title / artist / album / favorite (navigable metadata) ----
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -320,7 +311,6 @@ fun NowPlayingScreen(
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    // Wider gap so each line is easy to tap separately.
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MarqueeText(
@@ -328,9 +318,6 @@ fun NowPlayingScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         color = colors.textPrimary,
                     )
-                    // Artist line navigates to the artist detail (if known).
-                    // Skipped when the server has no artist and the album was
-                    // used as its fallback: showing it twice is noise.
                     val artistLine = current.artist.takeIf {
                         it.isNotBlank() && !it.equals(current.album, ignoreCase = true)
                     }
@@ -348,7 +335,6 @@ fun NowPlayingScreen(
                             }).fillMaxWidth(),
                         )
                     }
-                    // Album line navigates to the album detail (if known).
                     if (current.album.isNotBlank()) {
                         Text(
                             current.album,
@@ -405,7 +391,6 @@ fun NowPlayingScreen(
                         modifier = Modifier.size(30.dp),
                     )
                 }
-                // Play / pause: accent disc with a blurred halo behind it.
                 PlayButton(
                     isPlaying = isPlaying,
                     accent = vividAccent,
@@ -432,8 +417,7 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // ---- quick actions: closes the layout with the actions that
-            // used to be reachable only through the kebab / long-press.
+            // ---- quick actions reachable without long-press ----
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -444,8 +428,59 @@ fun NowPlayingScreen(
                 QuickAction(Icons.Default.Share, "Compartir") { showShare = true }
                 QuickAction(Icons.Default.MoreVert, "Más") { showArtworkActions = true }
             }
+        }
 
-            Spacer(modifier = Modifier.height(10.dp))
+        if (adaptive.isLandscape) {
+            // Landscape: two-pane (cover left · metadata & controls right).
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = adaptive.gutter),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.45f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    artwork(Modifier.fillMaxSize())
+                }
+                Spacer(modifier = Modifier.width(adaptive.gutter))
+                Column(
+                    modifier = Modifier
+                        .weight(0.55f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    details()
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Insets applied once: the outer Box used to pad them too,
+                    // which doubled the empty band at the bottom.
+                    .padding(padding)
+                    .padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    artwork(Modifier.fillMaxSize())
+                }
+                Spacer(modifier = Modifier.height(18.dp))
+                details()
+                Spacer(modifier = Modifier.height(10.dp))
+            }
         }
       }
     }
@@ -453,11 +488,7 @@ fun NowPlayingScreen(
     if (showQueue) {
         val queue by viewModel.queue.collectAsStateWithLifecycle()
         val queueIndex by viewModel.currentIndex.collectAsStateWithLifecycle()
-        ModalBottomSheet(
-            onDismissRequest = { showQueue = false },
-            sheetState = queueSheetState,
-            containerColor = colors.surfaceBase,
-        ) {
+        val queueContent: @Composable (Modifier) -> Unit = { mod ->
             QueueSheet(
                 queue = queue,
                 currentIndex = queueIndex,
@@ -466,21 +497,28 @@ fun NowPlayingScreen(
                     showQueue = false
                 },
                 onRemove = viewModel::removeFromQueue,
+                modifier = mod,
             )
+        }
+        if (LocalAdaptiveLayout.current.isLandscape) {
+            AdaptiveOverlayDialog(onDismiss = { showQueue = false }) { mod ->
+                queueContent(mod)
+                CloseOverlayButton(onClick = { showQueue = false }, modifier = Modifier.align(Alignment.TopEnd))
+            }
+        } else {
+            ModalBottomSheet(
+                onDismissRequest = { showQueue = false },
+                sheetState = queueSheetState,
+                containerColor = colors.surfaceBase,
+            ) {
+                queueContent(Modifier.fillMaxWidth().height(480.dp))
+            }
         }
     }
 
     if (showLyrics) {
         val lyricsScope = rememberCoroutineScope()
-        ModalBottomSheet(
-            onDismissRequest = { showLyrics = false },
-            sheetState = lyricsSheetState,
-            // The lyrics panel paints its own blurred-cover backdrop and its
-            // own drag handle, edge-to-edge under the status bar.
-            containerColor = Color.Transparent,
-            scrimColor = Color.Black.copy(alpha = 0.45f),
-            dragHandle = null,
-        ) {
+        val lyricsContent: @Composable () -> Unit = {
             LyricsScreen(
                 onCollapse = {
                     lyricsScope.launch {
@@ -490,18 +528,46 @@ fun NowPlayingScreen(
                 },
             )
         }
+        if (LocalAdaptiveLayout.current.isLandscape) {
+            AdaptiveOverlayDialog(
+                onDismiss = { showLyrics = false },
+                containerColor = Color.Transparent,
+                contentPadding = 0.dp,
+            ) {
+                lyricsContent()
+            }
+        } else {
+            ModalBottomSheet(
+                onDismissRequest = { showLyrics = false },
+                sheetState = lyricsSheetState,
+                // The lyrics panel paints its own blurred-cover backdrop and its
+                // own drag handle, edge-to-edge under the status bar.
+                containerColor = Color.Transparent,
+                scrimColor = Color.Black.copy(alpha = 0.45f),
+                dragHandle = null,
+            ) {
+                lyricsContent()
+            }
+        }
     }
 
     if (showShare) {
-        ModalBottomSheet(
-            onDismissRequest = { showShare = false },
-            sheetState = shareSheetState,
-            containerColor = colors.surfaceBase,
-        ) {
-            ShareSheet(
-                track = current,
+        val shareContent: @Composable () -> Unit = {
+            ShareSheet(track = current, onDismissRequest = { showShare = false })
+        }
+        if (LocalAdaptiveLayout.current.isLandscape) {
+            AdaptiveOverlayDialog(onDismiss = { showShare = false }) {
+                shareContent()
+                CloseOverlayButton(onClick = { showShare = false }, modifier = Modifier.align(Alignment.TopEnd))
+            }
+        } else {
+            ModalBottomSheet(
                 onDismissRequest = { showShare = false },
-            )
+                sheetState = shareSheetState,
+                containerColor = colors.surfaceBase,
+            ) {
+                shareContent()
+            }
         }
     }
 
@@ -701,6 +767,51 @@ fun NowPlayingScreen(
                     createSongTarget = null
                 }) { Text("Cancelar", color = dialogAccent) }
             },
+        )
+    }
+}
+
+
+/** Landscape replacement for bottom sheets: a bounded dialog that keeps
+ * controls visible in compact-height windows instead of clipping them. */
+@Composable
+private fun AdaptiveOverlayDialog(
+    onDismiss: () -> Unit,
+    containerColor: Color = LocalBaseThemeColors.current.surfaceBase,
+    contentPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    content: @Composable BoxScope.(Modifier) -> Unit,
+) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .padding(contentPadding),
+        ) {
+            val inner = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(20.dp))
+                .background(containerColor)
+            Box(modifier = inner) {
+                content(Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.CloseOverlayButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.material3.IconButton(
+        onClick = onClick,
+        modifier = modifier.padding(8.dp).size(48.dp),
+    ) {
+        Icon(
+            Icons.Default.Close,
+            contentDescription = "Cerrar",
+            tint = LocalBaseThemeColors.current.textPrimary,
         )
     }
 }

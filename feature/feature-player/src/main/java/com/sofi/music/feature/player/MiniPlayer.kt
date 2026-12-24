@@ -53,6 +53,8 @@ import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
@@ -72,12 +74,12 @@ fun MiniPlayer(
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
+    val isLandscape = LocalAdaptiveLayout.current.isLandscape
+    val horizontalPadding = if (isLandscape) LocalAdaptiveGutter.current else 24.dp
 
-    // Favorito de la pista actual (mismo patrón optimista que el reproductor ampliado).
-    var favorite by remember { mutableStateOf(false) }
-    LaunchedEffect(track?.trackId) {
-        track?.let { favorite = viewModel.isFavorite(it.trackId) }
-    }
+    // Favorito de la pista actual (fuente de verdad: Room).
+    val favorite by viewModel.observeFavorite(track?.trackId)
+        .collectAsStateWithLifecycle(initialValue = false)
 
     val current = track ?: return
 
@@ -89,7 +91,7 @@ fun MiniPlayer(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = horizontalPadding)
             // The pill stays in place; only the inner title/artist slide.
             // TalkBack: the horizontal swipe is exposed as explicit actions.
             .semantics {
@@ -124,14 +126,14 @@ fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = if (isLandscape) 4.dp else 8.dp)
                     .clipToBounds(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CoverImage(
                     url = current.coverArtUrl,
                     contentDescription = null,
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(if (isLandscape) 36.dp else 42.dp),
                     cornerRadius = 10,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -187,8 +189,7 @@ fun MiniPlayer(
                 }
                 // Favorito sin abrir el reproductor ampliado.
                 IconButton(onClick = {
-                    favorite = !favorite
-                    viewModel.toggleFavorite(current.trackId, favorite)
+                    viewModel.toggleFavorite(current.trackId, !favorite)
                 }) {
                     Icon(
                         imageVector = if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,

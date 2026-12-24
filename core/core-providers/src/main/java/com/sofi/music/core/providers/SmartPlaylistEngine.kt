@@ -123,6 +123,10 @@ class SmartPlaylistEngine @Inject constructor(
     private fun matches(song: Song, rule: SmartRule, now: Long): Boolean {
         return when (rule.field) {
             SmartField.RATING -> compareInt(song.rating ?: 0, rule)
+            SmartField.FAVORITE -> {
+                val wantFavorite = rule.value.toBooleanStrictOrNull() ?: (rule.value == "1")
+                song.isFavorite == wantFavorite
+            }
             SmartField.PLAY_COUNT -> compareInt(song.playCount, rule)
             SmartField.LAST_PLAYED_DAYS -> {
                 // Blank value used to default to 0 days, which matched almost

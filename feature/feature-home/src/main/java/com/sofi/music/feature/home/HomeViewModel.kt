@@ -344,6 +344,10 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun toggleSongFavorite(songId: String, favorite: Boolean) {
+        viewModelScope.launch { repository.toggleFavorite(songId, favorite) }
+    }
+
     fun toggleShuffle(on: Boolean) = controller.setShuffleEnabled(on)
 
     // ---------- Context-menu actions ----------

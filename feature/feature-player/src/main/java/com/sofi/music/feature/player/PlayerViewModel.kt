@@ -11,10 +11,13 @@ import com.sofi.music.core.ui.color.DynamicAccentState
 import com.sofi.music.provider.api.AudioMetadata
 import com.sofi.music.provider.api.RadioSeed
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -104,6 +107,10 @@ class PlayerViewModel @Inject constructor(
     /** Optimistic favorite against the Room cache + provider sync. */
     suspend fun isFavorite(trackId: String): Boolean =
         libraryRepository.getSong(trackId)?.isFavorite == true
+
+    fun observeFavorite(trackId: String?): Flow<Boolean> =
+        trackId?.let { libraryRepository.observeSong(it).map { song -> song?.isFavorite == true } }
+            ?: flowOf(false)
 
     /** Radio seeded by the given track. True = queue replaced. */
     suspend fun startRadio(trackId: String): Boolean {

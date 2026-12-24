@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -37,6 +38,8 @@ import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.Album
 
@@ -60,32 +63,40 @@ internal fun LibraryCategories(
     bottomPadding: Dp = 0.dp,
 ) {
     val colors = LocalBaseThemeColors.current
+    val adaptive = LocalAdaptiveLayout.current
+    val compact = adaptive.isCompactHeight
 
     Column(modifier = modifier) {
-        Text(
-            text = "My Library",
-            style = MaterialTheme.typography.headlineMedium,
-            color = colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-
-        // Downloads has its own screen; surface it here instead of inside
-        // every category toolbar where it read as "download this item".
-        Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        // Compact-height landscape: inline header + chip to reclaim vertical space.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = LocalAdaptiveGutter.current, vertical = if (compact) 2.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "My Library",
+                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(bottom = if (compact) 0.dp else 12.dp),
+            )
             GlassChip(
                 label = "Descargas",
                 selected = false,
                 onClick = onDownloadsClick,
             )
         }
+        if (!compact) Spacer(modifier = Modifier.height(4.dp))
 
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            columns = GridCells.Fixed(adaptive.columnsFor(2) + if (compact) 1 else 0),
+            contentPadding = PaddingValues(start = LocalAdaptiveGutter.current, end = LocalAdaptiveGutter.current, top = if (compact) 4.dp else 8.dp, bottom = bottomPadding + 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp),
         ) {
             item {
                 CategoryCard(
@@ -147,6 +158,7 @@ internal fun CategoryCard(
     onClick: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
+    val compact = LocalAdaptiveLayout.current.isCompactHeight
     val icon = when (category) {
         LibraryCategory.ALBUMS -> Icons.Default.Album
         LibraryCategory.ARTISTS -> Icons.Default.Person
@@ -159,11 +171,11 @@ internal fun CategoryCard(
         style = GlassPresets.Card,
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.85f)
+            .then(if (compact) Modifier.heightIn(max = 112.dp) else Modifier.aspectRatio(0.85f))
             .clickable(onClick = onClick),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -171,9 +183,9 @@ internal fun CategoryCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = LocalAccent.current,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(if (compact) 26.dp else 48.dp),
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(if (compact) 4.dp else 12.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,

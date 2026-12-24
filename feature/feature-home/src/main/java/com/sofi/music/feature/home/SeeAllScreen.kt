@@ -57,6 +57,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import com.sofi.music.core.designsystem.components.ActionSheet
 import com.sofi.music.core.designsystem.components.SheetAction
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
@@ -224,7 +225,7 @@ private fun AlbumSeeAll(
     var actionAlbum by remember { mutableStateOf<Album?>(null) }
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Fixed(LocalAdaptiveLayout.current.columnsFor(2)),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

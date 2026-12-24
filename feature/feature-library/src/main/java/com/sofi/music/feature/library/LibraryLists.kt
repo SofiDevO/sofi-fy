@@ -61,6 +61,8 @@ import com.sofi.music.core.designsystem.components.GlassPresets
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
@@ -86,13 +88,14 @@ internal fun AlbumGrid(
     onActions: (Album) -> Unit,
     downloadedAlbumIds: Set<String> = emptySet(),
 ) {
-    // Rediseño: siempre 2 columnas → cards más grandes, mismo tamaño de texto.
-    val columns = 2
+    val adaptive = LocalAdaptiveLayout.current
+    val compact = adaptive.isCompactHeight
+    val columns = adaptive.columnsFor(2) + if (compact) 1 else 0
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = LocalAdaptiveGutter.current, end = LocalAdaptiveGutter.current, top = if (compact) 6.dp else 16.dp, bottom = bottomPadding + 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp),
     ) {
         items(albums, key = { it.id }) { album ->
             // Same minimalist card language as the Home carousels —
@@ -152,7 +155,7 @@ internal fun AlbumList(
     onActions: (Album) -> Unit,
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
+        contentPadding = PaddingValues(start = LocalAdaptiveGutter.current, end = LocalAdaptiveGutter.current, top = 16.dp, bottom = bottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(albums, key = { it.id }) { album ->
@@ -198,7 +201,7 @@ internal fun AlbumList(
 @Composable
 internal fun ArtistList(artists: List<Artist>, bottomPadding: Dp, onClick: (String) -> Unit) {
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
+        contentPadding = PaddingValues(start = LocalAdaptiveGutter.current, end = LocalAdaptiveGutter.current, top = 16.dp, bottom = bottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(artists, key = { it.id }) { artist ->
@@ -451,7 +454,7 @@ private fun AlphabetIndex(
 internal fun GenreList(genres: List<com.sofi.music.core.model.Genre>, bottomPadding: Dp, onGenreClick: (com.sofi.music.core.model.Genre) -> Unit = {}) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 140.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 24.dp),
+        contentPadding = PaddingValues(start = LocalAdaptiveGutter.current, end = LocalAdaptiveGutter.current, top = 16.dp, bottom = bottomPadding + 24.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -556,7 +559,7 @@ internal fun FolderRow(
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = LocalAdaptiveGutter.current),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(

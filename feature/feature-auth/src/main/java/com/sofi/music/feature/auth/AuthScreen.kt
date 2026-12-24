@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import kotlinx.coroutines.launch
 
@@ -131,14 +132,15 @@ fun AuthScreen(
                 .padding(padding)
                 .imePadding(),
         ) {
+            val compactAuth = LocalAdaptiveLayout.current.isCompactHeight
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
+                    .padding(if (compactAuth) 16.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(if (compactAuth) 16.dp else 40.dp))
 
                 Text(
                     text = "sofi-fy",
@@ -154,7 +156,7 @@ fun AuthScreen(
                     color = colors.textSecondary,
                 )
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(if (compactAuth) 16.dp else 28.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProviderChip("Navidrome", uiState.selectedProvider == SelectedProvider.NAVIDROME) {
@@ -168,7 +170,7 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(if (compactAuth) 16.dp else 24.dp))
 
                 if (uiState.selectedProvider == SelectedProvider.LOCAL) {
                     LocalProviderCard(viewModel)

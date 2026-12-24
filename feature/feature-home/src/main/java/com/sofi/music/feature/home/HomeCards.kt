@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
@@ -108,11 +111,15 @@ internal fun AlbumBanner(
     onPlay: () -> Unit,
 ) {
     val accent = LocalAccent.current
+    val landscape = LocalAdaptiveLayout.current.isLandscape
     GlassSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .aspectRatio(1.55f)
+            .padding(horizontal = LocalAdaptiveGutter.current)
+            // Wide banner in portrait; capped height in landscape so the
+            // featured recommendation never overflows compact-height screens.
+            .then(if (landscape) Modifier.aspectRatio(2.4f).heightIn(max = 220.dp)
+                  else Modifier.aspectRatio(1.55f))
             .clickable(onClick = onClick),
     ) {
         CoverImage(

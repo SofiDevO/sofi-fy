@@ -81,17 +81,12 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun FavoriteButton(viewModel: PlayerViewModel) {
-    // Local-first optimistic toggle: Room write, provider sync behind.
+    // Source of truth is Room so UI always reflects persisted state.
     val current by viewModel.nowPlaying.collectAsStateWithLifecycle()
-    var favorite by remember { mutableStateOf(false) }
-    LaunchedEffect(current?.trackId) {
-        current?.let { favorite = viewModel.isFavorite(it.trackId) }
-    }
+    val favorite by viewModel.observeFavorite(current?.trackId)
+        .collectAsStateWithLifecycle(initialValue = false)
     IconButton(onClick = {
-        current?.let {
-            favorite = !favorite
-            viewModel.toggleFavorite(it.trackId, favorite)
-        }
+        current?.let { viewModel.toggleFavorite(it.trackId, !favorite) }
     }) {
         Icon(
             imageVector = if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -199,10 +194,11 @@ internal fun QueueSheet(
     currentIndex: Int,
     onPlayIndex: (Int) -> Unit,
     onRemove: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
-    Column(modifier = Modifier.fillMaxWidth().height(480.dp)) {
+    Column(modifier = modifier) {
         Text(
             "Queue",
             style = MaterialTheme.typography.titleLarge,

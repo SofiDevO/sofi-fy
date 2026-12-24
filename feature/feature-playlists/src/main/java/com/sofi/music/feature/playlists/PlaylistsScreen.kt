@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Edit
@@ -53,6 +54,8 @@ import com.sofi.music.core.designsystem.components.ActionSheet
 import com.sofi.music.core.designsystem.components.GlassChip
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Playlist
@@ -71,6 +74,7 @@ fun PlaylistsScreen(
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val downloadedPlaylistIds by viewModel.downloadedPlaylistIds.collectAsStateWithLifecycle()
+    val playlistsWithDuplicates by viewModel.playlistsWithDuplicates.collectAsStateWithLifecycle()
     val smart by viewModel.smartPlaylists.collectAsStateWithLifecycle()
     val pending by viewModel.pendingSync.collectAsStateWithLifecycle()
     val providers by viewModel.providers.collectAsStateWithLifecycle()
@@ -135,7 +139,7 @@ fun PlaylistsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = LocalAdaptiveGutter.current),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlaylistTab.entries.forEach { entry ->
@@ -164,12 +168,13 @@ fun PlaylistsScreen(
             }
 
             Spacer(Modifier.size(8.dp))
+            val compact = LocalAdaptiveLayout.current.isCompactHeight
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(LocalAdaptiveLayout.current.columnsFor(2) + if (compact) 1 else 0),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = bottomPadding + 88.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = PaddingValues(top = if (compact) 4.dp else 8.dp, bottom = bottomPadding + 88.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp),
             ) {
                 when (tab) {
                     PlaylistTab.SERVER.ordinal -> itemsIndexed(
@@ -378,6 +383,14 @@ fun PlaylistsScreen(
                 },
                 SheetAction("Compartir", Icons.Default.Share) {
                     viewModel.sharePlaylist(playlist)
+                    actionPlaylist = null
+                },
+                SheetAction(
+                    "Eliminar duplicados",
+                    Icons.Default.DeleteSweep,
+                    enabled = playlist.id in playlistsWithDuplicates,
+                ) {
+                    viewModel.removeDuplicates(playlist.id)
                     actionPlaylist = null
                 },
                 SheetAction("Eliminar", Icons.Default.Delete) { viewModel.remove(playlist.id) },

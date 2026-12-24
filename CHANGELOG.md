@@ -2,6 +2,15 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.45 — 2026-12-24
+
+- UI responsive/landscape (T0–T7): nuevo sistema de layout adaptativo (`AdaptiveLayout` con tokens `LocalAdaptiveLayout`, `LocalAdaptiveGutter`, `LocalContentMaxWidth`, `columnsFor`, `isCompactHeight`), Navigation Rail en landscape, two-pane en NowPlaying/PlaylistDetail/AlbumDetail, diálogos (ActionSheet, SmartPlaylistEditor) acotados a pantalla en landscape, grids adaptativas, My Library compactado (cards de categoría con `heightIn(max = 112.dp)`, header inline con chip), y gutters adaptativos en Settings/Auth/Downloads/Search.
+- NowPlaying: en landscape las letras van a la izquierda (60%) y el timeline de onda + controles a la derecha (40%); `contentPadding` del LyricsList ajustado (24 dp) para no empujar las letras hacia abajo.
+- Blur: restaurado el patrón documentado en `22_GLASS_BLUR_SOFI_BOOK` (`hazeSource` en el modifier del `NavHost`; mini player/bottom bar como hermanos del NavHost).
+- Smart playlists: el editor se reescribió limpio (AlertDialog portrait intacto; en landscape diálogo acotado a pantalla con body en scroll y botones visibles) y la regla **Favoritos (Sí/No)** en reglas.
+- Playlists: prevención de duplicados al añadir canciones (silencioso, por identidad visual), dedup en `rewriteSongs` y nueva acción «Eliminar duplicados».
+- Favoritos: el toggle en NowPlaying (pantalla completa), mini player y portada del reproductor ahora observa Room (`observeSong`) y refleja el estado real.
+
 ## v1.2.44 — 2026-12-23
 
 - Fix shuffle: al activar shuffle (o cargar una cola con shuffle activo) la pista actual queda fija en primer lugar y el resto se mezcla; evita que la reproducción termine en la última/penúltima dejando canciones sin sonar con repeat off.

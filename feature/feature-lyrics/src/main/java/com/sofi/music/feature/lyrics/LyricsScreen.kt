@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,6 +77,7 @@ import com.sofi.music.core.common.formatTime
 import com.sofi.music.core.designsystem.components.WaveformTrack
 import com.sofi.music.core.designsystem.theme.InterFontFamily
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalAnimationsEnabled
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.ui.components.CoverImage
@@ -261,7 +263,7 @@ fun LyricsScreen(
                 )
             }
 
-            Box(modifier = Modifier.weight(1f)) {
+            val lyricsContent: @Composable () -> Unit = {
                 when {
                     status == LyricsStatus.LOADING -> Box(
                         modifier = Modifier.fillMaxSize(),
@@ -270,8 +272,6 @@ fun LyricsScreen(
                         CircularProgressIndicator(color = accent)
                     }
 
-                    // A failed lookup (or an empty payload) no longer
-                    // spins forever — the user gets the agreed message.
                     status == LyricsStatus.NO_LYRICS || lines.isEmpty() -> Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -301,30 +301,68 @@ fun LyricsScreen(
                         textSecondary = colors.textSecondary,
                         onSeekTo = viewModel::seekTo,
                         listState = listState,
+                        contentPadding = if (LocalAdaptiveLayout.current.isLandscape) {
+                            // Landscape: the lyrics column is beside the
+                            // timeline/controls, so keep the list near the
+                            // top instead of the portrait centering padding.
+                            PaddingValues(top = 24.dp, bottom = 24.dp)
+                        } else {
+                            PaddingValues(top = 300.dp, bottom = 280.dp)
+                        },
                     )
                 }
             }
 
-            if (lines.isNotEmpty()) {
-                LyricsTimeline(
-                    position = position,
-                    duration = duration,
+            val timelineAndControls: @Composable () -> Unit = {
+                if (lines.isNotEmpty()) {
+                    LyricsTimeline(
+                        position = position,
+                        duration = duration,
+                        accent = accent,
+                        trackId = track?.trackId.orEmpty(),
+                        onSeek = viewModel::seekTo,
+                    )
+                }
+                // P2-2: mini transport so the panel is usable without closing it.
+                LyricsControls(
+                    coverUrl = track?.coverArtUrl,
+                    isPlaying = isPlaying,
                     accent = accent,
-                    trackId = track?.trackId.orEmpty(),
-                    onSeek = viewModel::seekTo,
+                    onPrevious = viewModel::previous,
+                    onToggle = viewModel::togglePlayPause,
+                    onNext = viewModel::next,
                 )
             }
 
-            // P2-2: mini transport under the timeline so the panel is usable
-            // without closing it.
-            LyricsControls(
-                coverUrl = track?.coverArtUrl,
-                isPlaying = isPlaying,
-                accent = accent,
-                onPrevious = viewModel::previous,
-                onToggle = viewModel::togglePlayPause,
-                onNext = viewModel::next,
-            )
+            if (LocalAdaptiveLayout.current.isLandscape) {
+                // Landscape: lyrics span the full height on the left;
+                // waveform timeline + transport sit on the right.
+                val gutter = LocalAdaptiveLayout.current.gutter
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = gutter),
+                ) {
+                    Box(modifier = Modifier.weight(0.60f).fillMaxHeight()) {
+                        lyricsContent()
+                    }
+                    Spacer(modifier = Modifier.width(gutter))
+                    Column(
+                        modifier = Modifier
+                            .weight(0.40f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        timelineAndControls()
+                    }
+                }
+            } else {
+                Box(modifier = Modifier.weight(1f)) {
+                    lyricsContent()
+                }
+                timelineAndControls()
+            }
         }
     }
 }
@@ -395,12 +433,13 @@ private fun LyricsList(
     textSecondary: Color,
     onSeekTo: (Long) -> Unit,
     listState: LazyListState,
+    contentPadding: PaddingValues,
 ) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         // Large top/bottom padding so the active line can be centered at ~35-45%.
-        contentPadding = PaddingValues(top = 300.dp, bottom = 280.dp),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         itemsIndexed(lines) { index, (timestamp, text) ->

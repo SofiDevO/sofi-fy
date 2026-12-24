@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.sofi.music.core.datastore.SettingsStore
 import com.sofi.music.core.designsystem.theme.AuroraBackground
 import com.sofi.music.core.designsystem.theme.BaseTheme
+import com.sofi.music.core.designsystem.theme.ProvideAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.GlassSettings
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.SoFiTheme
@@ -82,25 +83,27 @@ class MainActivity : ComponentActivity() {
             // Cold start: never flash the auth form when a provider was restored.
             val startState by appViewModel.startState.collectAsStateWithLifecycle()
 
-            SoFiTheme(
-                baseTheme = baseTheme,
-                customBaseColor = if (baseTheme == BaseTheme.Custom) Color(customBaseColor.toInt()) else null,
-                accent = accent,
-                glassSettings = GlassSettings(highContrast = highContrast),
-                animationsEnabled = animationsEnabled,
-            ) {
-                when (startState) {
-                    AppStartState.LOADING -> SplashScreen()
-                    else -> MusicApp(
-                        holder = playerHolder,
-                        authenticated = startState == AppStartState.READY,
-                        openPlayerOnStart = openPlayerRequested,
-                        onOpenPlayerConsumed = { openPlayerRequested = false },
-                    )
+            ProvideAdaptiveLayout {
+                SoFiTheme(
+                    baseTheme = baseTheme,
+                    customBaseColor = if (baseTheme == BaseTheme.Custom) Color(customBaseColor.toInt()) else null,
+                    accent = accent,
+                    glassSettings = GlassSettings(highContrast = highContrast),
+                    animationsEnabled = animationsEnabled,
+                ) {
+                    when (startState) {
+                        AppStartState.LOADING -> SplashScreen()
+                        else -> MusicApp(
+                            holder = playerHolder,
+                            authenticated = startState == AppStartState.READY,
+                            openPlayerOnStart = openPlayerRequested,
+                            onOpenPlayerConsumed = { openPlayerRequested = false },
+                        )
+                    }
+                    // Comprobación de actualizaciones al abrir la app: si el
+                    // manifiesto público declara una versión mayor, ofrece el APK.
+                    AppUpdateHost(manager = appUpdateManager)
                 }
-                // Comprobación de actualizaciones al abrir la app: si el
-                // manifiesto público declara una versión mayor, ofrece el APK.
-                AppUpdateHost(manager = appUpdateManager)
             }
         }
     }

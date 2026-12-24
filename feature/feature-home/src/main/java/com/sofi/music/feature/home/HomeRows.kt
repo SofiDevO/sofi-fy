@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.common.formatDuration
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
@@ -61,7 +62,7 @@ internal fun AlbumRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onActions)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = LocalAdaptiveGutter.current, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverImage(
@@ -105,7 +106,7 @@ internal fun ArtistRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onActions)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = LocalAdaptiveGutter.current, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverImage(
@@ -149,7 +150,7 @@ internal fun SongRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onPlay, onLongClick = onActions)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = LocalAdaptiveGutter.current, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverImage(
@@ -204,7 +205,7 @@ internal fun PlaylistRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onActions)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = LocalAdaptiveGutter.current, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverImage(

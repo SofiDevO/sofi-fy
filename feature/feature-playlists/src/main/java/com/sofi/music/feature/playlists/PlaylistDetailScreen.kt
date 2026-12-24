@@ -3,13 +3,19 @@ package com.sofi.music.feature.playlists
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,6 +70,8 @@ import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Playlist
@@ -122,25 +130,19 @@ fun PlaylistDetailScreen(
     ) { padding ->
         val current = playlist ?: return@Scaffold
 
-        // Same visual language as GenreDetailScreen.
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
-        ) {
-            item(key = "head") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
+        val adaptive = LocalAdaptiveLayout.current
+        val header: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LocalAdaptiveGutter.current),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                     // Server cover, or a mosaic built from the songs' artwork.
                     PlaylistCover(
                         playlist = current,
                         modifier = Modifier
-                            .size(180.dp)
+                            .size(if (LocalAdaptiveLayout.current.isLandscape) 140.dp else 180.dp)
                             .clip(RoundedCornerShape(14.dp)),
                     )
                     Spacer(Modifier.size(12.dp))
@@ -220,9 +222,9 @@ fun PlaylistDetailScreen(
                         Spacer(Modifier.weight(1f))
                         SyncBadge(current.syncState)
                     }
-                }
             }
-
+        }
+        val body: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             itemsIndexed(current.songs, key = { index, song -> song.id + index }) { index, song ->
                 Row(
                     modifier = Modifier
@@ -290,6 +292,33 @@ fun PlaylistDetailScreen(
                         size = 34,
                     )
                 }
+            }
+        }
+
+        if (adaptive.isLandscape) {
+            Row(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Column(
+                    modifier = Modifier
+                        .weight(0.40f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = bottomPadding + 24.dp),
+                ) { header() }
+                Spacer(modifier = Modifier.width(adaptive.gutter))
+                Box(modifier = Modifier.weight(0.60f).fillMaxHeight()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
+                    ) { body() }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
+            ) {
+                item(key = "head") { header() }
+                body()
             }
         }
     }

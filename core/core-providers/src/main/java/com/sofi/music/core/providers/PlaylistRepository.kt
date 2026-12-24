@@ -14,6 +14,7 @@ import com.sofi.music.core.database.dao.DownloadedPlaylistDao
 import com.sofi.music.core.database.entity.DownloadedPlaylistEntity
 import com.sofi.music.core.database.entity.PlaylistEntity
 import com.sofi.music.core.database.entity.PlaylistSongEntity
+import com.sofi.music.core.database.entity.SongEntity
 import com.sofi.music.core.database.entity.SyncQueueEntry
 import com.sofi.music.core.database.mapper.remotePart
 import com.sofi.music.core.database.mapper.toDomain
@@ -114,6 +115,20 @@ class PlaylistRepository @Inject constructor(
                 playlist.copy(songs = playlist.songs.filter { it.id in snap.songIds })
             }
         }
+    }
+
+    /** Playlist ids that currently contain repeated songs (by visual merge identity). */
+    val playlistsWithDuplicates: Flow<Set<String>> = combine(
+        dao.observeAllPlaylistSongIds(),
+        libraryDao.observeSongs(null),
+    ) { rows, songs ->
+        val identityById = songs.associate { it.id to it.canonicalKey() }
+        rows.groupingBy { row -> row.playlistId to (identityById[row.songId] ?: row.songId) }
+            .eachCount()
+            .filter { it.value > 1 }
+            .keys
+            .map { it.first }
+            .toSet()
     }
 
     val pendingSyncCount: Flow<Int> = dao.observePendingCount()
@@ -366,12 +381,34 @@ class PlaylistRepository @Inject constructor(
      * Adds songs to a playlist. Each merged song is retargeted to the copy
      * owned by the playlist's server; songs that server doesn't have (local or
      * another provider) stay in the local mirror and are skipped on sync.
+     * Songs already present (by visual merge identity) are ignored silently.
      */
     suspend fun addSongs(playlistId: String, songIds: List<String>) = withContext(Dispatchers.IO) {
+        if (songIds.isEmpty()) return@withContext
         val providerId = dao.getPlaylist(playlistId)?.providerId
-        val current = dao.getPlaylistSongs(playlistId).map { it.id }
-        rewriteSongs(playlistId, current + songIds.map { resolveCopyForProvider(it, providerId) })
+        val current = dao.getPlaylistSongs(playlistId)
+        val seen = current.map { it.canonicalKey() }.toMutableSet()
+        val additions = songIds
+            .map { resolveCopyForProvider(it, providerId) }
+            .mapNotNull { libraryDao.getSong(it) }
+            .filter { seen.add(it.canonicalKey()) }
+            .map { it.id }
+        // Nothing new: no rewrite, no sync, no feedback.
+        if (additions.isEmpty()) return@withContext
+        rewriteSongs(playlistId, current.map { it.id } + additions)
     }
+
+    /** Removes repeated songs from an old playlist, keeping first occurrence order. */
+    suspend fun removeDuplicateSongs(playlistId: String): Int = withContext(Dispatchers.IO) {
+        val current = dao.getPlaylistSongs(playlistId)
+        val unique = current.distinctBy { it.canonicalKey() }
+        val removed = current.size - unique.size
+        if (removed > 0) rewriteSongs(playlistId, unique.map { it.id })
+        removed
+    }
+
+    /** Merge key when available, otherwise the song's own id. */
+    private fun SongEntity.canonicalKey(): String = mergeKey.ifBlank { id }
 
     /**
      * Creates a playlist on the server that owns [songId] (the user's visual
@@ -475,7 +512,7 @@ class PlaylistRepository @Inject constructor(
     private suspend fun rewriteSongs(playlistId: String, desiredIds: List<String>) {
         val entity = dao.getPlaylist(playlistId) ?: return
         val previousSongIds = dao.getPlaylistSongs(playlistId).map { it.id }.toSet()
-        val resolved = desiredIds.mapNotNull { libraryDao.getSong(it) }
+        val resolved = desiredIds.mapNotNull { libraryDao.getSong(it) }.distinctBy { it.canonicalKey() }
         val now = System.currentTimeMillis()
         dao.replaceCrossings(
             playlistId,

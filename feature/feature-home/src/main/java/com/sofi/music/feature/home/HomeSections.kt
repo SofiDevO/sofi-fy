@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.components.GlassIconButton
 import com.sofi.music.core.designsystem.components.SectionHeader
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
@@ -64,21 +66,22 @@ internal fun HomeHeader(
     onSearch: () -> Unit,
 ) {
     val colors = LocalBaseThemeColors.current
+    val compactHeader = LocalAdaptiveLayout.current.isCompactHeight
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = LocalAdaptiveGutter.current, vertical = if (compactHeader) 2.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 greeting,
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (compactHeader) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
             )
             Text(
                 userName?.take(18) ?: "there",
-                style = MaterialTheme.typography.headlineMedium,
+                style = if (compactHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
                 color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -118,6 +121,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
     onAlbumActions: (Album) -> Unit,
     onSeeAll: (() -> Unit)? = null,
     downloadedAlbumIds: Set<String> = emptySet(),
+    adaptive: com.sofi.music.core.designsystem.theme.AdaptiveLayout = com.sofi.music.core.designsystem.theme.AdaptiveLayout.fromSize(360.dp, 800.dp),
 ) {
     // Hide empty sections completely (product decision).
     // Only show when there's data; user-enabled state is checked by the caller.
@@ -137,7 +141,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
             if (rest.isNotEmpty()) {
                 sectionItem(key = "$key-carousel") {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(rest, key = { it.id }) { album ->
@@ -159,7 +163,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
             sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
             sectionItem(key = "$key-row") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(albums, key = { it.id }) { album ->
@@ -180,10 +184,10 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
             sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
             sectionItem(key = "$key-grid") {
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = LocalAdaptiveGutter.current),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    albums.take(6).chunked(size.gridColumns).forEach { row ->
+                    albums.take(6).chunked(adaptive.columnsFor(size.gridColumns)).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             row.forEach { album ->
                                 AlbumCard(
@@ -195,7 +199,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
                                     downloaded = album.id in downloadedAlbumIds,
                                 )
                             }
-                            repeat(size.gridColumns - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(adaptive.columnsFor(size.gridColumns) - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -206,7 +210,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
             sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
             sectionItem(key = "$key-wide") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(albums, key = { it.id }) { album ->
@@ -251,6 +255,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
     onArtistClick: (String) -> Unit,
     onPlay: (String) -> Unit,
     onArtistActions: (Artist) -> Unit,
+    adaptive: com.sofi.music.core.designsystem.theme.AdaptiveLayout = com.sofi.music.core.designsystem.theme.AdaptiveLayout.fromSize(360.dp, 800.dp),
 ) {
     // Hide empty sections completely.
     if (artists.isEmpty()) return
@@ -258,7 +263,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
     when (style) {
         HomeSectionStyle.ROUND -> sectionItem(key = "$key-round") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 items(artists, key = { it.id }) { artist ->
@@ -275,7 +280,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
 
         HomeSectionStyle.CAROUSEL, HomeSectionStyle.WIDE -> sectionItem(key = "$key-wide") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(artists, key = { it.id }) { artist ->
@@ -316,6 +321,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     onSeeMore: (() -> Unit)? = null,
     downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
     downloadInfos: Map<String, com.sofi.music.core.providers.DownloadRepository.DownloadInfo> = emptyMap(),
+    adaptive: com.sofi.music.core.designsystem.theme.AdaptiveLayout = com.sofi.music.core.designsystem.theme.AdaptiveLayout.fromSize(360.dp, 800.dp),
 ) {
     // Hide empty sections completely.
     if (songs.isEmpty()) return
@@ -323,7 +329,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     if (style == HomeSectionStyle.WIDE) {
         sectionItem(key = "$key-wide") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(songs.take(visibleCount), key = { it.id }) { song ->
@@ -342,7 +348,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
     } else if (style == HomeSectionStyle.CAROUSEL) {
         sectionItem(key = "$key-row") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(songs.take(visibleCount), key = { it.id }) { song ->
@@ -384,7 +390,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionSongs(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSeeMore() }
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                        .padding(horizontal = LocalAdaptiveGutter.current, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -416,6 +422,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
     onPlay: (Playlist) -> Unit,
     onPlaylistActions: (Playlist) -> Unit,
     onSeeAll: (() -> Unit)? = null,
+    adaptive: com.sofi.music.core.designsystem.theme.AdaptiveLayout = com.sofi.music.core.designsystem.theme.AdaptiveLayout.fromSize(360.dp, 800.dp),
 ) {
     // Hide empty sections completely.
     if (playlists.isEmpty()) return
@@ -423,10 +430,10 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
     when (style) {
         HomeSectionStyle.GRID -> sectionItem(key = "$key-grid") {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier.padding(horizontal = LocalAdaptiveGutter.current),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                playlists.take(6).chunked(size.gridColumns).forEach { row ->
+                playlists.take(6).chunked(adaptive.columnsFor(size.gridColumns)).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         row.forEach { playlist ->
                             PlaylistCard(
@@ -437,7 +444,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
                                 onActions = { onPlaylistActions(playlist) },
                             )
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                        repeat(adaptive.columnsFor(2) - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -457,7 +464,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
 
         HomeSectionStyle.WIDE -> sectionItem(key = "$key-wide") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(playlists, key = { it.id }) { playlist ->
@@ -476,7 +483,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionPlaylists(
 
         else -> sectionItem(key = "$key-row") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(playlists, key = { it.id }) { playlist ->
@@ -500,6 +507,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
     size: com.sofi.music.core.model.HomeSectionSize,
     genres: List<Genre>,
     onGenreClick: (Genre) -> Unit = {},
+    adaptive: com.sofi.music.core.designsystem.theme.AdaptiveLayout = com.sofi.music.core.designsystem.theme.AdaptiveLayout.fromSize(360.dp, 800.dp),
 ) {
     // Hide empty sections completely.
     if (genres.isEmpty()) return
@@ -507,13 +515,13 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
     when (style) {
         HomeSectionStyle.GRID -> sectionItem(key = "$key-grid") {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier.padding(horizontal = LocalAdaptiveGutter.current),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                genres.take(8).chunked(size.gridColumns).forEach { row ->
+                genres.take(8).chunked(adaptive.columnsFor(size.gridColumns)).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { genre -> GenreTile(genre, Modifier.weight(1f), onGenreClick) }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                        repeat(adaptive.columnsFor(2) - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -521,7 +529,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionGenres(
 
         HomeSectionStyle.CAROUSEL -> sectionItem(key = "$key-row") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(genres, key = { it.name }) { genre ->
@@ -602,6 +610,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionRecommended(
     onSeeAll: (() -> Unit)? = null,
     downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
     downloadInfos: Map<String, DownloadInfo> = emptyMap(),
+    adaptive: com.sofi.music.core.designsystem.theme.AdaptiveLayout = com.sofi.music.core.designsystem.theme.AdaptiveLayout.fromSize(360.dp, 800.dp),
 ) {
     // Hide when there is no listening history / no recommendations yet.
     if (songs.isEmpty()) return
@@ -616,7 +625,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionRecommended(
         }
         HomeSectionStyle.CAROUSEL -> sectionItem(key = "$key-carousel") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(songs.take(visibleCount), key = { it.id }) { song ->
@@ -639,7 +648,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionRecommended(
         }
         HomeSectionStyle.WIDE -> sectionItem(key = "$key-wide") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(songs.take(visibleCount), key = { it.id }) { song ->
@@ -675,7 +684,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionRecommended(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSeeMore() }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                            .padding(horizontal = LocalAdaptiveGutter.current, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
@@ -697,6 +706,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionSmartPlaylist
     onPlay: (SmartPlaylist) -> Unit,
     onActions: (SmartPlaylist) -> Unit,
     onSeeAll: (() -> Unit)? = null,
+    adaptive: com.sofi.music.core.designsystem.theme.AdaptiveLayout = com.sofi.music.core.designsystem.theme.AdaptiveLayout.fromSize(360.dp, 800.dp),
 ) {
     if (playlists.isEmpty()) return
     sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
@@ -710,10 +720,10 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionSmartPlaylist
         }
         HomeSectionStyle.GRID -> sectionItem(key = "$key-grid") {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier.padding(horizontal = LocalAdaptiveGutter.current),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                playlists.take(6).chunked(2).forEach { row ->
+                playlists.take(6).chunked(adaptive.columnsFor(2)).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { smart ->
                             Box(Modifier.weight(1f)) {
@@ -725,7 +735,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionSmartPlaylist
                                 )
                             }
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                        repeat(adaptive.columnsFor(2) - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

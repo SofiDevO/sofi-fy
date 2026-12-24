@@ -313,6 +313,8 @@ class LibraryRepository @Inject constructor(
         dao.getSong(songId)?.toDomain()
     }
 
+    fun observeSong(songId: String): Flow<Song?> = dao.observeSong(songId).map { it?.toDomain() }
+
     // ---------- Database-first search ----------
 
     suspend fun searchLocal(query: String): SearchResult = withContext(Dispatchers.Default) {

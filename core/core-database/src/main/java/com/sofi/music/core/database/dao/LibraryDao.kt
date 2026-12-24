@@ -116,6 +116,9 @@ interface LibraryDao {
     @Query("SELECT * FROM songs WHERE id = :songId")
     suspend fun getSong(songId: String): SongEntity?
 
+    @Query("SELECT * FROM songs WHERE id = :songId LIMIT 1")
+    fun observeSong(songId: String): Flow<SongEntity?>
+
     // ---- Visual merge: every provider copy sharing a mergeKey ----
 
     @Query("SELECT * FROM songs WHERE mergeKey = :mergeKey")

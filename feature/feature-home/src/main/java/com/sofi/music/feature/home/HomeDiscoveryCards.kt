@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.SmartPlaylist
 import com.sofi.music.core.model.Song
@@ -221,7 +222,7 @@ internal fun RecommendedSpotlightCarousel(
 ) {
     if (songs.isEmpty()) return
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         items(songs.take(6), key = { it.id }) { song ->
@@ -244,7 +245,7 @@ internal fun SmartPlaylistMiniCarousel(
 ) {
     if (smartPlaylists.isEmpty()) return
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = LocalAdaptiveGutter.current),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(smartPlaylists, key = { it.id }) { smart ->
@@ -273,7 +274,7 @@ internal fun SmartPlaylistHomeRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onPlay, onLongClick = onActions)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = LocalAdaptiveGutter.current, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))) {

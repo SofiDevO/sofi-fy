@@ -6,12 +6,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 
 /** One row inside [ActionSheet]. */
@@ -66,15 +74,9 @@ fun ActionSheet(
     if (!visible) return
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        containerColor = colors.background,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(color = colors.textSecondary.copy(alpha = 0.4f))
-        },
-    ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+    val isLandscape = LocalAdaptiveLayout.current.isLandscape
+    val body: @Composable (Modifier) -> Unit = { bodyModifier ->
+        Box(modifier = bodyModifier) {
             // Accent wash: tinted glass that fades into the theme background.
             Box(
                 modifier = Modifier
@@ -116,7 +118,7 @@ fun ActionSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
+                    .then(if (isLandscape) Modifier else Modifier.navigationBarsPadding())
                     .padding(bottom = 12.dp),
             ) {
                 if (title != null) {
@@ -155,6 +157,55 @@ fun ActionSheet(
                     }
                 }
             }
+        }
+    }
+
+    if (isLandscape) {
+        // Compact-height landscape: a bounded, scrollable dialog instead of a
+        // bottom sheet that would clip long action lists.
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = onDismissRequest,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(24.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                        .background(colors.background),
+                ) {
+                    body(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()))
+                    androidx.compose.material3.IconButton(
+                        onClick = onDismissRequest,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .size(48.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Cerrar",
+                            tint = colors.textPrimary,
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            containerColor = colors.background,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            dragHandle = {
+                BottomSheetDefaults.DragHandle(color = colors.textSecondary.copy(alpha = 0.4f))
+            },
+        ) {
+            body(Modifier.fillMaxWidth())
         }
     }
 }

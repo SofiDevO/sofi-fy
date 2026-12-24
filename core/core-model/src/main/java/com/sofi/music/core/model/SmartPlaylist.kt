@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class SmartField {
     RATING,
+    FAVORITE,
     PLAY_COUNT,
     LAST_PLAYED_DAYS,
     DATE_ADDED_DAYS,

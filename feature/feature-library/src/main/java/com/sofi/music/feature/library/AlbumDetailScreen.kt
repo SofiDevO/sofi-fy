@@ -13,7 +13,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -62,6 +68,8 @@ import com.sofi.music.core.designsystem.components.RatingStars
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.theme.FavoriteRed
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Album
@@ -127,23 +135,17 @@ fun AlbumDetailScreen(
         }
         val album = state.album!!
 
-        // Single LazyColumn: the whole page scrolls together.
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
-        ) {
-            // No duplicate title at the top; the back button floats over
-            // the cover (absolute top-left) to save vertical space.
-            // ---- Cover ----
-            item(key = "cover") {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    // Square, max 8dp radius, object-fit contain (no crop) + long-press menu.
+        val adaptive = LocalAdaptiveLayout.current
+        val header: @Composable () -> Unit = {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Square, max 8dp radius, object-fit contain (no crop) + long-press menu.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1f)
+                            .then(if (LocalAdaptiveLayout.current.isLandscape) Modifier.aspectRatio(1f).heightIn(max = 240.dp)
+                                  else Modifier.aspectRatio(1f))
                             // Bigger cover now that the back button floats over it.
-                            .padding(horizontal = 20.dp)
+                            .padding(horizontal = LocalAdaptiveGutter.current)
                             .clip(RoundedCornerShape(8.dp))
                             .combinedClickable(onLongClick = { showCoverMenu = true }) {},
                     ) {
@@ -164,11 +166,9 @@ fun AlbumDetailScreen(
                             .padding(8.dp),
                     )
                 }
-            }
 
             // ---- Title + metadata + actions ----
-            item(key = "title") {
-                Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                Column(modifier = Modifier.padding(horizontal = LocalAdaptiveGutter.current)) {
                     // Tighter gap between the cover and the title.
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -308,8 +308,8 @@ fun AlbumDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-            }
-
+        }
+        val body: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             // ---- Tracks (split by disc when the album has more than one) ----
             if (discGroups.size <= 1) {
                 itemsIndexed(songs, key = { _, s -> "track-${s.id}" }) { index, song ->
@@ -463,6 +463,42 @@ fun AlbumDetailScreen(
                         AboutRow(label = "Duración", value = formatTotalDuration(dur))
                     }
                 }
+            }
+        }
+
+        if (adaptive.isLandscape) {
+            // Landscape two-pane: artwork/metadata left · tracklist & more right.
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(0.42f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = bottomPadding + 24.dp),
+                ) {
+                    header()
+                }
+                Spacer(modifier = Modifier.width(adaptive.gutter))
+                Box(modifier = Modifier.weight(0.58f).fillMaxHeight()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
+                    ) {
+                        body()
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
+            ) {
+                item(key = "header") { header() }
+                body()
             }
         }
     }

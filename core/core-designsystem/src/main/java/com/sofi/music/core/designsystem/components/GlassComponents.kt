@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.sofi.music.core.designsystem.theme.LocalAccent
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveGutter
+import com.sofi.music.core.designsystem.theme.LocalAdaptiveLayout
 import com.sofi.music.core.designsystem.theme.GlassSettings
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalGlassSettings
@@ -249,28 +251,36 @@ fun SectionHeader(
     modifier: Modifier = Modifier,
     onSeeAll: (() -> Unit)? = null,
 ) {
+    val gutter = LocalAdaptiveGutter.current
+    val compactHeight = LocalAdaptiveLayout.current.isCompactHeight
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = gutter, vertical = if (compactHeight) 2.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = if (compactHeight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
             color = LocalBaseThemeColors.current.textPrimary,
         )
         if (onSeeAll != null) {
             // Symfonium-style affordance: a chevron, not a text button.
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = "See all",
-                tint = LocalBaseThemeColors.current.textSecondary,
+            // Expanded 48dp touch target keeps accessibility on small screens.
+            Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(48.dp)
                     .clickable(onClick = onSeeAll),
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "See all",
+                    tint = LocalBaseThemeColors.current.textSecondary,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
         }
     }
 }

@@ -59,6 +59,9 @@ class PlaylistsViewModel @Inject constructor(
     val smartPlaylists: StateFlow<List<SmartPlaylist>> = smartEngine.observeSmartPlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val playlistsWithDuplicates: StateFlow<Set<String>> = repository.playlistsWithDuplicates
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     val pendingSync: StateFlow<Int> = repository.pendingSyncCount
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
@@ -143,6 +146,8 @@ class PlaylistsViewModel @Inject constructor(
     }
 
     fun remove(id: String) = viewModelScope.launch { repository.deletePlaylist(id) }
+
+    fun removeDuplicates(id: String) = viewModelScope.launch { repository.removeDuplicateSongs(id) }
 
     /** Re-creates on the server a playlist whose remote copy disappeared. */
     fun resubmit(id: String) = viewModelScope.launch { repository.resubmit(id) }
