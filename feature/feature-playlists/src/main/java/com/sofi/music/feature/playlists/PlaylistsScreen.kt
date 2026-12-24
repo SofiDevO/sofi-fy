@@ -74,6 +74,8 @@ fun PlaylistsScreen(
     val smart by viewModel.smartPlaylists.collectAsStateWithLifecycle()
     val pending by viewModel.pendingSync.collectAsStateWithLifecycle()
     val providers by viewModel.providers.collectAsStateWithLifecycle()
+    val genreSuggestions by viewModel.genreSuggestions.collectAsStateWithLifecycle()
+    val artistSuggestions by viewModel.artistSuggestions.collectAsStateWithLifecycle()
     val colors = LocalBaseThemeColors.current
     val accent = LocalAccent.current
 
@@ -283,6 +285,8 @@ fun PlaylistsScreen(
     if (showSmartEditor) {
         SmartPlaylistEditorDialog(
             initial = editingSmart,
+            genreSuggestions = genreSuggestions,
+            artistSuggestions = artistSuggestions,
             onDismiss = {
                 showSmartEditor = false
                 editingSmart = null

@@ -16,6 +16,9 @@ import com.sofi.music.core.providers.DownloadRepository
 import com.sofi.music.core.providers.OfflineModeManager
 import com.sofi.music.core.providers.PlaylistRepository
 import com.sofi.music.core.providers.ProviderManager
+import com.sofi.music.core.providers.RecommendationEngine
+import com.sofi.music.core.providers.SmartPlaylistEngine
+import com.sofi.music.core.model.SmartPlaylist
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,6 +38,8 @@ class HomeViewModel @Inject constructor(
     private val settingsStore: SettingsStore,
     private val downloads: DownloadRepository,
     private val offlineMode: OfflineModeManager,
+    private val recommendations: RecommendationEngine,
+    private val smartEngine: SmartPlaylistEngine,
     providerManager: ProviderManager,
 ) : ViewModel() {
 
@@ -92,6 +97,42 @@ class HomeViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
+    private val allSongs = repository.observeSongs(null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Native taste profile: favorites + play counts + ratings + recency. */
+    val recommendedSongs = kotlinx.coroutines.flow.combine(
+        allSongs, favoriteAlbums, favoriteArtists, refreshTick,
+    ) { songs, albums, artists, tick ->
+        recommendations.recommendSongs(
+            songs = songs,
+            favoriteAlbums = albums,
+            favoriteArtists = artists,
+            limit = 30,
+            seed = tick.toLong() + 101L,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Local smart playlists, shown as a Home section when any exist. */
+    val smartPlaylists = smartEngine.observeSmartPlaylists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun playRecommendedAt(index: Int) {
+        val songs = recommendedSongs.value
+        if (songs.isEmpty()) return
+        controller.loadMedia(songs.map { it.toPlayable() }, index, PlaybackSource.RECENTS)
+    }
+
+    fun playSmartPlaylist(smart: SmartPlaylist, shuffle: Boolean = false) {
+        if (smart.songs.isEmpty()) return
+        val start = if (shuffle) smart.songs.indices.random() else 0
+        controller.loadMedia(smart.songs.map { it.toPlayable() }, start, PlaybackSource.PLAYLIST)
+        if (shuffle) controller.setShuffleEnabled(true)
+    }
+
+    /** Play the taste-ranked list starting at [index] (spotlight CTA). */
+    fun playRecommendedFrom(index: Int = 0) = playRecommendedAt(index.coerceAtLeast(0))
+
     /** Rotating selection: reshuffles on subscription and on every refresh. */
     val randomArtists = kotlinx.coroutines.flow.combine(
         repository.observeArtists(),
@@ -130,13 +171,45 @@ class HomeViewModel @Inject constructor(
     val genres = repository.observeGenres()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** True once the user has favorites, plays, ratings or listening timestamps. */
+    val hasListeningHistory: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(
+        allSongs, favoriteAlbums, favoriteArtists,
+    ) { songs, albums, artists ->
+        albums.isNotEmpty() || artists.isNotEmpty() || songs.any {
+            it.isFavorite || it.playCount > 0 || it.lastPlayed != null || (it.rating ?: 0) > 0
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /**
-     * Featured card: pool = recientes + favoritos; rotates on every refresh.
-     * Falls back to the most recent album if the pool is empty.
+     * Featured banner slides: taste-ranked albums from the native engine when
+     * the user already has history (HomeScreen rotates them every 4 s).
+     * Empty for a new user, who gets [featuredFallback] instead.
      */
-    val featuredAlbum = kotlinx.coroutines.flow.combine(
+    val featuredSlides = kotlinx.coroutines.flow.combine(
+        allSongs,
+        repository.observeAlbums(),
+        favoriteAlbums,
+        favoriteArtists,
+        refreshTick,
+    ) { songs, albums, favorite, artists, tick ->
+        val hasHistory = favorite.isNotEmpty() || artists.isNotEmpty() || songs.any {
+            it.isFavorite || it.playCount > 0 || it.lastPlayed != null || (it.rating ?: 0) > 0
+        }
+        if (!hasHistory) emptyList()
+        else recommendations.recommendAlbums(
+            songs = songs,
+            albums = albums,
+            favoriteAlbums = favorite,
+            favoriteArtists = artists,
+            limit = 6,
+            seed = tick.toLong() + 7L,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** New-user featured album: random from recent + favorites (legacy behavior). */
+    val featuredFallback = kotlinx.coroutines.flow.combine(
         repository.observeRecentlyAdded(limit = 20),
-        repository.observeFavoriteAlbums(),
+        favoriteAlbums,
         refreshTick,
     ) { recent, favorite, _ ->
         val pool = (recent + favorite).distinctBy { it.id }
@@ -228,7 +301,7 @@ class HomeViewModel @Inject constructor(
 
     /** Plays the featured album's full tracklist from track one. */
     fun playFeatured() {
-        val album = featuredAlbum.value ?: return
+        val album = featuredSlides.value.firstOrNull() ?: featuredFallback.value ?: return
         playAlbum(album.id, shuffle = false)
     }
 

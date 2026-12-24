@@ -62,8 +62,10 @@ import com.sofi.music.core.model.Album
 import com.sofi.music.core.model.Artist
 import com.sofi.music.core.model.HomeSectionType
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.SmartPlaylist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.ui.components.PlaylistMosaic
 
 /** Screen shown when the user taps "Ver más ›" on a Home section.
  * Displays the full content of that section instead of navigating to the
@@ -140,18 +142,39 @@ fun SeeAllScreen(
                     )
                 }
 
-                HomeSectionType.TOP_SONGS, HomeSectionType.RECENTLY_PLAYED, HomeSectionType.FAVORITE_SONGS, HomeSectionType.TOP_RATED -> {
+                HomeSectionType.TOP_SONGS, HomeSectionType.RECENTLY_PLAYED, HomeSectionType.FAVORITE_SONGS, HomeSectionType.TOP_RATED, HomeSectionType.RECOMMENDED -> {
                     val songs by when (type) {
                         HomeSectionType.TOP_SONGS -> viewModel.topSongs
                         HomeSectionType.RECENTLY_PLAYED -> viewModel.recentlyPlayed
                         HomeSectionType.FAVORITE_SONGS -> viewModel.favoriteSongs
                         HomeSectionType.TOP_RATED -> viewModel.topRatedSongs
+                        HomeSectionType.RECOMMENDED -> viewModel.recommendedSongs
                         else -> viewModel.topSongs
                     }.collectAsStateWithLifecycle()
                     SongSeeAll(
                         songs = songs,
                         onPlayAt = { index -> viewModel.playSongs(songs, index) },
                         onDownload = onDownloadSong,
+                    )
+                }
+
+                HomeSectionType.RANDOM_ALBUMS -> {
+                    val albums by viewModel.randomAlbums.collectAsStateWithLifecycle()
+                    AlbumSeeAll(
+                        albums = albums,
+                        onAlbumClick = onAlbumClick,
+                        onPlay = { viewModel.playAlbum(it) },
+                        onShuffle = { viewModel.playAlbum(it, shuffle = true) },
+                        onDownload = onDownloadAlbum,
+                    )
+                }
+
+                HomeSectionType.SMART_PLAYLISTS -> {
+                    val smart by viewModel.smartPlaylists.collectAsStateWithLifecycle()
+                    SmartPlaylistSeeAll(
+                        playlists = smart,
+                        onPlay = { viewModel.playSmartPlaylist(it) },
+                        onShuffle = { viewModel.playSmartPlaylist(it, shuffle = true) },
                     )
                 }
 
@@ -178,6 +201,8 @@ private fun resolveType(raw: String?): HomeSectionType {
         "random_albums" -> HomeSectionType.RANDOM_ALBUMS
         "favorite_songs" -> HomeSectionType.FAVORITE_SONGS
         "top_rated" -> HomeSectionType.TOP_RATED
+        "recommended" -> HomeSectionType.RECOMMENDED
+        "smart_playlists" -> HomeSectionType.SMART_PLAYLISTS
         else -> HomeSectionType.FAVORITE_ALBUMS
     }
 }
@@ -472,6 +497,58 @@ private fun SongSeeAll(
                     Icons.Default.Album,
                     enabled = song.albumId != null,
                 ) { song.albumId?.let {} },
+            ),
+        )
+    }
+}
+
+
+@Composable
+private fun SmartPlaylistSeeAll(
+    playlists: List<SmartPlaylist>,
+    onPlay: (SmartPlaylist) -> Unit,
+    onShuffle: (SmartPlaylist) -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    var action by remember { mutableStateOf<SmartPlaylist?>(null) }
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(playlists, key = { it.id }) { smart ->
+            val covers = remember(smart.songs) {
+                smart.songs.mapNotNull { it.coverArtUrl }.filter { it.isNotBlank() }.distinct().take(4)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(onClick = { onPlay(smart) }, onLongClick = { action = smart })
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))) {
+                    PlaylistMosaic(name = smart.name, covers = covers, modifier = Modifier.fillMaxSize())
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(smart.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${smart.songs.size} canciones · reglas locales", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { onPlay(smart) }) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir ${smart.name}", tint = colors.textPrimary)
+                }
+            }
+        }
+    }
+    action?.let { smart ->
+        ActionSheet(
+            visible = true,
+            title = smart.name,
+            onDismissRequest = { action = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) { onPlay(smart) },
+                SheetAction("Reproducción aleatoria", Icons.Default.Shuffle) { onShuffle(smart) },
             ),
         )
     }

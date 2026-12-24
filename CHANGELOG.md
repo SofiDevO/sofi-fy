@@ -4,12 +4,11 @@ del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
 ## v1.2.44 — 2026-12-23
 
-- Smart playlists: el subtítulo de la tarjeta grid se acorta a «N canciones · smart» para que no se recorte en 360 dp.
-
-## v1.2.43 — 2026-12-23
-
-- Smart playlists: la pestaña SMART pasa a grid de 2 columnas con la misma tarjeta que las playlists normales: carátula cuadrada (mosaico 2×2 de hasta 4 portadas de las canciones coincidentes, o placeholder si no hay arte), botón de play en la esquina y nombre + nº de canciones.
-- Acciones de smart playlist en hoja ⋯ / long-press (Reproducir, Aleatorio, Editar reglas y Eliminar con confirmación), reutilizando `PlaylistArtwork` con las playlists normales.
+- Fix shuffle: al activar shuffle (o cargar una cola con shuffle activo) la pista actual queda fija en primer lugar y el resto se mezcla; evita que la reproducción termine en la última/penúltima dejando canciones sin sonar con repeat off.
+- Home: recomendaciones nativas locales (favoritos, reproducciones, rating, recencia, género/artista/álbum), sin endpoints nuevos. La tarjeta destacada muestra recomendaciones y rota cada 4 s cuando hay historial; usuario nuevo mantiene el álbum aleatorio.
+- Home: nuevas secciones «Recomendado para ti» y «Smart playlists» (se ocultan si no hay datos). Dos estilos nuevos con carátula: destacada bold/showy para recomendaciones y minimal compacta para smart playlists.
+- Smart playlists: sugerencias de género/artista al editar reglas (autocompletado desde la biblioteca local).
+- Smart playlists: la pestaña SMART pasa a grid de 2 columnas con carátula (mosaico 2×2 de hasta 4 portadas, o placeholder), botón play y subtítulo «N canciones · smart»; acciones en hoja ⋯ / long-press (Reproducir, Aleatorio, Editar reglas, Eliminar).
 
 ## v1.2.42 — 2026-12-23
 

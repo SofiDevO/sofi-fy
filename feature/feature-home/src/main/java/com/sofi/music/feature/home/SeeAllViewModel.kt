@@ -11,9 +11,13 @@ import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.PlaylistRepository
+import com.sofi.music.core.providers.RecommendationEngine
+import com.sofi.music.core.providers.SmartPlaylistEngine
+import com.sofi.music.core.model.SmartPlaylist
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -26,6 +30,8 @@ class SeeAllViewModel @Inject constructor(
     private val repository: LibraryRepository,
     private val playlistRepository: PlaylistRepository,
     private val controller: PlaybackController,
+    private val recommendations: RecommendationEngine,
+    private val smartEngine: SmartPlaylistEngine,
 ) : ViewModel() {
 
     /** Full lists (no limit); "see all" must show everything. */
@@ -56,6 +62,33 @@ class SeeAllViewModel @Inject constructor(
 
     val playlists = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val randomAlbums = repository.observeAlbums()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val recommendedSongs = combine(
+        repository.observeSongs(null),
+        favoriteAlbums,
+        favoriteArtists,
+    ) { songs, albums, artists ->
+        recommendations.recommendSongs(
+            songs = songs,
+            favoriteAlbums = albums,
+            favoriteArtists = artists,
+            limit = 60,
+            seed = 101L,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val smartPlaylists = smartEngine.observeSmartPlaylists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun playSmartPlaylist(smart: SmartPlaylist, shuffle: Boolean = false) {
+        if (smart.songs.isEmpty()) return
+        val start = if (shuffle) smart.songs.indices.random() else 0
+        controller.loadMedia(smart.songs.map { it.toPlayable() }, start, PlaybackSource.PLAYLIST)
+        if (shuffle) controller.setShuffleEnabled(true)
+    }
 
     // ---------- playback ----------
 

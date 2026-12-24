@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -45,6 +44,7 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.SmartPlaylist
 import com.sofi.music.core.model.SyncState
 import com.sofi.music.core.ui.components.CoverImage
+import com.sofi.music.core.ui.components.PlaylistMosaic
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -298,38 +298,4 @@ internal fun PlaylistArtwork(
     name: String,
     covers: List<String>,
     modifier: Modifier = Modifier,
-) {
-    when {
-        covers.isEmpty() -> GlassSurface(modifier = modifier) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                    contentDescription = null,
-                    tint = LocalBaseThemeColors.current.textSecondary,
-                    modifier = Modifier.size(48.dp),
-                )
-            }
-        }
-
-        covers.size == 1 -> CoverImage(
-            url = covers.first(),
-            contentDescription = name,
-            modifier = modifier,
-        )
-
-        else -> {
-            // Repeat the available covers to fill all 4 mosaic cells.
-            val cells = List(4) { index -> covers[index % covers.size] }
-            Column(modifier = modifier) {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    CoverImage(cells[0], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
-                    CoverImage(cells[1], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
-                }
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    CoverImage(cells[2], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
-                    CoverImage(cells[3], null, Modifier.weight(1f).fillMaxHeight(), cornerRadius = 0)
-                }
-            }
-        }
-    }
-}
+) = PlaylistMosaic(name = name, covers = covers, modifier = modifier)

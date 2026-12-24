@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -66,6 +67,15 @@ class PlaylistsViewModel @Inject constructor(
 
     /** Candidate pool for the song picker: the local library cache. */
     val candidates: StateFlow<List<Song>> = libraryRepository.observeSongs(respectOffline = false)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Suggestions for smart-playlist rule inputs (no guessing). */
+    val genreSuggestions: StateFlow<List<String>> = libraryRepository.observeGenres()
+        .map { genres -> genres.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val artistSuggestions: StateFlow<List<String>> = libraryRepository.observeArtists()
+        .map { artists -> artists.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().sorted() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {

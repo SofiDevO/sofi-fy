@@ -21,6 +21,8 @@ enum class HomeSectionType(val title: String) {
     RANDOM_ALBUMS("Álbumes aleatorios"),
     FAVORITE_SONGS("Pistas favoritas"),
     TOP_RATED("Mejor valoradas"),
+    RECOMMENDED("Recomendado para ti"),
+    SMART_PLAYLISTS("Smart playlists"),
     LOCAL_MUSIC("Música local"),
     ;
 
@@ -52,6 +54,18 @@ enum class HomeSectionType(val title: String) {
             HomeSectionStyle.WIDE,
             HomeSectionStyle.BANNER,
         )
+        RECOMMENDED -> listOf(
+            HomeSectionStyle.SPOTLIGHT,
+            HomeSectionStyle.LIST,
+            HomeSectionStyle.CAROUSEL,
+            HomeSectionStyle.WIDE,
+        )
+        SMART_PLAYLISTS -> listOf(
+            HomeSectionStyle.MINIMAL,
+            HomeSectionStyle.CAROUSEL,
+            HomeSectionStyle.GRID,
+            HomeSectionStyle.LIST,
+        )
     }
 }
 
@@ -64,6 +78,12 @@ enum class HomeSectionStyle(val label: String) {
 
     /** Landscape cards with artwork + overlaid metadata (Symfonium). */
     WIDE("Ancho"),
+
+    /** Bold, full-bleed artwork spotlight with gradient scrim and play CTA. */
+    SPOTLIGHT("Destacada"),
+
+    /** Small minimal tile: square artwork, essential text, no decoration. */
+    MINIMAL("Minimal"),
 }
 
 /** Density/size of a section's cards. */
@@ -118,6 +138,7 @@ data class HomeSectionConfig(val sections: List<HomeSection>) {
         val defaults: HomeSectionConfig = HomeSectionConfig(
             listOf(
                 HomeSection(HomeSectionType.FEATURED, HomeSectionStyle.BANNER),
+                HomeSection(HomeSectionType.RECOMMENDED, HomeSectionStyle.SPOTLIGHT),
                 HomeSection(HomeSectionType.CONTINUE_LISTENING, HomeSectionStyle.CAROUSEL),
                 HomeSection(HomeSectionType.FAVORITE_ARTISTS, HomeSectionStyle.ROUND),
                 HomeSection(HomeSectionType.RANDOM_ARTISTS, HomeSectionStyle.ROUND, enabled = false),
@@ -125,6 +146,7 @@ data class HomeSectionConfig(val sections: List<HomeSection>) {
                 HomeSection(HomeSectionType.FAVORITE_ALBUMS, HomeSectionStyle.GRID),
                 HomeSection(HomeSectionType.RECENTLY_PLAYED, HomeSectionStyle.LIST),
                 HomeSection(HomeSectionType.TOP_SONGS, HomeSectionStyle.LIST),
+                HomeSection(HomeSectionType.SMART_PLAYLISTS, HomeSectionStyle.MINIMAL),
                 HomeSection(HomeSectionType.PLAYLISTS, HomeSectionStyle.CAROUSEL, enabled = false),
                 HomeSection(HomeSectionType.GENRES, HomeSectionStyle.GRID, enabled = false),
                 HomeSection(HomeSectionType.RANDOM_ALBUMS, HomeSectionStyle.CAROUSEL, enabled = false),

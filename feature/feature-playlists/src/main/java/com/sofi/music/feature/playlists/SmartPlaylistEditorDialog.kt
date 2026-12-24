@@ -1,5 +1,6 @@
 package com.sofi.music.feature.playlists
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,8 @@ private const val DEFAULT_SMART_VALUE = "4"
 @Composable
 internal fun SmartPlaylistEditorDialog(
     initial: SmartPlaylist? = null,
+    genreSuggestions: List<String> = emptyList(),
+    artistSuggestions: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (name: String, description: String?, rules: SmartRuleSet) -> Unit,
 ) {
@@ -175,16 +178,44 @@ internal fun SmartPlaylistEditorDialog(
                                     error = null
                                 },
                             )
-                            OutlinedTextField(
-                                value = rule.displayValue(),
-                                onValueChange = { text ->
-                                    rules[index] = rule.withValue(text)
-                                    error = null
-                                },
-                                label = { Text(valueHint(rule.field, rule.op)) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                OutlinedTextField(
+                                    value = rule.displayValue(),
+                                    onValueChange = { text ->
+                                        rules[index] = rule.withValue(text)
+                                        error = null
+                                    },
+                                    label = { Text(valueHint(rule.field, rule.op)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                val suggestions = smartSuggestionsFor(rule, genreSuggestions, artistSuggestions)
+                                if (suggestions.isNotEmpty()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        suggestions.forEach { suggestion ->
+                                            Text(
+                                                text = suggestion,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = accent,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        rules[index] = rule.withSuggestion(suggestion)
+                                                        error = null
+                                                    }
+                                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -318,6 +349,43 @@ private fun valueHint(field: SmartField, op: SmartOperator): String = when {
 
 private fun SmartRule.displayValue(): String =
     if (op == SmartOperator.IN) values.joinToString(", ") else value
+
+private fun smartSuggestionsFor(
+    rule: SmartRule,
+    genres: List<String>,
+    artists: List<String>,
+): List<String> {
+    val source = when (rule.field) {
+        SmartField.GENRE -> genres
+        SmartField.ARTIST -> artists
+        else -> return emptyList()
+    }
+    if (source.isEmpty()) return emptyList()
+    val query = when (rule.op) {
+        SmartOperator.IN -> rule.displayValue().substringAfterLast(',').trim()
+        else -> rule.displayValue().trim()
+    }
+    val matches = if (query.isEmpty()) source else source.filter { it.contains(query, ignoreCase = true) }
+    // Don't suggest the exact value already selected.
+    val currentExact = query.lowercase()
+    return matches
+        .filterNot { it.equals(currentExact, ignoreCase = true) && query.isNotEmpty() }
+        .take(5)
+}
+
+private fun SmartRule.withSuggestion(suggestion: String): SmartRule = when (op) {
+    SmartOperator.IN -> {
+        val parts = displayValue().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        if (parts.isEmpty()) {
+            copy(value = "", values = listOf(suggestion))
+        } else {
+            parts[parts.lastIndex] = suggestion
+            val unique = parts.distinct()
+            copy(value = "", values = unique)
+        }
+    }
+    else -> copy(value = suggestion, values = emptyList())
+}
 
 private fun SmartRule.withValue(text: String): SmartRule =
     if (op == SmartOperator.IN) {

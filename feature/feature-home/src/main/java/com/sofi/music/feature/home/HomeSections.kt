@@ -49,6 +49,7 @@ import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.providers.DownloadRepository.DownloadInfo
 import com.sofi.music.core.ui.components.DownloadBadge
+import com.sofi.music.core.model.SmartPlaylist
 
 // ---------------------------------------------------------------------------
 // Header
@@ -223,7 +224,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionAlbums(
             }
         }
 
-        HomeSectionStyle.ROUND, HomeSectionStyle.LIST -> {
+        HomeSectionStyle.SPOTLIGHT, HomeSectionStyle.MINIMAL, HomeSectionStyle.ROUND, HomeSectionStyle.LIST -> {
             sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
             albums.take(8).forEach { album ->
                 sectionItem(key = "$key-${album.id}") {
@@ -288,7 +289,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.SectionArtists(
             }
         }
 
-        else -> artists.take(8).forEach { artist ->
+        HomeSectionStyle.MINIMAL, HomeSectionStyle.SPOTLIGHT, HomeSectionStyle.LIST, HomeSectionStyle.BANNER, HomeSectionStyle.GRID -> artists.take(8).forEach { artist ->
             sectionItem(key = "$key-${artist.id}") {
                 ArtistRow(
                     artist = artist,
@@ -582,6 +583,157 @@ internal fun AddMusicCard(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
             )
+        }
+    }
+}
+
+
+internal fun androidx.compose.foundation.lazy.LazyListScope.SectionRecommended(
+    key: String,
+    title: String,
+    style: HomeSectionStyle,
+    size: com.sofi.music.core.model.HomeSectionSize,
+    songs: List<Song>,
+    onPlayAt: (Int) -> Unit,
+    onAlbumClick: (String) -> Unit,
+    onSongActions: (Song) -> Unit,
+    visibleCount: Int = 6,
+    onSeeMore: (() -> Unit)? = null,
+    onSeeAll: (() -> Unit)? = null,
+    downloadStatuses: Map<String, DownloadStatus> = emptyMap(),
+    downloadInfos: Map<String, DownloadInfo> = emptyMap(),
+) {
+    // Hide when there is no listening history / no recommendations yet.
+    if (songs.isEmpty()) return
+    sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
+    when (style) {
+        HomeSectionStyle.SPOTLIGHT -> sectionItem(key = "$key-spotlight") {
+            RecommendedSpotlightCarousel(
+                songs = songs.take(visibleCount),
+                onPlayAt = onPlayAt,
+                onSongActions = onSongActions,
+            )
+        }
+        HomeSectionStyle.CAROUSEL -> sectionItem(key = "$key-carousel") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(songs.take(visibleCount), key = { it.id }) { song ->
+                    Box {
+                        SongCard(
+                            song = song,
+                            onPlay = { onPlayAt(songs.indexOf(song)) },
+                            onActions = { onSongActions(song) },
+                            widthDp = size.cardWidthDp,
+                        )
+                        val info = downloadInfos[song.id]
+                        DownloadBadge(
+                            status = info?.status ?: downloadStatuses[song.id],
+                            kind = info?.kind,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                        )
+                    }
+                }
+            }
+        }
+        HomeSectionStyle.WIDE -> sectionItem(key = "$key-wide") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(songs.take(visibleCount), key = { it.id }) { song ->
+                    WideMediaCard(
+                        title = song.title,
+                        subtitle = song.artist,
+                        coverUrl = song.coverArtUrl,
+                        widthDp = (size.cardWidthDp * 1.7f).toInt().coerceAtMost(300),
+                        onClick = { onPlayAt(songs.indexOf(song)) },
+                        onPlay = { onPlayAt(songs.indexOf(song)) },
+                        onActions = { onSongActions(song) },
+                    )
+                }
+            }
+        }
+        else -> {
+            songs.take(visibleCount).forEach { song ->
+                sectionItem(key = "$key-${song.id}") {
+                    val rowInfo = downloadInfos[song.id]
+                    SongRow(
+                        song = song,
+                        onPlay = { onPlayAt(songs.indexOf(song)) },
+                        onActions = { onSongActions(song) },
+                        coverSizeDp = size.rowCoverDp,
+                        downloadStatus = rowInfo?.status ?: downloadStatuses[song.id],
+                        downloadKind = rowInfo?.kind,
+                    )
+                }
+            }
+            if (songs.size > visibleCount && onSeeMore != null) {
+                sectionItem(key = "$key-more") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSeeMore() }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text("Ver más", style = MaterialTheme.typography.labelLarge, color = LocalAccent.current)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Default.ExpandMore, null, tint = LocalAccent.current, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun androidx.compose.foundation.lazy.LazyListScope.SectionSmartPlaylists(
+    key: String,
+    title: String,
+    style: HomeSectionStyle,
+    playlists: List<SmartPlaylist>,
+    onPlay: (SmartPlaylist) -> Unit,
+    onActions: (SmartPlaylist) -> Unit,
+    onSeeAll: (() -> Unit)? = null,
+) {
+    if (playlists.isEmpty()) return
+    sectionItem(key) { SectionHeader(title = title, onSeeAll = onSeeAll) }
+    when (style) {
+        HomeSectionStyle.MINIMAL, HomeSectionStyle.CAROUSEL -> sectionItem(key = "$key-row") {
+            SmartPlaylistMiniCarousel(
+                smartPlaylists = playlists,
+                onPlay = onPlay,
+                onActions = onActions,
+            )
+        }
+        HomeSectionStyle.GRID -> sectionItem(key = "$key-grid") {
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                playlists.take(6).chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { smart ->
+                            Box(Modifier.weight(1f)) {
+                                SmartPlaylistMiniCard(
+                                    smart = smart,
+                                    onClick = { onPlay(smart) },
+                                    onActions = { onActions(smart) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        else -> playlists.take(8).forEach { smart ->
+            sectionItem(key = "$key-${smart.id}") {
+                SmartPlaylistHomeRow(smart = smart, onPlay = { onPlay(smart) }, onActions = { onActions(smart) })
+            }
         }
     }
 }

@@ -87,12 +87,33 @@ fun HomeScreen(
     val downloadedAlbumIds by viewModel.downloadedAlbumIds.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
-    val featured by viewModel.featuredAlbum.collectAsStateWithLifecycle()
+    val featuredSlides by viewModel.featuredSlides.collectAsStateWithLifecycle()
+    val featuredFallback by viewModel.featuredFallback.collectAsStateWithLifecycle()
+    val hasListeningHistory by viewModel.hasListeningHistory.collectAsStateWithLifecycle()
+    val recommendedSongs by viewModel.recommendedSongs.collectAsStateWithLifecycle()
+    val smartPlaylists by viewModel.smartPlaylists.collectAsStateWithLifecycle()
     val config by viewModel.homeConfig.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val bottomPadding = LocalPlayerBottomPadding.current
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val noProviders = providers.isEmpty()
+
+    // Rotate the featured recommendation every 4 s when the user has history.
+    var featuredIndex by remember { mutableStateOf(0) }
+    LaunchedEffect(featuredSlides) { featuredIndex = 0 }
+    LaunchedEffect(featuredSlides, hasListeningHistory) {
+        if (hasListeningHistory && featuredSlides.size > 1) {
+            while (true) {
+                delay(4_000)
+                featuredIndex = (featuredIndex + 1) % featuredSlides.size
+            }
+        }
+    }
+    val featuredAlbum = if (hasListeningHistory && featuredSlides.isNotEmpty()) {
+        featuredSlides[featuredIndex.coerceIn(0, featuredSlides.lastIndex)]
+    } else {
+        featuredFallback
+    }
 
     // P2-3: discreet smart-cache warm-up for the overview. Wi-Fi only and no
     // UI feedback; a short delay means it only runs if the user stays here.
@@ -160,7 +181,7 @@ fun HomeScreen(
             // Nothing downloaded yet — point the user at Downloads.
             if (effectiveOffline && recentlyAdded.isEmpty() && topSongs.isEmpty() &&
                 favoriteSongs.isEmpty() && playlists.isEmpty() && genres.isEmpty() &&
-                featured == null && localSongs.isEmpty()
+                featuredAlbum == null && localSongs.isEmpty() && recommendedSongs.isEmpty()
             ) {
                 item(key = "offline_empty") {
                     // Simple inline offline-empty state.
@@ -213,13 +234,27 @@ fun HomeScreen(
                 val key = section.type.name
                 when (section.type) {
                     com.sofi.music.core.model.HomeSectionType.FEATURED -> {
-                        featured?.let { album ->
-                            item(key = "h-$key") { SectionHeader(title = section.type.title, onSeeAll = { onSeeAll(section.type) }) }
-                            item(key = "c-$key") {
+                        featuredAlbum?.let { album ->
+                            val title = if (hasListeningHistory && featuredSlides.isNotEmpty()) {
+                                "Recomendado para ti"
+                            } else {
+                                section.type.title
+                            }
+                            item(key = "h-$key") {
+                                SectionHeader(
+                                    title = title,
+                                    onSeeAll = if (hasListeningHistory && featuredSlides.isNotEmpty()) {
+                                        { onSeeAll(com.sofi.music.core.model.HomeSectionType.RECOMMENDED) }
+                                    } else {
+                                        { onSeeAll(section.type) }
+                                    },
+                                )
+                            }
+                            item(key = "c-$key-${album.id}") {
                                 AlbumBanner(
                                     album = album,
                                     onClick = { onAlbumClick(album.id) },
-                                    onPlay = viewModel::playFeatured,
+                                    onPlay = { viewModel.playAlbum(album.id) },
                                 )
                             }
                         }
@@ -388,6 +423,34 @@ fun HomeScreen(
                             visibleCount = visibleSongCounts[key] ?: 3,
                             onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 3) + 3, 9) },
                             downloadStatuses = downloadStatuses,
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.RECOMMENDED ->
+                        SectionRecommended(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            size = section.size,
+                            songs = recommendedSongs,
+                            onPlayAt = viewModel::playRecommendedAt,
+                            onAlbumClick = onAlbumClick,
+                            onSongActions = { actionSong = it },
+                            visibleCount = visibleSongCounts[key] ?: 6,
+                            onSeeMore = { visibleSongCounts[key] = minOf((visibleSongCounts[key] ?: 6) + 6, 30) },
+                            onSeeAll = { onSeeAll(section.type) },
+                            downloadStatuses = downloadStatuses,
+                            downloadInfos = downloadInfos,
+                        )
+
+                    com.sofi.music.core.model.HomeSectionType.SMART_PLAYLISTS ->
+                        SectionSmartPlaylists(
+                            key = key,
+                            title = section.type.title,
+                            style = section.style,
+                            playlists = smartPlaylists,
+                            onPlay = { viewModel.playSmartPlaylist(it) },
+                            onActions = { /* smart playlists managed from Playlists screen */ viewModel.playSmartPlaylist(it) },
+                            onSeeAll = { onSeeAll(section.type) },
                         )
 
                     com.sofi.music.core.model.HomeSectionType.LOCAL_MUSIC ->

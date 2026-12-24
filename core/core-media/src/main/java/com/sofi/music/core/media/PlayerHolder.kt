@@ -16,6 +16,8 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ShuffleOrder
+import kotlin.random.Random
 import com.sofi.music.core.model.PlayableTrack
 import com.sofi.music.core.model.PlaybackSource
 import com.sofi.music.core.model.STREAM_SCHEME
@@ -352,6 +354,9 @@ class PlayerHolder @Inject constructor(
         // Autoplay is derived from the discriminator, never passed ad hoc.
         val autoplay = source != PlaybackSource.RESTORE
         player.setMediaItems(tracks.map { it.toMediaItem() }, index, startPositionMs.coerceAtLeast(0L))
+        // Songs loaded while shuffle is already on must keep the current item
+        // first in the shuffle order, otherwise the queue can end early.
+        if (player.shuffleModeEnabled) pinShuffleOrderAtCurrent()
         player.playWhenReady = autoplay
         player.prepare()
 
@@ -461,7 +466,22 @@ class PlayerHolder @Inject constructor(
     }
 
     override fun setShuffleEnabled(enabled: Boolean) {
+        if (enabled && !player.shuffleModeEnabled) pinShuffleOrderAtCurrent()
         player.shuffleModeEnabled = enabled
+    }
+
+    /**
+     * Media3's default shuffle order built on setShuffleModeEnabled(true) does
+     * NOT pin the current item first: it can land near the tail of the shuffled
+     * order, so playback ends (with repeat OFF) while most of the queue is
+     * still unplayed. Pin the current timeline index first and shuffle the rest.
+     */
+    private fun pinShuffleOrderAtCurrent() {
+        val count = player.mediaItemCount
+        if (count <= 1) return
+        val current = player.currentMediaItemIndex.coerceIn(0, count - 1)
+        val order = intArrayOf(current) + (0 until count).filter { it != current }.shuffled().toIntArray()
+        player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order, Random.nextLong()))
     }
 
     override fun setAccentArgb(argb: Int?) {
