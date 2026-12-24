@@ -2,6 +2,14 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.42 — 2026-12-23
+
+- P3/v2: moods/BPM ya ponderan la radio de Navidrome cuando la pista semilla tiene análisis; servidores sin metadatos siguen con el aleatorio habitual.
+- P3/v2: ficha técnica ampliada con IDs MusicBrainz por tipo (pista, álbum, artista, release group), BPM, moods y «Tipo: Audiolibro». Jellyfin mapea `ProviderIds` completos e incluye `AudioBook` en listados, búsqueda, favoritos, género, artista y carpetas; Navidrome detecta audiolibros por heurística.
+- P3/v2: `reportPlayback` (`playbackReport`) conectado al hook de reproducción en Navidrome con guarda de extensión y no-op silencioso si el servidor no lo anuncia.
+- P3/v2: `getSonicSimilarTracks`/`findSonicPath` (`sonicSimilarity`) con guarda de capacidades y fallback a `getSimilarSongs2` → radio ponderada; `MusicProvider` aporta defaults vacíos para proveedores sin la extensión.
+- M8: UI completa de smart playlists en la pestaña SMART (crear/editar con nombre, descripción, combinador AND/OR, campos, operadores y validación; reproducir y eliminar con confirmación), reutilizando el motor y el almacenamiento local existentes.
+
 ## v1.2.41 — 2026-12-23
 
 - Fix reproducción en segundo plano (Android 13, pantalla apagada): la notificación de reproducción ya no se reconstruye cada segundo con bitmaps grandes mientras la pantalla está apagada. Los cambios de pista/estado siguen actualizando al instante y el progreso solo se refresca con la pantalla encendida.
