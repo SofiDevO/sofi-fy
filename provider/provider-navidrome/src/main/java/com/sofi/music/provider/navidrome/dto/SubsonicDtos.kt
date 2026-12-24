@@ -72,6 +72,14 @@ data class SubsonicResponseBody(
      * so an empty/missing `lyricsList` doesn't mean "no lyrics ever".
      */
     @SerialName("lyrics") val lyrics: SubsonicLyrics? = null,
+    /** OpenSubsonic `sonicSimilarity` matches (`sonicMatch[].entry`). */
+    @SerialName("sonicMatch") val sonicMatch: List<SubsonicSonicMatch>? = null,
+)
+
+@Serializable
+data class SubsonicSonicMatch(
+    val entry: SubsonicSong,
+    val similarity: Double = 0.0,
 )
 
 // --- OpenSubsonic capabilities (JSON shape: array of {name, versions}) ---
@@ -156,10 +164,10 @@ data class SubsonicAlbum(
 @Serializable
 data class SubsonicSong(
     val id: String,
-    val title: String,
-    val artist: String,
+    val title: String = "",
+    val artist: String = "",
     @SerialName("artistId") val artistId: String? = null,
-    val album: String,
+    val album: String = "",
     @SerialName("albumId") val albumId: String? = null,
     val track: Int? = null,
     @SerialName("discNumber") val discNumber: Int? = null,

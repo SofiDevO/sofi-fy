@@ -555,16 +555,32 @@ fun NowPlayingScreen(
     if (showTechInfo) {
         val rows = remember(audioMetadata) {
             buildList<Pair<String, String>> {
-                audioMetadata?.container?.let { add("Contenedor" to it) }
-                audioMetadata?.codec?.let { add("Códec" to it) }
-                audioMetadata?.bitrateKbps?.let { add("Bitrate" to "$it kbps") }
-                audioMetadata?.sampleRateHz?.let { add("Muestreo" to "$it Hz") }
-                audioMetadata?.channels?.let { add("Canales" to it.toString()) }
-                audioMetadata?.bitDepth?.let { add("Profundidad" to "$it bit") }
-                audioMetadata?.bpm?.let { add("BPM" to it.toString()) }
-                audioMetadata?.musicBrainzId?.let { add("MusicBrainz" to it) }
-                audioMetadata?.moods.orEmpty().takeIf { it.isNotEmpty() }?.let {
-                    add("Moods" to it.joinToString(", "))
+                audioMetadata?.let { meta ->
+                    meta.container?.let { add("Contenedor" to it) }
+                    meta.codec?.let { add("Códec" to it) }
+                    meta.bitrateKbps?.let { add("Bitrate" to "$it kbps") }
+                    meta.sampleRateHz?.let { add("Muestreo" to "$it Hz") }
+                    meta.channels?.let { add("Canales" to it.toString()) }
+                    meta.bitDepth?.let { add("Profundidad" to "$it bit") }
+                    meta.bpm?.let { add("BPM" to it.toString()) }
+                    if (meta.isAudiobook) add("Tipo" to "Audiolibro")
+                    val hasSpecificMb = listOf(
+                        meta.musicBrainzTrackId,
+                        meta.musicBrainzAlbumId,
+                        meta.musicBrainzArtistId,
+                        meta.musicBrainzReleaseGroupId,
+                    ).any { !it.isNullOrBlank() }
+                    if (hasSpecificMb) {
+                        meta.musicBrainzTrackId?.let { add("MusicBrainz pista" to it) }
+                        meta.musicBrainzAlbumId?.let { add("MusicBrainz álbum" to it) }
+                        meta.musicBrainzArtistId?.let { add("MusicBrainz artista" to it) }
+                        meta.musicBrainzReleaseGroupId?.let { add("MusicBrainz release group" to it) }
+                    } else {
+                        meta.musicBrainzId?.let { add("MusicBrainz" to it) }
+                    }
+                    meta.moods.takeIf { it.isNotEmpty() }?.let {
+                        add("Moods" to it.joinToString(", "))
+                    }
                 }
             }
         }

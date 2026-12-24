@@ -106,7 +106,7 @@ class JellyfinProvider(
     }
 
     override suspend fun getSongsInFolder(folderId: String): Result<List<Song>> = resultOf {
-        client.itemsInFolder(folderId, "Audio").map { it.toSong(providerId, client) }
+        client.itemsInFolder(folderId, "Audio,AudioBook").map { it.toSong(providerId, client) }
     }
 
     override suspend fun getAlbumsInFolder(folderId: String): Result<List<Album>> = resultOf {
@@ -140,7 +140,8 @@ class JellyfinProvider(
     override suspend fun search(query: String): Result<SearchResult> = resultOf {
         val items = client.search(query).items
         SearchResult(
-            songs = items.filter { it.Type == "Audio" }.map { it.toSong(providerId, client) },
+            songs = items.filter { it.Type == "Audio" || it.Type == "AudioBook" }
+                .map { it.toSong(providerId, client) },
             albums = items.filter { it.Type == "MusicAlbum" }.map { it.toAlbum(providerId, client) },
             artists = items.filter { it.Type == "MusicArtist" }.map { it.toArtist(providerId, client) },
         )
@@ -338,6 +339,11 @@ class JellyfinProvider(
         val audio = source?.mediaStreams?.firstOrNull { stream ->
             stream.Type.equals("Audio", ignoreCase = true)
         }
+        val providerIds = item?.providerIds.orEmpty()
+        val mbTrack = providerIds["MusicBrainzTrack"]?.takeIf { it.isNotBlank() }
+        val mbAlbum = providerIds["MusicBrainzAlbum"]?.takeIf { it.isNotBlank() }
+        val mbArtist = providerIds["MusicBrainzArtist"]?.takeIf { it.isNotBlank() }
+        val mbReleaseGroup = providerIds["MusicBrainzReleaseGroup"]?.takeIf { it.isNotBlank() }
         AudioMetadata(
             container = source?.Container ?: item?.Container,
             codec = (audio?.Codec ?: item?.Container)?.uppercase(),
@@ -349,9 +355,12 @@ class JellyfinProvider(
             bitDepth = audio?.BitDepth,
             moods = item?.tags.orEmpty(),
             bpm = null,
-            musicBrainzId = item?.providerIds?.let { ids ->
-                ids["MusicBrainzTrack"] ?: ids["MusicBrainzAlbum"] ?: ids["MusicBrainzArtist"]
-            },
+            musicBrainzId = mbTrack ?: mbAlbum ?: mbArtist,
+            musicBrainzTrackId = mbTrack,
+            musicBrainzAlbumId = mbAlbum,
+            musicBrainzArtistId = mbArtist,
+            musicBrainzReleaseGroupId = mbReleaseGroup,
+            isAudiobook = item?.Type.equals("AudioBook", ignoreCase = true),
             backdropUrl = item?.backdropImageTags?.firstOrNull()?.let { tag ->
                 client.backdropUrl(id, tag)
             },

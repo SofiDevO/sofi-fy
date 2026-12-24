@@ -158,7 +158,7 @@ class JellyfinClient(
         "/Items",
         mapOf(
             "userId" to userId,
-            "IncludeItemTypes" to "Audio",
+            "IncludeItemTypes" to "Audio,AudioBook",
             "Recursive" to "true",
             "Fields" to "PrimaryImageAspectRatio,AlbumPrimaryImageTag",
         ),
@@ -260,7 +260,7 @@ class JellyfinClient(
             mapOf(
                 "userId" to userId,
                 "ParentId" to albumId,
-                "IncludeItemTypes" to "Audio",
+                "IncludeItemTypes" to "Audio,AudioBook",
                 "Recursive" to "true",
                 "SortBy" to "ParentIndexNumber,IndexNumber",
                 "Fields" to "PrimaryImageAspectRatio,MediaSourceCount",
@@ -274,7 +274,7 @@ class JellyfinClient(
             "/Items",
             mapOf(
                 "userId" to userId,
-                "IncludeItemTypes" to "Audio",
+                "IncludeItemTypes" to "Audio,AudioBook",
                 "Recursive" to "true",
                 "Limit" to limit.toString(),
                 "Fields" to "PrimaryImageAspectRatio,AlbumPrimaryImageTag",
@@ -288,7 +288,7 @@ class JellyfinClient(
         mapOf(
             "userId" to userId,
             "SearchTerm" to query,
-            "IncludeItemTypes" to "Audio,MusicAlbum,MusicArtist",
+            "IncludeItemTypes" to "Audio,AudioBook,MusicAlbum,MusicArtist",
             "Recursive" to "true",
             "Limit" to "50",
             "Fields" to "PrimaryImageAspectRatio,AlbumPrimaryImageTag",
@@ -314,7 +314,7 @@ class JellyfinClient(
             "/Items",
             mapOf(
                 "userId" to userId,
-                "IncludeItemTypes" to "Audio,MusicAlbum,MusicArtist",
+                "IncludeItemTypes" to "Audio,AudioBook,MusicAlbum,MusicArtist",
                 "Recursive" to "true",
                 "Filters" to "IsFavorite",
                 "EnableTotalRecordCount" to "false",
@@ -327,7 +327,7 @@ class JellyfinClient(
         val artists = mutableSetOf<String>()
         response.items.forEach { item ->
             when (item.Type) {
-                "Audio" -> songs.add(item.Id)
+                "Audio", "AudioBook" -> songs.add(item.Id)
                 "MusicAlbum" -> albums.add(item.Id)
                 "MusicArtist" -> artists.add(item.Id)
             }
@@ -414,7 +414,7 @@ class JellyfinClient(
                 "Fields" to "PrimaryImageAspectRatio,AlbumPrimaryImageTag",
             ),
         )
-        return response.items.filter { it.Type == "Audio" }
+        return response.items.filter { it.Type == "Audio" || it.Type == "AudioBook" }
     }
 
     private suspend fun postRaw(path: String, params: Map<String, String> = emptyMap()) {
@@ -545,7 +545,7 @@ class JellyfinClient(
             "/Items",
             mapOf(
                 "userId" to userId,
-                "IncludeItemTypes" to "Audio",
+                "IncludeItemTypes" to "Audio,AudioBook",
                 "Recursive" to "true",
                 "AlbumArtistIds" to artistId,
                 "SortBy" to "PlayCount,SortName",
@@ -563,7 +563,7 @@ class JellyfinClient(
             "/Items",
             mapOf(
                 "userId" to userId,
-                "IncludeItemTypes" to "Audio",
+                "IncludeItemTypes" to "Audio,AudioBook",
                 "Recursive" to "true",
                 "Genres" to genre,
                 "Limit" to limit.toString(),

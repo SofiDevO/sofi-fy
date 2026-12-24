@@ -19,4 +19,11 @@ data class AudioMetadata(
     val bpm: Int? = null,
     val musicBrainzId: String? = null,
     val backdropUrl: String? = null,
+    /** MusicBrainz IDs exposed by the server (ProviderIds on Jellyfin). */
+    val musicBrainzTrackId: String? = null,
+    val musicBrainzAlbumId: String? = null,
+    val musicBrainzArtistId: String? = null,
+    val musicBrainzReleaseGroupId: String? = null,
+    /** True when the item is an audiobook (Jellyfin AudioBook / Navidrome heuristics). */
+    val isAudiobook: Boolean = false,
 )

@@ -300,6 +300,31 @@ class NavidromeClient(
             .subsonicResponse.similarSongs2?.song.orEmpty()
 
     /**
+     * OpenSubsonic `getSonicSimilarTracks`. Only call when `sonicSimilarity`
+     * is advertised; returns empty otherwise (caller falls back).
+     */
+    suspend fun getSonicSimilarTracks(id: String, count: Int): List<SubsonicSong> {
+        if (!supports(OpenSubsonicExtension.SONIC_SIMILARITY)) return emptyList()
+        return request(
+            "getSonicSimilarTracks",
+            mapOf("id" to id, "count" to count.toString()),
+        ).subsonicResponse.sonicMatch?.map { it.entry }.orEmpty()
+    }
+
+    /** OpenSubsonic `findSonicPath` between two songs (capability-gated). */
+    suspend fun findSonicPath(startSongId: String, endSongId: String, count: Int): List<SubsonicSong> {
+        if (!supports(OpenSubsonicExtension.SONIC_SIMILARITY)) return emptyList()
+        return request(
+            "findSonicPath",
+            mapOf(
+                "startSongId" to startSongId,
+                "endSongId" to endSongId,
+                "count" to count.toString(),
+            ),
+        ).subsonicResponse.sonicMatch?.map { it.entry }.orEmpty()
+    }
+
+    /**
      * Random tracks, optionally scoped. `size` caps at 500 server-side.
      * Works without Last.fm — the universal fallback.
      */
@@ -430,6 +455,36 @@ class NavidromeClient(
 
     suspend fun scrobble(songId: String): SubsonicResponse =
         request("scrobble", mapOf("id" to songId, "submission" to "true"))
+
+    /**
+     * OpenSubsonic `reportPlayback` (`playbackReport` extension). Returns
+     * false when the server doesn't advertise it so the provider can fall
+     * back to its previous no-op behaviour instead of firing a 404.
+     */
+    suspend fun reportPlayback(
+        mediaId: String,
+        positionMs: Long,
+        state: String,
+        playbackRate: Float = 1f,
+        ignoreScrobble: Boolean = false,
+        mediaType: String = "song",
+    ): Boolean {
+        if (!supports(OpenSubsonicExtension.PLAYBACK_REPORT)) return false
+        val params = mutableMapOf(
+            "mediaId" to mediaId,
+            "mediaType" to mediaType,
+            "positionMs" to positionMs.coerceAtLeast(0L).toString(),
+            "state" to state,
+        )
+        if (playbackRate != 1f) params["playbackRate"] = playbackRate.toString()
+        if (ignoreScrobble) params["ignoreScrobble"] = "true"
+        // A server that advertises the extension but still rejects the endpoint
+        // degrades to the previous no-op instead of failing every progress tick.
+        return runCatching {
+            request("reportPlayback", params)
+            true
+        }.getOrDefault(false)
+    }
 
     /**
      * OpenSubsonic `transcodeOffset` sends `timeOffset` (seconds) so a

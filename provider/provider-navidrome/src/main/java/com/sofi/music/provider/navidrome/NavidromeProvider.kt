@@ -317,10 +317,22 @@ class NavidromeProvider(
      */
     override suspend fun getRadio(seed: RadioSeed, limit: Int): Result<List<Song>> = resultOf {
         val songs: List<SubsonicSong> = when (seed) {
-            is RadioSeed.Song -> runCatching {
-                client.getSimilarSongs2(remoteId(seed.songId), limit)
-            }.getOrNull().orEmpty().ifEmpty {
-                runCatching { client.getRandomSongs(limit) }.getOrDefault(emptyList())
+            is RadioSeed.Song -> {
+                // OpenSubsonic sonicSimilarity (AudioMuse-AI) wins when present;
+                // classic similar songs and mood/BPM-weighted random follow.
+                val sonic = runCatching {
+                    if (client.supports(OpenSubsonicExtension.SONIC_SIMILARITY)) {
+                        client.getSonicSimilarTracks(remoteId(seed.songId), limit)
+                    } else {
+                        emptyList()
+                    }
+                }.getOrNull().orEmpty()
+                sonic.ifEmpty {
+                    runCatching { client.getSimilarSongs2(remoteId(seed.songId), limit) }
+                        .getOrNull().orEmpty()
+                }.ifEmpty {
+                    moodBpmWeightedRandom(remoteId(seed.songId), limit)
+                }
             }
             is RadioSeed.Artist -> {
                 val artist = client.getArtist(remoteId(seed.artistId))
@@ -346,6 +358,59 @@ class NavidromeProvider(
         songs.map { it.toDomain(providerId) }
     }
 
+    /** OpenSubsonic sonic similarity for radio/UI (capability-gated). */
+    override suspend fun getSonicSimilarTracks(songId: String, limit: Int): Result<List<Song>> =
+        resultOf {
+            client.getSonicSimilarTracks(remoteId(songId), limit).map { it.toDomain(providerId) }
+        }
+
+    override suspend fun findSonicPath(
+        startSongId: String,
+        endSongId: String,
+        count: Int,
+    ): Result<List<Song>> = resultOf {
+        client.findSonicPath(remoteId(startSongId), remoteId(endSongId), count)
+            .map { it.toDomain(providerId) }
+    }
+
+    /**
+     * Random pool re-ranked by the seed's moods and BPM proximity. Candidates
+     * with no metadata keep their random order so servers without analysis
+     * still yield a valid mix.
+     */
+    private suspend fun moodBpmWeightedRandom(songId: String, limit: Int): List<SubsonicSong> {
+        val seed = runCatching { client.getSong(songId) }.getOrNull()
+        val seedMoods = seed?.moodNames().orEmpty().map { it.lowercase() }.toSet()
+        val seedBpm = seed?.bpm?.takeIf { it > 0 }
+        val poolSize = (limit * 2).coerceAtMost(500).coerceAtLeast(limit)
+        val candidates = runCatching { client.getRandomSongs(poolSize) }.getOrDefault(emptyList())
+        if ((seedMoods.isEmpty() && seedBpm == null) || candidates.isEmpty()) {
+            return candidates.take(limit)
+        }
+        return candidates.sortedWith(
+            compareByDescending<SubsonicSong> { candidate ->
+                var score = 0
+                candidate.moodNames().map { it.lowercase() }.forEach { mood ->
+                    if (mood in seedMoods) score += 10
+                }
+                val bpm = candidate.bpm?.takeIf { it > 0 }
+                if (seedBpm != null && bpm != null) {
+                    score += (12 - kotlin.math.abs(bpm - seedBpm) / 6).coerceAtLeast(0)
+                }
+                score
+            },
+        ).take(limit)
+    }
+
+    private fun SubsonicSong.moodNames(): List<String> =
+        moods.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { m -> m.isNotBlank() } }
+
+    private fun SubsonicSong.isAudiobookLike(): Boolean {
+        val hay = listOfNotNull(genre, title, album, suffix).joinToString(" ").lowercase()
+        return "audiobook" in hay || "audiolibro" in hay || "spoken word" in hay ||
+            suffix.equals("m4b", ignoreCase = true)
+    }
+
     override suspend fun setRating(id: String, rating: Int): Result<Unit> = resultOf {
         if (!client.setRating(remoteId(id), rating)) {
             error("Server rejected rating change")
@@ -354,6 +419,36 @@ class NavidromeProvider(
 
     override suspend fun scrobble(songId: String): Result<Unit> = resultOf {
         client.scrobble(remoteId(songId))
+    }
+
+    /**
+     * OpenSubsonic playbackReport timeline (`reportPlayback`). Unsupported
+     * servers get a silent no-op so playback is never affected.
+     */
+    override suspend fun reportPlaybackStart(songId: String, playSessionId: String): Result<Unit> =
+        resultOf {
+            client.reportPlayback(remoteId(songId), positionMs = 0L, state = "starting")
+        }
+
+    override suspend fun reportPlaybackProgress(
+        songId: String,
+        playSessionId: String,
+        positionMs: Long,
+        paused: Boolean,
+    ): Result<Unit> = resultOf {
+        client.reportPlayback(
+            remoteId(songId),
+            positionMs = positionMs,
+            state = if (paused) "paused" else "playing",
+        )
+    }
+
+    override suspend fun reportPlaybackStopped(
+        songId: String,
+        playSessionId: String,
+        positionMs: Long,
+    ): Result<Unit> = resultOf {
+        client.reportPlayback(remoteId(songId), positionMs = positionMs, state = "stopped")
     }
 
     override suspend fun getStreamUrl(songId: String): Result<String> =
@@ -379,6 +474,7 @@ class NavidromeProvider(
     /** Technical sheet from OpenSubsonic `getSong` (empty = hidden). */
     override suspend fun getAudioMetadata(songId: String): Result<AudioMetadata> = resultOf {
         val song = client.getSong(remoteId(songId)) ?: error("Song not found")
+        val mbTrackId = song.musicBrainzId?.takeIf { it.isNotBlank() }
         AudioMetadata(
             container = song.suffix?.uppercase(),
             codec = song.contentType?.substringAfter('/')?.uppercase(),
@@ -386,9 +482,11 @@ class NavidromeProvider(
             sampleRateHz = song.samplingRate ?: song.sampleRate,
             channels = song.channelCount,
             bitDepth = song.bitDepth?.takeIf { it > 0 },
-            moods = song.moods.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { m -> m.isNotBlank() } },
+            moods = song.moodNames(),
             bpm = song.bpm?.takeIf { it > 0 },
-            musicBrainzId = song.musicBrainzId?.takeIf { it.isNotBlank() },
+            musicBrainzId = mbTrackId,
+            musicBrainzTrackId = mbTrackId,
+            isAudiobook = song.isAudiobookLike(),
         )
     }
 

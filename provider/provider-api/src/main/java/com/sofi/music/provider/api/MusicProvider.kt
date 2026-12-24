@@ -139,6 +139,24 @@ interface MusicProvider {
     suspend fun getRadio(seed: RadioSeed, limit: Int = 25): Result<List<Song>> =
         Result.Success(emptyList())
 
+    /**
+     * OpenSubsonic `sonicSimilarity`: tracks sonically similar to [songId]
+     * (AudioMuse-AI / analysis server). Defaults to empty — providers without
+     * the extension keep using their classic radio fallbacks.
+     */
+    suspend fun getSonicSimilarTracks(songId: String, limit: Int = 25): Result<List<Song>> =
+        Result.Success(emptyList())
+
+    /**
+     * OpenSubsonic `sonicSimilarity` path between two songs. Defaults to
+     * empty; the UI stays hidden when the server doesn't advertise it.
+     */
+    suspend fun findSonicPath(
+        startSongId: String,
+        endSongId: String,
+        count: Int = 25,
+    ): Result<List<Song>> = Result.Success(emptyList())
+
     suspend fun getStreamUrl(songId: String): Result<String>
 
     /**
