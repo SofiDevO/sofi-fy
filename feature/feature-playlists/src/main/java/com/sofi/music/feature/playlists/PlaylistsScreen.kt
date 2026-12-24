@@ -1,6 +1,5 @@
 package com.sofi.music.feature.playlists
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -53,7 +51,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.music.core.designsystem.components.ActionSheet
 import com.sofi.music.core.designsystem.components.GlassChip
-import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.components.SheetAction
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
@@ -91,6 +88,7 @@ fun PlaylistsScreen(
     var showSmartEditor by remember { mutableStateOf(false) }
     var editingSmart by remember { mutableStateOf<SmartPlaylist?>(null) }
     var actionSmart by remember { mutableStateOf<SmartPlaylist?>(null) }
+    var deleteSmartTarget by remember { mutableStateOf<SmartPlaylist?>(null) }
     val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(
@@ -197,53 +195,12 @@ fun PlaylistsScreen(
                     else -> itemsIndexed(
                         smart,
                         key = { _, item -> item.id },
-                        // Smart playlists keep the full-width row style.
-                        span = { _, _ -> GridItemSpan(maxLineSpan) },
                     ) { _, smart ->
-                        GlassSurface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { viewModel.playSmart(smart) },
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                IconButton(
-                                    onClick = { viewModel.playSmart(smart) },
-                                    enabled = smart.songs.isNotEmpty(),
-                                ) {
-                                    Icon(
-                                        Icons.Default.PlayArrow,
-                                        "Reproducir ${smart.name}",
-                                        tint = accent,
-                                    )
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        smart.name,
-                                        color = colors.textPrimary,
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                    Text(
-                                        "${smart.songs.size} canción(es) · reglas locales",
-                                        color = colors.textSecondary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                                IconButton(onClick = {
-                                    editingSmart = smart
-                                    showSmartEditor = true
-                                }) {
-                                    Icon(Icons.Default.Edit, "Editar ${smart.name}", tint = colors.textSecondary)
-                                }
-                                IconButton(onClick = { actionSmart = smart }) {
-                                    Icon(Icons.Default.Delete, "Eliminar ${smart.name}", tint = colors.textSecondary)
-                                }
-                            }
-                        }
+                        SmartPlaylistGridCard(
+                            smart = smart,
+                            onPlay = { viewModel.playSmart(smart) },
+                            onActions = { actionSmart = smart },
+                        )
                     }
                 }
             }
@@ -344,8 +301,35 @@ fun PlaylistsScreen(
     }
 
     actionSmart?.let { smart ->
-        AlertDialog(
+        ActionSheet(
+            visible = true,
+            title = smart.name,
             onDismissRequest = { actionSmart = null },
+            actions = listOf(
+                SheetAction("Reproducir", Icons.Default.PlayArrow) {
+                    viewModel.playSmart(smart)
+                    actionSmart = null
+                },
+                SheetAction("Aleatorio", Icons.Default.Shuffle) {
+                    viewModel.playSmart(smart, shuffle = true)
+                    actionSmart = null
+                },
+                SheetAction("Editar reglas", Icons.Default.Edit) {
+                    editingSmart = smart
+                    showSmartEditor = true
+                    actionSmart = null
+                },
+                SheetAction("Eliminar", Icons.Default.Delete) {
+                    deleteSmartTarget = smart
+                    actionSmart = null
+                },
+            ),
+        )
+    }
+
+    deleteSmartTarget?.let { smart ->
+        AlertDialog(
+            onDismissRequest = { deleteSmartTarget = null },
             title = { Text(smart.name, color = colors.textPrimary) },
             text = {
                 Column {
@@ -362,11 +346,11 @@ fun PlaylistsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteSmart(smart.id)
-                    actionSmart = null
+                    deleteSmartTarget = null
                 }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { actionSmart = null }) { Text("Cancelar") }
+                TextButton(onClick = { deleteSmartTarget = null }) { Text("Cancelar") }
             },
         )
     }

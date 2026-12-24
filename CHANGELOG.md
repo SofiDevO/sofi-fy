@@ -2,6 +2,11 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.43 — 2026-12-23
+
+- Smart playlists: la pestaña SMART pasa a grid de 2 columnas con la misma tarjeta que las playlists normales: carátula cuadrada (mosaico 2×2 de hasta 4 portadas de las canciones coincidentes, o placeholder si no hay arte), botón de play en la esquina y nombre + nº de canciones.
+- Acciones de smart playlist en hoja ⋯ / long-press (Reproducir, Aleatorio, Editar reglas y Eliminar con confirmación), reutilizando `PlaylistArtwork` con las playlists normales.
+
 ## v1.2.42 — 2026-12-23
 
 - P3/v2: moods/BPM ya ponderan la radio de Navidrome cuando la pista semilla tiene análisis; servidores sin metadatos siguen con el aleatorio habitual.

@@ -28,8 +28,8 @@ android {
         applicationId = "com.sofi.music"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10063
-        versionName = "1.2.42"
+        versionCode = 10064
+        versionName = "1.2.43"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

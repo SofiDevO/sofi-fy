@@ -42,6 +42,7 @@ import com.sofi.music.core.designsystem.components.GlassSurface
 import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.SmartPlaylist
 import com.sofi.music.core.model.SyncState
 import com.sofi.music.core.ui.components.CoverImage
 
@@ -169,6 +170,91 @@ internal fun PlaylistGridCard(
     }
 }
 
+/**
+ * Grid card for smart playlists: same visual language as [PlaylistGridCard]
+ * (square artwork built from the matching songs, mini play button, name and
+ * count). Actions live in the ⋯ button / long-press sheet; no server sync.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun SmartPlaylistGridCard(
+    smart: SmartPlaylist,
+    onPlay: () -> Unit,
+    onActions: () -> Unit,
+) {
+    val colors = LocalBaseThemeColors.current
+    val accent = LocalAccent.current
+    val covers = remember(smart.songs) {
+        smart.songs.mapNotNull { it.coverArtUrl }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(4)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onPlay, onLongClick = onActions),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(18.dp)),
+        ) {
+            PlaylistArtwork(name = smart.name, covers = covers, modifier = Modifier.fillMaxSize())
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .clickable(onClick = onActions),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = "Acciones de ${smart.name}",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .clickable(onClick = onPlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.PlayArrow,
+                    contentDescription = "Reproducir ${smart.name}",
+                    tint = accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            smart.name,
+            color = colors.textPrimary,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "${smart.songs.size} canciones · reglas locales",
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 @Composable
 internal fun SyncBadge(state: SyncState) {    val accent = LocalAccent.current
     when (state) {
@@ -180,10 +266,8 @@ internal fun SyncBadge(state: SyncState) {    val accent = LocalAccent.current
 }
 
 /**
- * Playlist artwork.
- *  - Uses the server-provided cover when available.
- *  - Otherwise builds a 2×2 mosaic from the songs' artwork (up to 4 distinct).
- *  - Falls back to a glass placeholder with a playlist icon when no art exists.
+ * Playlist artwork: server cover when available, otherwise a 2×2 mosaic from
+ * the matching songs (shared with smart playlists).
  */
 @Composable
 internal fun PlaylistCover(playlist: Playlist, modifier: Modifier = Modifier) {
@@ -196,14 +280,25 @@ internal fun PlaylistCover(playlist: Playlist, modifier: Modifier = Modifier) {
         )
         return
     }
-
     val covers = remember(playlist.songs) {
         playlist.songs.mapNotNull { it.coverArtUrl }
             .filter { it.isNotBlank() }
             .distinct()
             .take(4)
     }
+    PlaylistArtwork(name = playlist.name, covers = covers, modifier = modifier)
+}
 
+/**
+ * Shared artwork for playlists and smart playlists: single cover, 2×2 mosaic
+ * from up to 4 distinct covers, or a glass placeholder with a playlist icon.
+ */
+@Composable
+internal fun PlaylistArtwork(
+    name: String,
+    covers: List<String>,
+    modifier: Modifier = Modifier,
+) {
     when {
         covers.isEmpty() -> GlassSurface(modifier = modifier) {
             Box(contentAlignment = Alignment.Center) {
@@ -218,7 +313,7 @@ internal fun PlaylistCover(playlist: Playlist, modifier: Modifier = Modifier) {
 
         covers.size == 1 -> CoverImage(
             url = covers.first(),
-            contentDescription = playlist.name,
+            contentDescription = name,
             modifier = modifier,
         )
 
