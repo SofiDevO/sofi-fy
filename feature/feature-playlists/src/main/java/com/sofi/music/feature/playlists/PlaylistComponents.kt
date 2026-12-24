@@ -246,7 +246,7 @@ internal fun SmartPlaylistGridCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            "${smart.songs.size} canciones · reglas locales",
+            "${smart.songs.size} canciones · smart",
             color = colors.textSecondary,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,

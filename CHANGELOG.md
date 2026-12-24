@@ -2,6 +2,10 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.44 — 2026-12-23
+
+- Smart playlists: el subtítulo de la tarjeta grid se acorta a «N canciones · smart» para que no se recorte en 360 dp.
+
 ## v1.2.43 — 2026-12-23
 
 - Smart playlists: la pestaña SMART pasa a grid de 2 columnas con la misma tarjeta que las playlists normales: carátula cuadrada (mosaico 2×2 de hasta 4 portadas de las canciones coincidentes, o placeholder si no hay arte), botón de play en la esquina y nombre + nº de canciones.
