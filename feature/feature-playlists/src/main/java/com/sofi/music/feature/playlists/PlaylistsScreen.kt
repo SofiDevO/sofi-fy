@@ -1,5 +1,6 @@
 package com.sofi.music.feature.playlists
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.LocalBaseThemeColors
 import com.sofi.music.core.designsystem.theme.LocalPlayerBottomPadding
 import com.sofi.music.core.model.Playlist
+import com.sofi.music.core.model.SmartPlaylist
 
 private enum class PlaylistTab { SERVER, LOCAL, SMART }
 
@@ -86,6 +88,9 @@ fun PlaylistsScreen(
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
     var renameName by remember { mutableStateOf("") }
     var actionPlaylist by remember { mutableStateOf<Playlist?>(null) }
+    var showSmartEditor by remember { mutableStateOf(false) }
+    var editingSmart by remember { mutableStateOf<SmartPlaylist?>(null) }
+    var actionSmart by remember { mutableStateOf<SmartPlaylist?>(null) }
     val bottomPadding = LocalPlayerBottomPadding.current
 
     Scaffold(
@@ -102,20 +107,27 @@ fun PlaylistsScreen(
             )
         },
         floatingActionButton = {
-            if (tab != PlaylistTab.SMART.ordinal) {
-                FloatingActionButton(
-                    onClick = {
+            FloatingActionButton(
+                onClick = {
+                    if (tab == PlaylistTab.SMART.ordinal) {
+                        editingSmart = null
+                        showSmartEditor = true
+                    } else {
                         createProviderId = providers.firstOrNull {
                             it.provider.type != com.sofi.music.core.model.ProviderType.LOCAL
                         }?.provider?.id
                         showCreate = true
-                    },
-                    containerColor = accent,
-                    // Stay above the mini player + bottom bar overlay.
-                    modifier = Modifier.padding(bottom = bottomPadding + 16.dp),
-                ) {
-                    Icon(Icons.Default.Add, "New playlist", tint = androidx.compose.ui.graphics.Color.White)
-                }
+                    }
+                },
+                containerColor = accent,
+                // Stay above the mini player + bottom bar overlay.
+                modifier = Modifier.padding(bottom = bottomPadding + 16.dp),
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    if (tab == PlaylistTab.SMART.ordinal) "Nueva smart playlist" else "New playlist",
+                    tint = androidx.compose.ui.graphics.Color.White,
+                )
             }
         },
     ) { padding ->
@@ -189,15 +201,47 @@ fun PlaylistsScreen(
                         span = { _, _ -> GridItemSpan(maxLineSpan) },
                     ) { _, smart ->
                         GlassSurface(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.playSmart(smart) },
                         ) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(smart.name, color = colors.textPrimary, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "${smart.songs.size} song(s) · local rules",
-                                    color = colors.textSecondary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconButton(
+                                    onClick = { viewModel.playSmart(smart) },
+                                    enabled = smart.songs.isNotEmpty(),
+                                ) {
+                                    Icon(
+                                        Icons.Default.PlayArrow,
+                                        "Reproducir ${smart.name}",
+                                        tint = accent,
+                                    )
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        smart.name,
+                                        color = colors.textPrimary,
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Text(
+                                        "${smart.songs.size} canción(es) · reglas locales",
+                                        color = colors.textSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    editingSmart = smart
+                                    showSmartEditor = true
+                                }) {
+                                    Icon(Icons.Default.Edit, "Editar ${smart.name}", tint = colors.textSecondary)
+                                }
+                                IconButton(onClick = { actionSmart = smart }) {
+                                    Icon(Icons.Default.Delete, "Eliminar ${smart.name}", tint = colors.textSecondary)
+                                }
                             }
                         }
                     }
@@ -276,6 +320,54 @@ fun PlaylistsScreen(
                 }) { Text("Guardar", color = accent) }
             },
             dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancelar") } },
+        )
+    }
+
+    if (showSmartEditor) {
+        SmartPlaylistEditorDialog(
+            initial = editingSmart,
+            onDismiss = {
+                showSmartEditor = false
+                editingSmart = null
+            },
+            onSave = { name, description, rules ->
+                val target = editingSmart
+                if (target == null) {
+                    viewModel.createSmart(name, description, rules)
+                } else {
+                    viewModel.updateSmart(target.id, name, description, rules)
+                }
+                showSmartEditor = false
+                editingSmart = null
+            },
+        )
+    }
+
+    actionSmart?.let { smart ->
+        AlertDialog(
+            onDismissRequest = { actionSmart = null },
+            title = { Text(smart.name, color = colors.textPrimary) },
+            text = {
+                Column {
+                    Text(
+                        "${smart.songs.size} canción(es) · reglas locales",
+                        color = colors.textSecondary,
+                    )
+                    smart.description?.takeIf { it.isNotBlank() }?.let {
+                        Spacer(Modifier.size(8.dp))
+                        Text(it, color = colors.textSecondary)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteSmart(smart.id)
+                    actionSmart = null
+                }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { actionSmart = null }) { Text("Cancelar") }
+            },
         )
     }
 

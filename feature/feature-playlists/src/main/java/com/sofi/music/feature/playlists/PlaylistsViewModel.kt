@@ -6,6 +6,7 @@ import com.sofi.music.core.media.PlaybackController
 import com.sofi.music.core.model.PlaybackSource
 import com.sofi.music.core.model.Playlist
 import com.sofi.music.core.model.SmartPlaylist
+import com.sofi.music.core.model.SmartRuleSet
 import com.sofi.music.core.model.Song
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
@@ -74,6 +75,46 @@ class PlaylistsViewModel @Inject constructor(
         viewModelScope.launch {
             providerManager.ready.first { it }
             repository.refreshPlaylists()
+        }
+    }
+
+    // ---------- smart playlists (M8 CRUD UI) ----------
+
+    fun createSmart(name: String, description: String?, rules: SmartRuleSet) {
+        viewModelScope.launch {
+            smartEngine.createSmartPlaylist(
+                name = name.trim(),
+                description = description?.trim()?.takeIf { it.isNotEmpty() },
+                rules = rules,
+            )
+        }
+    }
+
+    fun updateSmart(id: String, name: String, description: String?, rules: SmartRuleSet) {
+        viewModelScope.launch {
+            smartEngine.updateSmartPlaylist(
+                id = id,
+                name = name.trim(),
+                description = description?.trim().orEmpty(),
+                rules = rules,
+            )
+        }
+    }
+
+    fun deleteSmart(id: String) {
+        viewModelScope.launch { smartEngine.deleteSmartPlaylist(id) }
+    }
+
+    fun playSmart(smart: SmartPlaylist, shuffle: Boolean = false) {
+        if (smart.songs.isEmpty()) return
+        viewModelScope.launch {
+            if (shuffle) controller.setShuffleEnabled(true)
+            val start = if (shuffle) smart.songs.indices.random() else 0
+            controller.loadMedia(
+                smart.songs.map { it.toPlayable() },
+                start,
+                PlaybackSource.PLAYLIST,
+            )
         }
     }
 
