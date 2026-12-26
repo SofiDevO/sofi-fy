@@ -1,5 +1,6 @@
 package com.sofi.music.feature.library
 
+import com.sofi.music.core.ui.jam.rememberJamAddAction
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -220,11 +221,12 @@ fun GenreDetailScreen(
 
     // ---- Song context menu (Descargar + Agregar a playlist) ----
     actionSong?.let { song ->
+        val jamAddAction = rememberJamAddAction(song.id, song.providerId)
         ActionSheet(
             visible = true,
             title = song.title,
             onDismissRequest = { actionSong = null },
-            actions = listOf(
+            actions = listOfNotNull(jamAddAction) + listOf(
                 SheetAction("Reproducir", Icons.Default.PlayArrow) {
                     viewModel.playAt(songs.indexOf(song).coerceAtLeast(0))
                 },

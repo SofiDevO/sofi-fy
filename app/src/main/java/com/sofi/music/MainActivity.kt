@@ -28,6 +28,7 @@ import com.sofi.music.core.designsystem.theme.LocalAccent
 import com.sofi.music.core.designsystem.theme.SoFiTheme
 import com.sofi.music.core.media.PlayerHolder
 import com.sofi.music.core.ui.color.DynamicAccentState
+import com.sofi.music.core.ui.jam.JamGuestActions
 import com.sofi.music.update.AppUpdateHost
 import com.sofi.music.update.AppUpdateManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -48,6 +49,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var appUpdateManager: AppUpdateManager
+
+    @Inject
+    lateinit var jamGuestActions: JamGuestActions
 
     private val appViewModel: AppViewModel by viewModels()
     private var openPlayerRequested by mutableStateOf(false)
@@ -100,6 +104,7 @@ class MainActivity : ComponentActivity() {
                             openPlayerOnStart = openPlayerRequested,
                             onOpenPlayerConsumed = { openPlayerRequested = false },
                             jamAvailable = jamAvailable,
+                            jamGuestActions = jamGuestActions,
                         )
                     }
                     // Comprobación de actualizaciones al abrir la app: si el

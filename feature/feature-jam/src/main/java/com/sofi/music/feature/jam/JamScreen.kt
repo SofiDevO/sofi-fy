@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +27,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,12 +41,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,6 +99,21 @@ fun JamScreen(
     var address by rememberSaveable { mutableStateOf("") }
     var pin by rememberSaveable { mutableStateOf("") }
     var guestQuery by rememberSaveable { mutableStateOf("") }
+    var joinTarget by remember { mutableStateOf<DiscoveredHost?>(null) }
+    var joinPin by remember { mutableStateOf("") }
+    var showManualJoin by rememberSaveable { mutableStateOf(false) }
+
+    // Auto-discover nearby Jams as soon as the provider is known and the
+    // screen is idle; stop listening when leaving the screen.
+    LaunchedEffect(selectedProviderId, state.mode) {
+        val providerId = selectedProviderId ?: return@LaunchedEffect
+        if ((state.mode == JamMode.IDLE || state.mode == JamMode.ENDED) && !state.discovering) {
+            viewModel.startDiscovery(providerId)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { viewModel.stopDiscovery() }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -119,7 +140,9 @@ fun JamScreen(
                 .padding(padding)
                 .padding(horizontal = gutter),
             verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 24.dp),
+            // Extra clearance above the floating mini player so the last
+            // Jam controls are fully visible when scrolled to the end.
+            contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 48.dp),
         ) {
             if (providers.isEmpty()) {
                 item {
@@ -250,29 +273,39 @@ fun JamScreen(
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    selectedProviderId?.let { viewModel.startDiscovery(it) }
-                                },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Default.Wifi, null, tint = colors.textSecondary)
-                                Spacer(Modifier.width(8.dp))
+                            if (state.discovering) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = LocalAccent.current,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "Buscando Jams en tu red Wi-Fi…",
+                                        color = colors.textPrimary,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    if (state.discovering) "Buscando anfitriones en tu red…"
-                                    else "Buscar anfitriones en la red (NSD)",
-                                    color = colors.textPrimary,
+                                    "Misma red y mismo servidor Navidrome que el anfitrión. " +
+                                        "Toca una Jam para unirte con el PIN.",
+                                    color = colors.textSecondary,
+                                    fontSize = 12.sp,
+                                )
+                            } else {
+                                Text(
+                                    if (state.discoveredHosts.isEmpty())
+                                        "Búsqueda detenida. Vuelve a buscar para encontrar Jams cercanas."
+                                    else "Jams encontradas en tu red:",
+                                    color = colors.textSecondary,
+                                    fontSize = 13.sp,
                                 )
                             }
-                            if (state.discovering) {
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = viewModel::stopDiscovery,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Detener búsqueda") }
-                            }
+
                             state.discoveredHosts.forEach { host ->
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(8.dp))
                                 GlassSurface(
                                     style = GlassPresets.Chip,
                                     modifier = Modifier.fillMaxWidth(),
@@ -281,51 +314,96 @@ fun JamScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
-                                                address = host.addressLabel
-                                                pin = ""
-                                                viewModel.stopDiscovery()
+                                                joinPin = ""
+                                                joinTarget = host
                                             }
                                             .padding(12.dp),
                                     ) {
-                                        Text(host.hostName, color = colors.textPrimary)
                                         Text(
-                                            "Toca para usar ${host.addressLabel}",
+                                            host.hostName,
+                                            color = colors.textPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            "${host.addressLabel} · Toca para unirte con PIN",
                                             color = colors.textSecondary,
                                             fontSize = 12.sp,
                                         )
                                     }
                                 }
                             }
+                            if (state.discovering && state.discoveredHosts.isEmpty()) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    "Aún no aparece ninguna Jam. Mantén la búsqueda o pide al anfitrión que inicie la suya.",
+                                    color = colors.textSecondary,
+                                    fontSize = 13.sp,
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(
-                                value = address,
-                                onValueChange = { address = it.take(64) },
-                                label = { Text("IP:puerto del anfitrión") },
-                                placeholder = { Text("192.168.1.20:8899") },
-                                singleLine = true,
+                            if (state.discovering) {
+                                OutlinedButton(
+                                    onClick = viewModel::stopDiscovery,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Detener búsqueda") }
+                            } else {
+                                Button(
+                                    onClick = {
+                                        selectedProviderId?.let { viewModel.startDiscovery(it) }
+                                    },
+                                    enabled = selectedProvider != null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(Icons.Default.Wifi, null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Buscar Jams cercanas")
+                                }
+                            }
+
+                            Spacer(Modifier.height(6.dp))
+                            TextButton(
+                                onClick = { showManualJoin = !showManualJoin },
                                 modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = pin,
-                                onValueChange = { value ->
-                                    pin = value.filter { it.isDigit() }.take(6)
-                                },
-                                label = { Text("PIN de 6 dígitos") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Button(
-                                onClick = {
-                                    selectedProviderId?.let {
-                                        viewModel.joinHost(it, address, pin, displayName)
-                                    }
-                                },
-                                enabled = selectedProvider != null &&
-                                    address.isNotBlank() && pin.length == 6,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Unirme") }
+                            ) {
+                                Text(
+                                    if (showManualJoin) "Ocultar conexión manual"
+                                    else "¿No aparece? Escribir IP:puerto manual",
+                                    color = LocalAccent.current,
+                                )
+                            }
+
+                            if (showManualJoin) {
+                                Spacer(Modifier.height(4.dp))
+                                OutlinedTextField(
+                                    value = address,
+                                    onValueChange = { address = it.take(64) },
+                                    label = { Text("IP:puerto del anfitrión") },
+                                    placeholder = { Text("192.168.1.20:8899") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = pin,
+                                    onValueChange = { value ->
+                                        pin = value.filter { it.isDigit() }.take(6)
+                                    },
+                                    label = { Text("PIN de 6 dígitos") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Button(
+                                    onClick = {
+                                        selectedProviderId?.let {
+                                            viewModel.joinHost(it, address, pin, displayName)
+                                        }
+                                    },
+                                    enabled = selectedProvider != null &&
+                                        address.isNotBlank() && pin.length == 6,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Unirme con IP") }
+                            }
                         }
                     }
                 }
@@ -746,6 +824,68 @@ fun JamScreen(
                 }
             }
         }
+    }
+
+    joinTarget?.let { host ->
+        AlertDialog(
+            onDismissRequest = {
+                joinTarget = null
+                joinPin = ""
+            },
+            title = {
+                Text("Unirse a la Jam de ${host.hostName}", color = colors.textPrimary)
+            },
+            text = {
+                Column {
+                    Text(
+                        "Escribe el PIN de 6 dígitos que muestra el anfitrión.",
+                        color = colors.textSecondary,
+                        fontSize = 13.sp,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        host.addressLabel,
+                        color = colors.textPrimary,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = joinPin,
+                        onValueChange = { value ->
+                            joinPin = value.filter { it.isDigit() }.take(6)
+                        },
+                        label = { Text("PIN de 6 dígitos") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = joinPin.length == 6 && selectedProviderId != null,
+                    onClick = {
+                        selectedProviderId?.let { providerId ->
+                            viewModel.joinHost(
+                                providerId = providerId,
+                                address = host.addressLabel,
+                                pin = joinPin,
+                                displayName = displayName,
+                            )
+                        }
+                        joinTarget = null
+                        joinPin = ""
+                    },
+                ) { Text("Unirme") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        joinTarget = null
+                        joinPin = ""
+                    },
+                ) { Text("Cancelar") }
+            },
+        )
     }
 }
 

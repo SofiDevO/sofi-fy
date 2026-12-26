@@ -1,5 +1,6 @@
 package com.sofi.music.feature.library
 
+import com.sofi.music.core.ui.jam.rememberJamAddAction
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -289,11 +290,12 @@ fun LibraryScreen(
 
     // ---- Long-press / ⋯ action sheets ----
     actionSong?.let { song ->
+        val jamAddAction = rememberJamAddAction(song.id, song.providerId)
         ActionSheet(
             visible = true,
             title = song.title,
             onDismissRequest = { actionSong = null },
-            actions = listOf(
+            actions = listOfNotNull(jamAddAction) + listOf(
                 SheetAction("Reproducir", Icons.Default.PlayArrow) {
                     viewModel.playSongs(listOf(song), 0)
                 },

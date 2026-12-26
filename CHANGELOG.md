@@ -2,6 +2,13 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.47 — 2026-12-25
+
+- **Jam LAN UX**: se mantiene visible el mini reproductor en `Routes.JAM` y se amplía el margen inferior de la lista (`bottomPadding + 48 dp`) para que el final de la pantalla Jam no quede tapado por el mini reproductor (unirse, permisos, añadir/buscar, cola).
+- **Descubrimiento automático de Jams**: la pantalla Jam inicia NSD/mDNS (`_sofi-jam._tcp`) al entrar en estado inactivo y muestra un panel «Unirse a una Jam» con spinner, anfitriones descubiertos filtrados por fingerprint del servidor y estados vacíos; tocar un anfitrión abre un diálogo que solo pide el PIN de 6 dígitos. La IP:puerto manual queda como opción avanzada desplegable y la búsqueda se detiene al salir de la pantalla.
+- **Agregar a Jam desde cualquier menú de canción**: nueva acción condicional «Agregar a Jam» en los menús de pulsación larga/⋯ de Home, Ver más, Biblioteca, Álbum, Artista, Género, Playlist y NowPlaying cuando el dispositivo es invitado conectado y el anfitrión permite añadir pistas; el puente `core-ui`/`JamGuestActions` valida sesión, permiso, proveedor Navidrome y pista antes de enviar `AddTrack`, y muestra feedback (Toast) del resultado del anfitrión fuera de la pantalla Jam.
+- Mantiene el resto de novedades de v1.2.46: LAN Jam MVP (Navidrome + misma LAN, Fase 1 host-driven y Fase 2 experimental), snapshots de cola acotados a 100 pistas / frame 128 KB, corrección del `StackOverflowError` de callbacks Java-WebSocket y debug instalado en el Huawei.
+
 ## v1.2.46 — 2026-12-25
 
 - **LAN Jam (MVP, Navidrome + misma LAN)**: nueva feature `feature-jam` para escucha compartida estilo Spotify Jam. El anfitrión crea una sesión con su servidor Navidrome y comparte IP:puerto + PIN de 6 dígitos; los invitados descubren por NSD/mDNS (`_sofi-jam._tcp`, filtrado por fingerprint canónico del servidor) o entran manualmente con `IP:puerto`, esperan aprobación explícita del host y reciben su propia identidad/token efímero.

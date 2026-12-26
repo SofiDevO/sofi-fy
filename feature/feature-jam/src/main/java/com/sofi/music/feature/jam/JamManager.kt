@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.Log
+import android.widget.Toast
 import com.sofi.music.core.common.Result as CoreResult
 import com.sofi.music.core.media.JamRuntime
 import com.sofi.music.core.media.MusicPlaybackService
@@ -20,6 +21,7 @@ import com.sofi.music.core.model.ProviderType
 import com.sofi.music.core.model.toPlayable
 import com.sofi.music.core.providers.LibraryRepository
 import com.sofi.music.core.providers.ProviderManager
+import com.sofi.music.core.ui.jam.JamGuestActions
 import com.sofi.music.feature.jam.protocol.ActionResult
 import com.sofi.music.feature.jam.protocol.AddTrack
 import com.sofi.music.feature.jam.protocol.HOST_GUEST_ID
@@ -63,10 +65,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -88,7 +93,7 @@ class JamManager @Inject constructor(
     private val providerManager: ProviderManager,
     private val libraryRepository: LibraryRepository,
     private val playback: PlaybackController,
-) : JamRuntime {
+) : JamRuntime, JamGuestActions {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -98,6 +103,14 @@ class JamManager @Inject constructor(
 
     private val _state = MutableStateFlow(JamUiState())
     val state: StateFlow<JamUiState> = _state.asStateFlow()
+
+    /** Request ids started from song long-press menus (global Toast feedback). */
+    private val menuResultToasts = mutableSetOf<Int>()
+
+    override val canAddToJam: StateFlow<Boolean> = state
+        .map { it.mode == JamMode.GUEST_CONNECTED && it.permissions.allowGuestAdd }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
     private var discoveryFingerprint: String? = null
 
@@ -506,12 +519,13 @@ class JamManager @Inject constructor(
         }
     }
 
-    fun guestAddTrack(remoteSongId: String) {
+    fun guestAddTrack(remoteSongId: String, notifyResult: Boolean = false) {
         val id = remoteSongId.trim()
         if (id.isEmpty() || id.length > 128) return
         val client = guestClient ?: return
         val fp = guestFingerprint ?: return
         val requestId = guestRequestIds.getAndIncrement()
+        if (notifyResult) menuResultToasts.add(requestId)
         val sent = client.send(
             JamWire.encode(
                 AddTrack(
@@ -524,7 +538,55 @@ class JamManager @Inject constructor(
                 ),
             ),
         )
-        if (!sent) _state.update { it.copy(message = "No se pudo enviar la pista al anfitrión.") }
+        if (!sent) {
+            menuResultToasts.remove(requestId)
+            _state.update { it.copy(message = "No se pudo enviar la pista al anfitrión.") }
+            if (notifyResult) toast("No se pudo enviar la pista al anfitrión.")
+        }
+    }
+
+    /**
+     * Global "Agregar a Jam" entry point used by song long-press menus.
+     * Validates the local session, permission and that the song belongs to
+     * the same Navidrome provider as the Jam before sending the wire message.
+     */
+    override fun addToJam(trackId: String, providerId: String?) {
+        val current = _state.value
+        if (current.mode != JamMode.GUEST_CONNECTED) {
+            toast("No estás conectado a ninguna Jam.")
+            return
+        }
+        if (!current.permissions.allowGuestAdd) {
+            toast("El anfitrión desactivó añadir pistas.")
+            return
+        }
+        if (!ProviderIds.belongsTo(trackId, ProviderType.NAVIDROME)) {
+            toast("Solo las pistas de Navidrome se pueden añadir a la Jam.")
+            return
+        }
+        scope.launch {
+            val song = libraryRepository.getSong(trackId)
+            if (song == null) {
+                toast("La pista ya no está disponible en tu biblioteca.")
+                return@launch
+            }
+            val expectedProvider = guestProviderId
+            if (expectedProvider != null &&
+                (providerId != null && providerId != expectedProvider ||
+                    song.providerId != expectedProvider)
+            ) {
+                toast("Esta pista pertenece a otro servidor Navidrome.")
+                return@launch
+            }
+            guestAddTrack(
+                remoteSongId = ProviderIds.remote(trackId, ProviderType.NAVIDROME),
+                notifyResult = true,
+            )
+        }
+    }
+
+    private fun toast(message: String) {
+        mainHandler.post { Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show() }
     }
 
     fun guestVoteSkip() {
@@ -1345,8 +1407,10 @@ class JamManager @Inject constructor(
                 if (_state.value.experimentalListen) syncGuestExperimentalPlayback()
             }
             is ActionResult -> {
+                val text = message.message ?: if (message.ok) "Hecho" else "Acción rechazada"
+                if (menuResultToasts.remove(message.requestId)) toast(text)
                 _state.update {
-                    it.copy(message = message.message ?: if (message.ok) "Hecho" else "Acción rechazada")
+                    it.copy(message = text)
                 }
             }
             is Kicked -> {
@@ -1401,6 +1465,7 @@ class JamManager @Inject constructor(
             playback.stopAndClearQueue()
         }
         guestResolvedTracks.clear()
+        menuResultToasts.clear()
         guestProviderId = null
         guestProvider = null
         guestFingerprint = null

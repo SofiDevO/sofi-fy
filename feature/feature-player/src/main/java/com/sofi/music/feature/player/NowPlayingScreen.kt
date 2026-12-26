@@ -1,5 +1,6 @@
 package com.sofi.music.feature.player
 
+import com.sofi.music.core.ui.jam.rememberJamAddAction
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -137,6 +138,7 @@ fun NowPlayingScreen(
     // button next to the rating opens the exact same menu.
     val artworkFav by viewModel.observeFavorite(current.trackId).collectAsStateWithLifecycle(initialValue = false)
     val artworkActions = listOfNotNull(
+        rememberJamAddAction(current.trackId),
         // These two replaced the top-bar buttons removed above.
         com.sofi.music.core.designsystem.components.SheetAction(
             "Ver cola",

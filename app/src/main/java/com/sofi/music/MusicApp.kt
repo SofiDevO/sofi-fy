@@ -69,6 +69,8 @@ import com.sofi.music.core.designsystem.theme.NavigationMode
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.sofi.music.core.media.PlayerHolder
+import com.sofi.music.core.ui.jam.JamGuestActions
+import com.sofi.music.core.ui.jam.LocalJamGuestActions
 import com.sofi.music.feature.auth.AddMusicScreen
 import com.sofi.music.feature.auth.AuthRoute
 import com.sofi.music.feature.downloads.DownloadSheet
@@ -102,6 +104,7 @@ fun MusicApp(
     openPlayerOnStart: Boolean = false,
     onOpenPlayerConsumed: () -> Unit = {},
     jamAvailable: Boolean = false,
+    jamGuestActions: JamGuestActions? = null,
 ) {
     // First screen is always Home. When no providers are configured,
     // Home shows an "Add music +" button that opens AddMusicScreen.
@@ -153,10 +156,6 @@ fun MusicApp(
     val queueSize by holder.queue.collectAsStateWithLifecycle()
     val onAuthScreen = currentDestination?.hierarchy?.any { it.route == Routes.AUTH } == true
     val onNowPlaying = currentDestination?.route == Routes.NOW_PLAYING
-    // The Jam screen has its own host playback card; hiding the floating
-    // mini player here keeps the full Jam UI visible instead of covering
-    // its bottom controls (join button, permissions, guest add/search).
-    val onJamScreen = currentDestination?.route == Routes.JAM
 
     // Only show the mini player when there's an active playback session
     // (media items loaded), not just a stale nowPlaying reference.
@@ -178,7 +177,7 @@ fun MusicApp(
         }
     }
 
-    val hasMiniPlayer = hasActivePlayback && !onNowPlaying && !onJamScreen
+    val hasMiniPlayer = hasActivePlayback && !onNowPlaying
     // Keeps the last scroll item above the floating player/nav overlay.
     // Rail mode: only the compact mini player sits at the bottom.
     val bottomPadding = if (useRail) {
@@ -196,6 +195,7 @@ fun MusicApp(
         CompositionLocalProvider(
             LocalPlayerBottomPadding provides bottomPadding,
             LocalHazeState provides hazeState,
+            LocalJamGuestActions provides jamGuestActions,
         ) {
         val navHostContent: @Composable () -> Unit = {
             NavHost(
@@ -454,7 +454,7 @@ fun MusicApp(
                         .windowInsetsPadding(WindowInsets.navigationBars),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (hasMiniPlayer) {
+                        if (hasActivePlayback && !onNowPlaying) {
                             MiniPlayer(
                                 onExpand = { navController.navigate(Routes.NOW_PLAYING) },
                                 // Snug against the bottom bar: the bar adds its own
