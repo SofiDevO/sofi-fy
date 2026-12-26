@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
             // Cold start: never flash the auth form when a provider was restored.
             val startState by appViewModel.startState.collectAsStateWithLifecycle()
+            val jamAvailable by appViewModel.jamAvailable.collectAsStateWithLifecycle()
 
             ProvideAdaptiveLayout {
                 SoFiTheme(
@@ -98,6 +99,7 @@ class MainActivity : ComponentActivity() {
                             authenticated = startState == AppStartState.READY,
                             openPlayerOnStart = openPlayerRequested,
                             onOpenPlayerConsumed = { openPlayerRequested = false },
+                            jamAvailable = jamAvailable,
                         )
                     }
                     // Comprobación de actualizaciones al abrir la app: si el

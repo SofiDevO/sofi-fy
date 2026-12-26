@@ -86,6 +86,10 @@ class NavidromeProvider(
             .map { it.toDomain(providerId) }
     }
 
+    override suspend fun getSong(songId: String): Result<Song?> = resultOf {
+        client.getSong(remoteId(songId))?.toDomain(providerId)
+    }
+
     override suspend fun getAlbum(id: String): Result<Album> = resultOf {
         client.getAlbum(remoteId(id))?.toDomain(providerId) ?: error("Album not found")
     }

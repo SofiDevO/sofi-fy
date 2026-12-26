@@ -21,6 +21,7 @@ object Routes {
     const val GENRE_DETAIL = "genre/{genreName}"
     const val SEARCH = "search"
     const val NOW_PLAYING = "now_playing"
+    const val JAM = "jam"
     const val DOWNLOADS = "downloads"
     const val FAVORITES = "favorites"
     const val PLAYLISTS = "playlists"

@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- LAN Jam: NSD/mDNS discovery + local multicast lock + WifiLock. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Permite instalar el APK de una actualización (el usuario lo autoriza
          en "instalar apps desconocidas" la primera vez). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

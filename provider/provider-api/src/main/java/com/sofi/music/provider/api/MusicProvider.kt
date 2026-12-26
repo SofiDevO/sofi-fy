@@ -25,6 +25,15 @@ interface MusicProvider {
     suspend fun getAlbums(): Result<List<Album>>
     suspend fun getArtists(): Result<List<Artist>>
     suspend fun getSongs(): Result<List<Song>>
+
+    /**
+     * Resolve a single song by its composite id (or a provider-local id when
+     * the caller says so). Used by LAN Jam to validate guest-supplied track
+     * ids against this exact authenticated instance without trusting the
+     * client's metadata. Default: provider does not support on-demand lookup.
+     */
+    suspend fun getSong(songId: String): Result<Song?> =
+        Result.Error(NotImplementedError("getSong"))
     suspend fun getAlbum(id: String): Result<Album>
     suspend fun search(query: String): Result<SearchResult>
     suspend fun getPlaylists(): Result<List<Playlist>>

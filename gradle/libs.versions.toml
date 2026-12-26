@@ -34,6 +34,7 @@ hilt-navigation = "1.2.0"
 workmanager = "2.10.0"
 
 okhttp = "4.12.0"
+java-websocket = "1.5.7"
 
 # Image Loading
 coil = "3.0.4"
@@ -81,6 +82,7 @@ media3-session = { group = "androidx.media3", name = "media3-session", version.r
 media-compat = { group = "androidx.media", name = "media", version = "1.7.0" }
 media3-datasource-okhttp = { group = "androidx.media3", name = "media3-datasource-okhttp", version.ref = "media3" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+java-websocket = { group = "org.java-websocket", name = "Java-WebSocket", version.ref = "java-websocket" }
 
 # Ktor
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }

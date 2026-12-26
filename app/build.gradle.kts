@@ -28,8 +28,8 @@ android {
         applicationId = "com.sofi.music"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10066
-        versionName = "1.2.45"
+        versionCode = 10067
+        versionName = "1.2.46"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -106,6 +106,7 @@ dependencies {
     implementation(project(":feature:feature-home"))
     implementation(project(":feature:feature-library"))
     implementation(project(":feature:feature-player"))
+    implementation(project(":feature:feature-jam"))
     implementation(project(":feature:feature-playlists"))
     implementation(project(":feature:feature-downloads"))
     implementation(project(":feature:feature-favorites"))

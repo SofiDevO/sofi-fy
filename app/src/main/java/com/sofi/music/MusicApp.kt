@@ -77,6 +77,7 @@ import com.sofi.music.feature.downloads.DownloadsScreen
 import com.sofi.music.feature.favorites.FavoritesScreen
 import com.sofi.music.feature.home.HomeLayoutScreen
 import com.sofi.music.feature.home.HomeScreen
+import com.sofi.music.feature.jam.JamScreen
 import com.sofi.music.feature.home.SeeAllScreen
 import com.sofi.music.feature.library.AlbumDetailScreen
 import com.sofi.music.feature.library.ArtistDetailScreen
@@ -100,6 +101,7 @@ fun MusicApp(
     authenticated: Boolean = false,
     openPlayerOnStart: Boolean = false,
     onOpenPlayerConsumed: () -> Unit = {},
+    jamAvailable: Boolean = false,
 ) {
     // First screen is always Home. When no providers are configured,
     // Home shows an "Add music +" button that opens AddMusicScreen.
@@ -151,6 +153,10 @@ fun MusicApp(
     val queueSize by holder.queue.collectAsStateWithLifecycle()
     val onAuthScreen = currentDestination?.hierarchy?.any { it.route == Routes.AUTH } == true
     val onNowPlaying = currentDestination?.route == Routes.NOW_PLAYING
+    // The Jam screen has its own host playback card; hiding the floating
+    // mini player here keeps the full Jam UI visible instead of covering
+    // its bottom controls (join button, permissions, guest add/search).
+    val onJamScreen = currentDestination?.route == Routes.JAM
 
     // Only show the mini player when there's an active playback session
     // (media items loaded), not just a stale nowPlaying reference.
@@ -172,7 +178,7 @@ fun MusicApp(
         }
     }
 
-    val hasMiniPlayer = hasActivePlayback && !onNowPlaying
+    val hasMiniPlayer = hasActivePlayback && !onNowPlaying && !onJamScreen
     // Keeps the last scroll item above the floating player/nav overlay.
     // Rail mode: only the compact mini player sits at the bottom.
     val bottomPadding = if (useRail) {
@@ -284,7 +290,16 @@ fun MusicApp(
                         onArtistClick = { artistId -> navController.navigate(Routes.artist(artistId)) },
                         onAlbumClick = { albumId -> navController.navigate(Routes.album(albumId)) },
                         onDownloadSong = { trackId -> downloadSheetVm.openSong(trackId) },
+                        onOpenJam = if (jamAvailable) {
+                            { navController.navigate(Routes.JAM) }
+                        } else {
+                            null
+                        },
                     )
+                }
+
+                composable(Routes.JAM) {
+                    JamScreen(onBack = { navController.popBackStack() })
                 }
 
                 composable(
@@ -380,6 +395,11 @@ fun MusicApp(
                         onOpenServerSettings = { navController.navigate(Routes.SERVER_SETTINGS) },
                         onOpenLicenses = { navController.navigate(Routes.LICENSES) },
                         onOpenDownloads = { navController.navigate(Routes.DOWNLOADS) },
+                        onOpenJam = if (jamAvailable) {
+                            { navController.navigate(Routes.JAM) }
+                        } else {
+                            null
+                        },
                     )
                 }
 
@@ -434,7 +454,7 @@ fun MusicApp(
                         .windowInsetsPadding(WindowInsets.navigationBars),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (hasActivePlayback && !onNowPlaying) {
+                        if (hasMiniPlayer) {
                             MiniPlayer(
                                 onExpand = { navController.navigate(Routes.NOW_PLAYING) },
                                 // Snug against the bottom bar: the bar adds its own

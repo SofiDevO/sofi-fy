@@ -14,4 +14,5 @@ enum class PlaybackSource {
     ARTIST,          // artist discography playback
     TOP_RATED,       // top-rated songs list rows on home
     RADIO,           // Generated mix (radio/autoplay)
+    JAM,             // LAN Jam shared queue / experimental guest sync
 }

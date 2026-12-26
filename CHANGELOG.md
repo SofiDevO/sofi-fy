@@ -2,6 +2,18 @@
 Formato resumido por release; el detalle de cada tarea vive en el backlog
 del proyecto (Obsidian `17_REFACTOR_BACKLOG`).
 
+## v1.2.46 — 2026-12-25
+
+- **LAN Jam (MVP, Navidrome + misma LAN)**: nueva feature `feature-jam` para escucha compartida estilo Spotify Jam. El anfitrión crea una sesión con su servidor Navidrome y comparte IP:puerto + PIN de 6 dígitos; los invitados descubren por NSD/mDNS (`_sofi-jam._tcp`, filtrado por fingerprint canónico del servidor) o entran manualmente con `IP:puerto`, esperan aprobación explícita del host y reciben su propia identidad/token efímero.
+- **Fase 1 host-driven**: solo el anfitrión reproduce audio. Invitados ven cola/ahora suena, añaden pistas desde su propia biblioteca Navidrome (búsqueda filtrada por instancia), votan para saltar con umbral configurable y pueden ser expulsados; el host siempre puede saltar, expulsar, terminar y ajustar permisos. Sin transferencia de audio, credenciales, URLs de stream ni carátulas autenticadas; el host valida cada `remoteSongId` contra su propio cliente y asigna `addedBy`.
+- **Fase 2 experimental**: opción «Escuchar también en este dispositivo» para que el invitado reproduzca la misma pista con su propia conexión, con sincronización best-effort por posición.
+- **Ciclo de vida**: sesión propiedad de `MusicPlaybackService` mediante puerto `JamRuntime` en `core-media`; termina al parar el servicio, cerrar la app/servicio, perder red o cerrar sesión; WifiLock/multicast lock solo mientras hay Jam activa. La cola resultante del host permanece en la persistencia normal.
+- **UI**: nueva pantalla `Routes.JAM` (iniciar/anfitrión/invitado/cola/permisos/escucha experimental) accesible desde NowPlaying (menú) y Settings solo cuando hay al menos un proveedor Navidrome; con solo Jellyfin/local no aparece nada de Jam. El mini reproductor flotante se oculta en la pantalla Jam para no tapar los controles inferiores (unirse, permisos, añadir/buscar).
+- **Transporte**: WebSocket JSON versionado sobre `Java-WebSocket 1.5.7` (servidor + cliente ligeros); frame máximo 128 KB y snapshots de cola acotados a una ventana de 100 pistas alrededor de la actual para soportar colas restauradas enormes sin superar el frame ni congelar la UI. El PoC de transporte (`jam-poc`, eliminado antes del commit) compiló para ambos candidatos (Ktor Server CIO/WebSockets 3.0.2 y Java-WebSocket 1.5.7); se eligió Java-WebSocket por huella mínima y suficiencia LAN. Transporte real verificado en el Huawei (host de la app + cliente WebSocket local en la LAN: join, aprobación, añadir/votar, salir) con frame de snapshot de 21.5 KB < 128 KB.
+- **Permisos**: `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE` para NSD/multicast y WifiLock de Jam.
+- `MusicProvider.getSong` para resolución puntual de canciones por id compuesto (implementado en Navidrome; default no soportado).
+- **QA pendiente**: validación física colaborativa con dos dispositivos y mismo Navidrome en LAN queda pendiente de feedback de testers tras publicar la release.
+
 ## v1.2.45 — 2026-12-24
 
 - UI responsive/landscape (T0–T7): nuevo sistema de layout adaptativo (`AdaptiveLayout` con tokens `LocalAdaptiveLayout`, `LocalAdaptiveGutter`, `LocalContentMaxWidth`, `columnsFor`, `isCompactHeight`), Navigation Rail en landscape, two-pane en NowPlaying/PlaylistDetail/AlbumDetail, diálogos (ActionSheet, SmartPlaylistEditor) acotados a pantalla en landscape, grids adaptativas, My Library compactado (cards de categoría con `heightIn(max = 112.dp)`, header inline con chip), y gutters adaptativos en Settings/Auth/Downloads/Search.

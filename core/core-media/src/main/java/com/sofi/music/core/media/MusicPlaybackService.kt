@@ -52,6 +52,9 @@ class MusicPlaybackService : MediaSessionService() {
     @Inject
     lateinit var statsSink: dagger.Lazy<PlaybackStatsSink>
 
+    @Inject
+    lateinit var jamRuntime: dagger.Lazy<JamRuntime>
+
     private var mediaSession: MediaSession? = null
     private var foregroundStarted = false
 
@@ -164,9 +167,17 @@ class MusicPlaybackService : MediaSessionService() {
                 TrackState(track, playing, accent, position)
             }.collect { (track, playing, accent, position) ->
                 if (track == null) {
-                    runCatching {
-                        NotificationManagerCompat.from(this@MusicPlaybackService)
-                            .cancel(MEDIA_NOTIFICATION_ID)
+                    // While a LAN Jam session is active (hosting with no queue
+                    // yet, or a guest controlling the host), keep the
+                    // foreground placeholder notification instead of cancelling
+                    // it under the foreground service.
+                    val jamActive = runCatching { jamRuntime.get().isSessionActive() }
+                        .getOrDefault(false)
+                    if (!jamActive) {
+                        runCatching {
+                            NotificationManagerCompat.from(this@MusicPlaybackService)
+                                .cancel(MEDIA_NOTIFICATION_ID)
+                        }
                     }
                     lastStateKey = null
                     lastProgress = -1
@@ -662,6 +673,7 @@ class MusicPlaybackService : MediaSessionService() {
             }.onFailure { Log.w(TAG, "No se pudo reafirmar el foreground al cerrar la tarea", it) }
         } else {
             // Closed while paused (or nothing loaded): full close.
+            runCatching { jamRuntime.get().onPlaybackStopped() }
             holder.stopAndClear()
             NotificationManagerCompat.from(this).cancel(MEDIA_NOTIFICATION_ID)
             stopSelf()
@@ -675,6 +687,7 @@ class MusicPlaybackService : MediaSessionService() {
         when (intent?.action) {
             ACTION_STOP -> {
                 // Full stop: clears playback and stops the foreground service.
+                runCatching { jamRuntime.get().onPlaybackStopped() }
                 holder.stopAndClear()
                 stopSelf()
                 return START_NOT_STICKY
@@ -690,6 +703,7 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        runCatching { jamRuntime.get().onServiceDestroyed() }
         mediaSession?.run {
             release()
             mediaSession = null

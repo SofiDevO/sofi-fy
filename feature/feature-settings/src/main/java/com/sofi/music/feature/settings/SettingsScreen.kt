@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Remove
@@ -64,6 +65,7 @@ fun SettingsScreen(
     onOpenLicenses: () -> Unit = {},
     onOpenServerSettings: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
+    onOpenJam: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -270,6 +272,20 @@ fun SettingsScreen(
                         checked = animationsEnabled,
                         onCheckedChange = viewModel::setAnimationsEnabled,
                     )
+                }
+            }
+
+            // ---------- LAN Jam (only with Navidrome configured) ----------
+            if (onOpenJam != null) {
+                item {
+                    SettingsSection(title = "Jam LAN", icon = Icons.Default.Group) {
+                        SettingsRow(
+                            title = "Jam LAN",
+                            subtitle = "Escucha compartida entre dispositivos de la misma red con tu servidor Navidrome",
+                            icon = Icons.Default.Group,
+                            onClick = onOpenJam,
+                        )
+                    }
                 }
             }
 

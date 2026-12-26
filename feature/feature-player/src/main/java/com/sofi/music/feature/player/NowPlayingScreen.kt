@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
@@ -94,6 +95,7 @@ fun NowPlayingScreen(
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
     onDownloadSong: (String) -> Unit = {},
+    onOpenJam: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
@@ -134,7 +136,7 @@ fun NowPlayingScreen(
     // Long-press menu state lives here (not inside the sheet) so the kebab
     // button next to the rating opens the exact same menu.
     val artworkFav by viewModel.observeFavorite(current.trackId).collectAsStateWithLifecycle(initialValue = false)
-    val artworkActions = listOf(
+    val artworkActions = listOfNotNull(
         // These two replaced the top-bar buttons removed above.
         com.sofi.music.core.designsystem.components.SheetAction(
             "Ver cola",
@@ -184,6 +186,15 @@ fun NowPlayingScreen(
             "Compartir",
             Icons.Default.Share,
         ) { showShare = true },
+        onOpenJam?.let { openJam ->
+            com.sofi.music.core.designsystem.components.SheetAction(
+                "Jam LAN",
+                Icons.Default.Groups,
+            ) {
+                showArtworkActions = false
+                openJam()
+            }
+        },
         com.sofi.music.core.designsystem.components.SheetAction(
             "Letra",
             Icons.AutoMirrored.Filled.MenuBook,
